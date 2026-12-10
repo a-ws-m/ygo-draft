@@ -59,6 +59,34 @@ export interface DraftState {
 	draftedDecks: EngineCard[][];
 }
 
+/** Compact card reference sent over the socket: its D1 card `id` + cube `index`. */
+export interface WireCard {
+	id: number;
+	index: number;
+}
+
+/** The broadcast state: identical to `DraftState` but every card is a `WireCard`. */
+export interface WireState extends Omit<DraftState, 'deck' | 'piles' | 'rounds' | 'grid' | 'draftedDecks'> {
+	deck: WireCard[];
+	piles: WireCard[][];
+	rounds: WireCard[][][];
+	grid: (WireCard | null)[][];
+	draftedDecks: WireCard[][];
+}
+
+/** The slim per-broadcast projection: keep the cube index (engine key), drop card bodies. */
+export function toWireState(state: DraftState): WireState {
+	const slim = (c: EngineCard): WireCard => ({ id: c.id as number, index: c.index });
+	return {
+		...state,
+		deck: state.deck.map(slim),
+		piles: state.piles.map((pile) => pile.map(slim)),
+		rounds: state.rounds.map((round) => round.map((pack) => pack.map(slim))),
+		grid: state.grid.map((row) => row.map((card) => (card ? slim(card) : null))),
+		draftedDecks: state.draftedDecks.map((deck) => deck.map(slim))
+	};
+}
+
 export interface DraftInit {
 	draftId: string;
 	draftMethod: string;

@@ -1,5 +1,14 @@
 import * as draftStore from '$lib/stores/draftStore.svelte';
-import type { DraftAction, DraftState } from '$lib/types';
+import * as api from '$lib/api';
+import type { CardRow } from '$lib/api';
+import { formatCardsFromDatabase } from '$lib/services/cardService';
+import type {
+	DraftAction,
+	DraftCard,
+	DraftState,
+	PresenceUser,
+	WireCard
+} from '$lib/types';
 
 /**
  * The `DraftRoom` Durable Object is the single source of truth. This module is
@@ -16,9 +25,58 @@ function send(action: DraftAction) {
 	sendAction?.(action);
 }
 
-/** Project the authoritative DO state into the fields the views already read. */
+// ── Card hydration ──────────────────────────────────────────────────────────
+// The DO broadcasts ids only; the page loads this draft's cards once and keeps
+// them here so every state (including reconnects) rebuilds the full card objects
+// the views expect. Ids not yet known are fetched on demand rather than break.
+const cardsById = new Map<number, DraftCard>();
+const attempted = new Set<number>();
+const pendingHydration = new Set<number>();
+let lastState: DraftState | null = null;
+
+/** Load card rows (from `api.getCards`) and rebuild the current state from them. */
+export function hydrateCards(rows: CardRow[]) {
+	for (const card of formatCardsFromDatabase(rows)) cardsById.set(card.id, card as DraftCard);
+	if (lastState) applyState(lastState);
+}
+
+/** Rebuild a full card object from a wire id, queueing an on-demand fetch if unknown. */
+function toDraftCard(wire: WireCard): DraftCard {
+	const card = cardsById.get(wire.id);
+	if (card) return { ...card, index: wire.index };
+	if (!attempted.has(wire.id)) {
+		attempted.add(wire.id);
+		pendingHydration.add(wire.id);
+	}
+	// Placeholder keeps the views mounted until the fetch lands.
+	return {
+		id: wire.id,
+		index: wire.index,
+		name: '',
+		type: '',
+		apiData: { type: '' },
+		imageUrl: '',
+		smallImageUrl: '',
+		quantity: 1,
+		custom_rarity: null
+	};
+}
+
+async function fetchMissingCards() {
+	const ids = [...pendingHydration];
+	pendingHydration.clear();
+	if (ids.length === 0) return;
+	try {
+		hydrateCards(await api.getCards(ids));
+	} catch (error) {
+		console.error('Failed to hydrate draft cards:', error);
+	}
+}
+
+/** Project the authoritative (id-only) DO state into the fields the views already read. */
 export function applyState(state: DraftState | null) {
 	if (!state) return;
+	lastState = state;
 	const me = draftStore.store.userId;
 	const myIndex = state.participants.indexOf(me);
 
@@ -33,16 +91,17 @@ export function applyState(state: DraftState | null) {
 	draftStore.store.currentPlayer = state.currentPlayer;
 	draftStore.store.currentPileIndex = state.currentPileIndex;
 	draftStore.store.lastAcceptedPile = state.lastAcceptedPile;
-	draftStore.store.piles = state.piles;
-	draftStore.store.deck = state.deck;
-	draftStore.store.rounds = state.rounds;
+	draftStore.store.piles = state.piles.map((pile) => pile.map(toDraftCard));
+	draftStore.store.deck = state.deck.map(toDraftCard);
+	draftStore.store.rounds = state.rounds.map((round) => round.map((pack) => pack.map(toDraftCard)));
 	draftStore.store.currentRound = state.currentRound;
 	draftStore.store.currentPackIndex = state.currentPackIndex;
 	draftStore.store.selectedPlayers = state.selectedPlayers;
-	draftStore.store.grid = state.grid;
+	draftStore.store.grid = state.grid.map((row) => row.map((card) => (card ? toDraftCard(card) : null)));
 	draftStore.store.completedPlayers = state.completedPlayers;
 	draftStore.store.draftedDeckSize = state.draftedDeckSize;
-	draftStore.store.draftedDeck = myIndex >= 0 ? (state.draftedDecks[myIndex] ?? []) : [];
+	draftStore.store.draftedDeck =
+		myIndex >= 0 ? (state.draftedDecks[myIndex] ?? []).map(toDraftCard) : [];
 
 	// Derive the per-player flags the DO no longer tracks.
 	if (state.draftMethod === 'rochester') {
@@ -59,10 +118,12 @@ export function applyState(state: DraftState | null) {
 		draftStore.store.playerFinished = false;
 		draftStore.store.hasSelected = false;
 	}
+
+	if (pendingHydration.size > 0) void fetchMissingCards();
 }
 
 /** Presence from the waiting room: who is connected, and whether the room is full. */
-export function applyPresence(users: string[]) {
+export function applyPresence(users: PresenceUser[]) {
 	draftStore.store.connectedUsers = users.length;
 	draftStore.store.draftReady = users.length === draftStore.store.numberOfPlayers;
 }

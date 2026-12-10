@@ -5,6 +5,7 @@
 		applyState,
 		applyPresence,
 		applyEvent,
+		hydrateCards,
 		setActionSender
 	} from '$lib/utils/draftManager.svelte';
 	import CardList from '$lib/components/CardList.svelte';
@@ -62,7 +63,7 @@
 		loadError = null;
 
 		try {
-			const { draft } = await api.getDraft(draftId);
+			const { draft, cubes } = await api.getDraft(draftId);
 
 			const userId = authStore.session?.user?.id;
 			isCreator = !!userId && draft.created_by === userId;
@@ -80,6 +81,15 @@
 					draft.drafted_deck_size ||
 					Math.floor((draft.pool_size ?? 0) / (draft.number_of_players ?? 1))
 			});
+
+			// The DO broadcasts card ids only; load the pool's cards so `applyState`
+			// can rebuild the full objects the views render. Chunk under the
+			// `/api/cards` per-request cap (500).
+			const ids = [
+				...new Set(cubes.map((c) => c.card_id).filter((id): id is number => id != null))
+			];
+			for (let i = 0; i < ids.length; i += 500)
+				hydrateCards(await api.getCards(ids.slice(i, i + 500)));
 		} catch (error) {
 			console.error('Error loading draft:', error);
 			loadError = error instanceof Error ? error.message : String(error);

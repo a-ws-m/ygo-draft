@@ -5,8 +5,11 @@
  * informational only.
  */
 
-/** One card as broadcast by the DO: the engine's `index` plus projected card fields. */
-export type DraftCard = { index: number; [key: string]: unknown };
+/** A card reference on the wire: its D1 `id` + cube `index` (the engine's key). */
+export type WireCard = { id: number; index: number };
+
+/** One hydrated card as the views consume it (rebuilt from a `WireCard` + the card map). */
+export type DraftCard = { index: number; id: number; [key: string]: unknown };
 
 export interface DraftState {
 	draftId: string;
@@ -19,17 +22,17 @@ export interface DraftState {
 	started: boolean;
 	finished: boolean;
 	currentPlayer: number;
-	deck: DraftCard[];
-	piles: DraftCard[][];
+	deck: WireCard[];
+	piles: WireCard[][];
 	currentPileIndex: number;
 	lastAcceptedPile: number | null;
-	rounds: DraftCard[][][];
+	rounds: WireCard[][][];
 	currentRound: number;
 	currentPackIndex: Record<number, number>;
 	selectedPlayers: number[];
-	grid: (DraftCard | null)[][];
+	grid: (WireCard | null)[][];
 	completedPlayers: number[];
-	draftedDecks: DraftCard[][];
+	draftedDecks: WireCard[][];
 }
 
 /** Action a client sends back to the DO (`{ type: 'action', ... }`). */
@@ -40,9 +43,12 @@ export interface DraftAction {
 	index?: number;
 }
 
+/** A connected user shown in the lobby presence list. */
+export type PresenceUser = { id: string; name: string };
+
 /** Messages the DO sends to a socket. */
 export type DraftRealtimeMessage =
-	| { type: 'presence'; users: string[] }
+	| { type: 'presence'; users: PresenceUser[] }
 	| { type: 'state'; state: DraftState | null }
 	| { type: 'event'; event: string; payload: Record<string, unknown> }
 	| { type: 'error'; message: string };

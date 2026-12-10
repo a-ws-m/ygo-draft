@@ -20,7 +20,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
-import { init, applyAction } from '../worker/draft-engine.ts';
+import { init, applyAction, toWireState } from '../worker/draft-engine.ts';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const card = (index) => ({ index });
@@ -121,6 +121,53 @@ function testEngine() {
 	}
 
 	console.log('PASS  engine rules (winston / rochester / grid + illegal actions)');
+}
+
+// Payload weight: the broadcast state must carry ids, not full card bodies.
+// Regression guard for the ~2–4 MB/action bug: a several-hundred-card pool must
+// serialize to a few KB, not hundreds of KB.
+function measurePayload() {
+	// Realistic body, matching the DO's `loadCards` projection (~500–900 B/card).
+	const desc = ('Once per turn, you can Special Summon a Dragon monster. '.repeat(6)).slice(0, 340);
+	const makeCard = (index) => ({
+		index,
+		id: 100000 + index,
+		name: `Blue-Eyes White Dragon #${index}`,
+		type: 'Normal Monster',
+		apiData: {
+			type: 'Normal Monster',
+			desc,
+			atk: 3000,
+			def: 2500,
+			level: 8,
+			race: 'Dragon',
+			attribute: 'LIGHT',
+			archetype: 'Blue-Eyes',
+			rarity: 'Common'
+		},
+		quantity: 1,
+		custom_rarity: null,
+		owner: null,
+		pile: null,
+		imageUrl: `https://ygo-card-images-avif.s3.us-east-1.amazonaws.com/${100000 + index}.avif`,
+		smallImageUrl: `https://ygo-card-images-avif.s3.us-east-1.amazonaws.com/${100000 + index}_small.avif`
+	});
+	const state = init(
+		{ draftId: 'measure', draftMethod: 'winston', participants: ['a', 'b'], numberOfPlayers: 2, numberOfPiles: 3, packSize: 15, draftedDeckSize: 240 },
+		Array.from({ length: 480 }, (_, i) => makeCard(i))
+	);
+	const before = Buffer.byteLength(JSON.stringify(state));
+	const after = Buffer.byteLength(JSON.stringify(toWireState(state)));
+	assert(after < before / 10, `wire state must be >10x smaller (before ${before} B, after ${after} B)`);
+	assert.deepEqual(
+		toWireState(state).deck.slice(0, 1).every((c) => Object.keys(c).sort().join() === 'id,index'),
+		true,
+		'wire cards are { id, index } only'
+	);
+	console.log(
+		`PASS  payload (480-card pool): state ${before} B -> wire ${after} B ` +
+			`(${(100 * (after / before)).toFixed(2)}%, ${(before / after).toFixed(0)}x smaller)`
+	);
 }
 
 // ───────────────────────────── 2. Live WS run ──────────────────────────────
@@ -306,6 +353,16 @@ function assertConverged(A, B, where) {
 	assert.equal(pretty(A.state), pretty(B.state), `${where}: A and B states identical`);
 }
 
+/** Presence must carry `{ id, name }` for the lobby, sourced from the D1 user table. */
+function assertPresenceHasNames(room, label) {
+	assert(room.presence.length > 0, `${label}: presence is non-empty`);
+	for (const u of room.presence)
+		assert(
+			typeof u.id === 'string' && u.id.length > 0 && typeof u.name === 'string' && u.name.length > 0,
+			`${label}: presence entry is { id, name } (got ${pretty(u)})`
+		);
+}
+
 async function runDraft(method) {
 	const u1 = await signIn();
 	const u2 = await signIn();
@@ -323,6 +380,8 @@ async function runDraft(method) {
 		A.waitFor((r) => r.presence.length === 2, 'presence=2 A'),
 		B.waitFor((r) => r.presence.length === 2, 'presence=2 B')
 	]);
+	assertPresenceHasNames(A, `${method} presence A`);
+	assertPresenceHasNames(B, `${method} presence B`);
 
 	await startDraft(id, c1);
 	await Promise.all([
@@ -418,6 +477,8 @@ async function runReconnect() {
 	await A.open(id, await getTicket(id, c1));
 	await B.open(id, await getTicket(id, c2));
 	await Promise.all([A.waitFor((r) => r.presence.length === 2, 'reconnect presence'), B.waitFor((r) => r.presence.length === 2, 'reconnect presence')]);
+	assertPresenceHasNames(A, 'reconnect presence A');
+	assertPresenceHasNames(B, 'reconnect presence B');
 	await startDraft(id, c1);
 	await Promise.all([A.waitFor((r) => r.state?.started, 'reconnect started A'), B.waitFor((r) => r.state?.started, 'reconnect started B')]);
 
@@ -474,6 +535,7 @@ async function runAdmission() {
 	const A = new Room('A:admission');
 	await A.open(id, await getTicket(id, u1.cookie));
 	await A.waitFor((r) => r.presence.length === 1, 'admission presence=1 A');
+	assertPresenceHasNames(A, 'admission presence=1 A');
 
 	// Mint a ticket for the third user while a seat is still free; the DO must
 	// still refuse the upgrade once the room has filled (it is authoritative).
@@ -485,6 +547,8 @@ async function runAdmission() {
 		A.waitFor((r) => r.presence.length === 2, 'admission presence=2 A'),
 		B.waitFor((r) => r.presence.length === 2, 'admission presence=2 B')
 	]);
+	assertPresenceHasNames(A, 'admission presence=2 A');
+	assertPresenceHasNames(B, 'admission presence=2 B');
 
 	const C = new Room('C:admission');
 	await assert.rejects(() => C.open(id, tC), /socket error before open/, 'DO refuses the upgrade when full');
@@ -604,6 +668,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 
 async function main() {
 	testEngine();
+	measurePayload();
 	await startServer();
 	await seedCard();
 	await runDraft('winston');

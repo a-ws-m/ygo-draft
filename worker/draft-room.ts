@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import {
 	applyAction,
 	init,
+	toWireState,
 	type ApplyResult,
 	type DraftAction,
 	type DraftState,
@@ -24,8 +25,8 @@ import {
  *   client -> DO  { type: 'action', action: 'pick' | 'decline' | 'grid-select',
  *                   cardIndex?, selectionType?, index? }
  *                 { type: 'snapshot-request' }
- *   DO -> client  { type: 'presence', users: string[] }
- *                 { type: 'state', state: DraftState | null }
+ *   DO -> client  { type: 'presence', users: { id, name }[] }
+ *                 { type: 'state', state: WireState | null }   (cards are { id, index }, hydrated client-side)
  *                 { type: 'event', event, payload }
  *                 { type: 'error', message }        (acting socket only)
  *
@@ -66,8 +67,21 @@ export class DraftRoom extends DurableObject {
 		}
 	}
 
-	private broadcastPresence(exclude?: WebSocket): void {
-		this.sendToAll({ type: 'presence', users: this.users(exclude) });
+	private async broadcastPresence(exclude?: WebSocket): Promise<void> {
+		this.sendToAll({ type: 'presence', users: await this.namesFor(this.users(exclude)) });
+	}
+
+	/** Resolve connected user ids to `{ id, name }` from D1, preserving socket order. */
+	private async namesFor(ids: string[]): Promise<{ id: string; name: string }[]> {
+		if (ids.length === 0) return [];
+		const placeholders = ids.map(() => '?').join(',');
+		const { results } = await this.env.DB.prepare(
+			`SELECT id, name FROM user WHERE id IN (${placeholders})`
+		)
+			.bind(...ids)
+			.all<{ id: string; name: string }>();
+		const byId = new Map(results.map((r) => [r.id, r.name]));
+		return ids.map((id) => ({ id, name: byId.get(id) ?? id }));
 	}
 
 	/** Current authoritative state, reloading from storage after hibernation. */
@@ -130,7 +144,7 @@ export class DraftRoom extends DurableObject {
 
 		// Persist before broadcasting (a broadcast must never outrun storage).
 		await this.ctx.storage.put('state', this.state);
-		this.sendToAll({ type: 'state', state: this.state });
+		this.sendToAll({ type: 'state', state: toWireState(this.state) });
 		this.sendToAll({ type: 'event', event: 'draft-started', payload: { draftId } });
 	}
 
@@ -223,8 +237,9 @@ export class DraftRoom extends DurableObject {
 
 			const { 0: client, 1: server } = new WebSocketPair();
 			this.ctx.acceptWebSocket(server, [userId]);
-			this.broadcastPresence();
-			server.send(JSON.stringify({ type: 'state', state: await this.currentState() }));
+			await this.broadcastPresence();
+			const state = await this.currentState();
+			server.send(JSON.stringify({ type: 'state', state: state ? toWireState(state) : null }));
 			return new Response(null, { status: 101, webSocket: client });
 		}
 		return new Response(null, { status: 404 });
@@ -263,18 +278,19 @@ export class DraftRoom extends DurableObject {
 					.bind(state.draftId)
 					.run();
 			// Full authoritative state to everyone — this is what makes desync impossible.
-			this.sendToAll({ type: 'state', state });
+			this.sendToAll({ type: 'state', state: toWireState(state) });
 			for (const event of result.events) {
 				this.sendToAll({ type: 'event', event: event.event, payload: event.payload });
 			}
 		} else if (parsed.type === 'snapshot-request') {
-			socket.send(JSON.stringify({ type: 'state', state: await this.currentState() }));
+			const state = await this.currentState();
+			socket.send(JSON.stringify({ type: 'state', state: state ? toWireState(state) : null }));
 		}
 	}
 
 	async webSocketClose(socket: WebSocket): Promise<void> {
 		socket.close(1000, 'Closed');
-		this.broadcastPresence(socket);
+		await this.broadcastPresence(socket);
 	}
 
 	webSocketError(socket: WebSocket): void {
