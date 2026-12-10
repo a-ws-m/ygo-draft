@@ -13,6 +13,9 @@ node_modules
 .DS_Store
 Thumbs.db
 
+# Downloaded card images (re-hostable data, never committed)
+data/
+
 # Env
 .env
 .env.*
