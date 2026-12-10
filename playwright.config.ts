@@ -9,5 +9,6 @@ export default defineConfig({
 		reuseExistingServer: !process.env.CI
 	},
 	use: { baseURL: 'http://localhost:4173' },
-	testDir: 'e2e'
+	testDir: 'e2e',
+	globalSetup: './e2e/global-setup.ts'
 });

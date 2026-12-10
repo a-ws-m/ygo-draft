@@ -28,9 +28,13 @@
 					preferredViewMode='tile'
 				/>
 				<div class="mt-2 flex justify-between">
-					<button class="btn btn-success" onclick={handleAcceptPile}>Accept</button>
+					<button class="btn btn-success" onclick={handleAcceptPile} data-testid="winston-accept"
+						>Accept</button
+					>
 					{#if canDecline}
-						<button class="btn btn-error" onclick={handleDeclineCurrentPile}>Decline</button>
+						<button class="btn btn-error" onclick={handleDeclineCurrentPile} data-testid="winston-decline"
+							>Decline</button
+						>
 					{/if}
 				</div>
 			{:else}

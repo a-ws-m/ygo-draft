@@ -1,0 +1,92 @@
+/**
+ * Shared e2e helpers for the multiplayer draft tests.
+ *
+ * The suite runs against the Playwright `webServer` on port 4173 (`pnpm preview`
+ * → `wrangler dev`, BETTER_AUTH_URL=http://localhost:4173 via `.dev.vars`). Local
+ * D1 is migrated + seeded once for the whole run (`seedLocalD1`, called from
+ * `global-setup.ts`) with a tiny deterministic card set so no network is needed.
+ */
+import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { spawnSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+
+export const BASE = process.env.BASE_URL ?? 'http://localhost:4173';
+
+/** Turnstile's always-pass test token (matches the server's test secret). */
+const CAPTCHA = 'XXXX.DUMMY.TOKEN.XXXX';
+
+/** 12 distinct cards: enough for a playable 2-player micro-draft (any method). */
+export const CARDS = Array.from({ length: 12 }, (_, i) => ({
+	id: 90000000 + i,
+	name: `E2E Card ${i}`
+}));
+
+/** Migrate + seed local D1 once. Mirrors `scripts/draft-realtime-e2e.mjs`. */
+export function seedLocalD1() {
+	const run = (args: string[]) => {
+		const r = spawnSync('pnpm', args, { stdio: 'inherit' });
+		if (r.status !== 0) throw new Error(`pnpm ${args.join(' ')} failed (${r.status})`);
+	};
+	run(['exec', 'wrangler', 'd1', 'migrations', 'apply', 'ygo-draft', '--local']);
+
+	const apiData = JSON.stringify({
+		type: 'Normal Monster',
+		desc: 'E2E test card',
+		atk: 1000,
+		def: 1000,
+		level: 4,
+		race: 'Warrior',
+		attribute: 'LIGHT',
+		archetype: 'E2E',
+		misc_info: [{ md_rarity: 'Common' }]
+	});
+	const sql = CARDS.map(
+		(c) => `INSERT OR IGNORE INTO cards (id,name,type,api_data) VALUES (${c.id}, '${c.name}', 'Normal Monster', '${apiData}');`
+	).join('\n');
+	const file = '/tmp/opencode/ygo-e2e-seed.sql';
+	writeFileSync(file, sql);
+	run(['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file]);
+}
+
+/** Sign a fresh anonymous user into this context (captcha test token always passes). */
+export async function signIn(context: BrowserContext): Promise<string> {
+	const res = await context.request.post('/api/auth/sign-in/anonymous', {
+		headers: { origin: BASE, 'x-captcha-response': CAPTCHA },
+		data: {}
+	});
+	expect(res.status(), 'anonymous sign-in').toBe(200);
+	const body = (await res.json()) as { user?: { id?: string } };
+	const id = body.user?.id;
+	expect(id, 'anonymous sign-in returns a user id').toBeTruthy();
+	return id!;
+}
+
+/** Create a 12-card, 2-player micro-draft as `context`'s user (the creator). */
+export async function createDraft(
+	context: BrowserContext,
+	method: 'winston' | 'rochester' | 'grid'
+): Promise<string> {
+	const res = await context.request.post('/api/drafts', {
+		headers: { origin: BASE },
+		data: {
+			draft: {
+				draft_method: method,
+				pool_size: 12,
+				number_of_players: 2,
+				number_of_piles: 3,
+				pack_size: 3,
+				drafted_deck_size: 3
+			},
+			cubes: CARDS.map((c, index) => ({ card_id: c.id, index }))
+		}
+	});
+	expect(res.status(), 'create draft').toBe(201);
+	return ((await res.json()) as { id: string }).id;
+}
+
+/** Open the draft room and wait until its socket has reported presence. */
+export async function openDraft(context: BrowserContext, id: string): Promise<Page> {
+	const page = await context.newPage();
+	await page.goto(`/draft?id=${id}`);
+	return page;
+}

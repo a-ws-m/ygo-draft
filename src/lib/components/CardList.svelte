@@ -515,6 +515,7 @@
 									? 'opacity-50'
 									: ''}"
 								type="button"
+								data-testid={clickable ? `card-${card.index ?? index}` : undefined}
 								onclick={() => handleCardClick(card)}
 								onkeydown={(e) => e.key === 'Enter' && handleCardClick(card)}
 								{@attach tooltip(card)}
@@ -636,7 +637,9 @@
 					</p>
 					<div class="modal-action">
 						<button class="btn" onclick={cancelCardSelection}> Cancel </button>
-						<button class="btn btn-primary" onclick={confirmCardSelection}> Confirm </button>
+						<button class="btn btn-primary" onclick={confirmCardSelection} data-testid="card-confirm">
+							Confirm
+						</button>
 					</div>
 				</div>
 				<form method="dialog" class="modal-backdrop">

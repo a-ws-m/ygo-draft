@@ -162,6 +162,7 @@
 										: 'btn-outline'}"
 									disabled={!isMyTurn}
 									onclick={() => selectColumn(colIndex)}
+									data-testid="grid-column-{colIndex}"
 								>
 									<span>{@html feather.icons['arrow-down'].toSvg({ width: 16, height: 16 })}</span>
 									<span class="sr-only">Select Column {colIndex + 1}</span>
@@ -180,6 +181,7 @@
 											: 'btn-outline'}"
 										disabled={!isMyTurn}
 										onclick={() => selectRow(rowIndex)}
+										data-testid="grid-row-{rowIndex}"
 									>
 										<span
 											>{@html feather.icons['arrow-right'].toSvg({ width: 16, height: 16 })}</span
@@ -300,8 +302,10 @@
 			</div>
 
 			<div class="modal-action">
-				<button class="btn" onclick={cancelSelection}>Cancel</button>
-				<button class="btn btn-primary" onclick={confirmSelection}> Confirm Selection </button>
+				<button class="btn" onclick={cancelSelection} data-testid="grid-cancel">Cancel</button>
+				<button class="btn btn-primary" onclick={confirmSelection} data-testid="grid-confirm">
+					Confirm Selection
+				</button>
 			</div>
 		</div>
 

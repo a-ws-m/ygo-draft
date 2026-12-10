@@ -30,6 +30,18 @@
 	let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 	let reconnectDelay = 1000;
 	let closedByUs = false;
+	let socketDown = $state(false);
+
+	// Canonical, context-independent projection of the store for e2e convergence
+	// checks: drop the viewer's id and their own (per-player) drafted deck + the
+	// flags derived from them, so two clients compare byte-for-byte.
+	const wireState = $derived(
+		JSON.stringify(draftStore.store, (k, v) =>
+			k === 'userId' || k === 'draftedDeck' || k === 'playerFinished' || k === 'hasSelected'
+				? undefined
+				: v
+		)
+	);
 
 	function toggleRulesModal() {
 		showRulesModal = !showRulesModal;
@@ -131,8 +143,19 @@
 				if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'action', ...action }));
 			});
 
+			// e2e-only hook: deterministic socket control for the concurrency/race and
+			// forced-drop tests (a UI click cannot reliably race two contexts).
+			(window as unknown as { __draftTest?: unknown }).__draftTest = {
+				send: (action: object) => {
+					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'action', ...action }));
+				},
+				drop: () => ws.close(),
+				connected: () => ws.readyState === WebSocket.OPEN
+			};
+
 			ws.addEventListener('open', () => {
 				reconnectDelay = 1000;
+				socketDown = false;
 			});
 
 			ws.addEventListener('message', (ev) => {
@@ -152,12 +175,18 @@
 				if (ws !== socket) return; // superseded or closed by us — ignore
 				socket = null;
 				setActionSender(null);
-				if (!closedByUs) scheduleReconnect();
+				if (!closedByUs) {
+					socketDown = true;
+					scheduleReconnect();
+				}
 			});
 		} catch (error) {
 			console.error('Error connecting to draft socket:', error);
 			loadError = error instanceof Error ? error.message : String(error);
-			if (!closedByUs) scheduleReconnect();
+			if (!closedByUs) {
+				socketDown = true;
+				scheduleReconnect();
+			}
 		}
 	}
 
@@ -251,6 +280,17 @@
 
 <RulesModal bind:isOpen={showRulesModal} draftMethod={draftStore.store.draftMethod || 'winston'} />
 
+{#if authStore.session && !isLoading}
+	<span hidden data-testid="wire-state">{wireState}</span>
+{/if}
+
+{#if socketDown}
+	<div class="alert alert-warning m-4 py-2 text-sm shadow" data-testid="reconnecting" role="status">
+		<span class="loading loading-spinner loading-xs"></span>
+		<span class="ml-2">Reconnecting…</span>
+	</div>
+{/if}
+
 <div class="bg-base-200 min-h-screen">
 	{#if isLoading}
 		<div class="flex items-center justify-center p-8">
@@ -281,6 +321,9 @@
 			<div class="hero-content text-center">
 				<div class="max-w-3xl">
 					<h1 class="text-primary mb-4 text-5xl font-bold">Draft Waiting Room</h1>
+					<span hidden data-testid="draft-ready"
+						>{draftStore.store.draftReady ? 'ready' : 'waiting'}</span
+					>
 					<p class="text-base-content mb-8 text-xl">Waiting for draft to start...</p>
 
 					<div class="alert alert-info mx-auto mb-8 max-w-xl">
@@ -312,7 +355,7 @@
 					</div>
 
 					<div class="flex w-full flex-col items-center justify-center gap-4">
-						<div class="badge badge-lg badge-secondary text-lg font-medium">
+						<div class="badge badge-lg badge-secondary text-lg font-medium" data-testid="presence-count">
 							{draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers} Players Connected
 						</div>
 
@@ -324,7 +367,7 @@
 								<span>Waiting for more players to join...</span>
 							</div>
 						{:else if isCreator}
-							<button class="btn btn-primary btn-lg mt-2 w-64" onclick={startDraft}>
+							<button class="btn btn-primary btn-lg mt-2 w-64" onclick={startDraft} data-testid="start-draft">
 								<span class="flex items-center justify-center">
 									Start Draft
 									<span class="ml-2">
@@ -356,7 +399,7 @@
 						{@html feather.icons['help-circle'].toSvg({ width: 16, height: 16 })}
 					</span>
 				</button>
-				<div class="badge badge-lg badge-neutral ml-2">
+				<div class="badge badge-lg badge-neutral ml-2" data-testid="presence-count">
 					{draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers} Connected
 				</div>
 			</div>
