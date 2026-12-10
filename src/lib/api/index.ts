@@ -1,0 +1,76 @@
+/**
+ * Typed client for the `/api` boundary. This is the single seam the app will call
+ * after the Supabase→D1 flip; it mirrors the old call sites' shapes (see `./types`).
+ */
+import type {
+	CardRow,
+	CubeInput,
+	DraftInput,
+	DraftRow,
+	GetDraftResponse
+} from './types';
+
+export * from './types';
+
+/** Thrown for non-2xx responses; `status` carries the HTTP code (401/403/404/...). */
+export class ApiError extends Error {
+	constructor(
+		message: string,
+		readonly status: number
+	) {
+		super(message);
+		this.name = 'ApiError';
+	}
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+	const res = await fetch(path, {
+		...init,
+		headers: { 'content-type': 'application/json', ...init?.headers }
+	});
+	if (!res.ok) {
+		const body = (await res.json().catch(() => ({}))) as { error?: string };
+		throw new ApiError(body.error ?? res.statusText, res.status);
+	}
+	return (await res.json()) as T;
+}
+
+export async function createDraft(draft: DraftInput, cubes: CubeInput[]): Promise<string> {
+	const { id } = await request<{ id: string }>('/api/drafts', {
+		method: 'POST',
+		body: JSON.stringify({ draft, cubes })
+	});
+	return id;
+}
+
+export async function getDraft(id: string): Promise<GetDraftResponse> {
+	return request<GetDraftResponse>(`/api/drafts/${id}`);
+}
+
+export async function startDraft(id: string, participants?: string[]): Promise<DraftRow> {
+	const { draft } = await request<{ draft: DraftRow }>(`/api/drafts/${id}/start`, {
+		method: 'POST',
+		body: JSON.stringify({ participants })
+	});
+	return draft;
+}
+
+export async function joinDraft(id: string): Promise<DraftRow> {
+	const { draft } = await request<{ draft: DraftRow }>(`/api/drafts/${id}/join`, {
+		method: 'POST'
+	});
+	return draft;
+}
+
+export async function pickCard(id: string, index: number): Promise<void> {
+	await request<{ ok: boolean }>(`/api/drafts/${id}/pick`, {
+		method: 'POST',
+		body: JSON.stringify({ index })
+	});
+}
+
+export async function getCards(ids: number[]): Promise<CardRow[]> {
+	if (ids.length === 0) return [];
+	const { cards } = await request<{ cards: CardRow[] }>(`/api/cards?ids=${ids.join(',')}`);
+	return cards;
+}

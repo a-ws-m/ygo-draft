@@ -192,3 +192,6 @@ dist
 # Cloudflare
 worker-configuration.d.ts
 .wrangler/
+
+# Agent skills are vendored copies from GitHub; restore with `npx skills install` (skills-lock.json)
+.agents/

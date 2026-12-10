@@ -1,0 +1,59 @@
+# `/api` endpoints
+
+Worker-side replacement for the Supabase RPCs/RLS. Reads are public; writes require
+a better-auth session (`event.locals.user`) and enforce authorization in server code
+(D1 has no RLS/triggers/CHECKs).
+
+| Method | Path | Auth | Notes |
+| --- | --- | --- | --- |
+| GET | `/api/cards?ids=1,2,3` | public | Populate+cache: returns rows, fetches missing ids from YGOProDeck and inserts them. |
+| POST | `/api/drafts` | session | Body `{ draft, cubes }`. Enforces daily-per-user limit (100), `pool_size ≤ 1000`, `number_of_players ≤ 10`, `cubes ≤ pool_size`. Sets `created_by` from the session. Returns `{ id }`. |
+| GET | `/api/drafts/:id` | public | Returns `{ draft, cubes }`. |
+| POST | `/api/drafts/:id/start` | creator only | Body `{ participants? }`. Sets `status='active'`, `participants`, `connected_users`. 403 for non-creators. |
+| POST | `/api/drafts/:id/join` | session | Async drafts only; appends caller to `participants`; flips to `active` when full. |
+| POST | `/api/drafts/:id/pick` | session | Body `{ index }`. Async pick: atomically claims an unpicked cube. |
+| POST | `/api/account/delete` | session | Unchanged GDPR self-serve deletion. |
+
+Errors use a consistent shape: `{ "error": "message" }` with 400/401/403/404/409/429/500.
+
+The typed client for these lives in `src/lib/api/` (`createDraft`, `getDraft`,
+`startDraft`, `joinDraft`, `pickCard`, `getCards`).
+
+## Seed / smoke-test (local)
+
+`/api/cards` is itself the card seeder — no manual inserts needed. With
+`wrangler dev` running on `http://localhost:4173`:
+
+```sh
+BASE=http://localhost:4173
+
+# 1. Anonymous session (Turnstile always-pass test token) → writes the session cookie.
+curl -s -c /tmp/ygo.cookies -X POST "$BASE/api/auth/sign-in/anonymous" \
+  -H 'content-type: application/json' -H 'x-captcha-response: XXXX.DUMMY.TOKEN.XXXX' -d '{}'
+
+# 2. Populate cards from YGOProDeck (Blue-Eyes White Dragon has id 89631139).
+curl -s "$BASE/api/cards?ids=89631139"
+
+# 3. Create a draft with two cubes (creator = session #1).
+DRAFT=$(curl -s -b /tmp/ygo.cookies -X POST "$BASE/api/drafts" -H 'content-type: application/json' \
+  -d '{"draft":{"draft_method":"asynchronous","pool_size":2,"number_of_players":2,"pack_size":1,"drafted_deck_size":1,"picks_per_pack":1},"cubes":[{"card_id":89631139,"index":0},{"card_id":89631139,"index":1}]}')
+ID=$(printf '%s' "$DRAFT" | sed -E 's/.*"id":"([^"]+)".*/\1/')
+
+# 4. A second anonymous session joins while the draft is still waiting (join is async-only,
+#    and only allowed while status='waiting'). It fills the last seat → status flips active.
+curl -s -c /tmp/ygo2.cookies -X POST "$BASE/api/auth/sign-in/anonymous" \
+  -H 'content-type: application/json' -H 'x-captcha-response: XXXX.DUMMY.TOKEN.XXXX' -d '{}'
+curl -s -b /tmp/ygo2.cookies -X POST "$BASE/api/drafts/$ID/join"
+
+curl -s "$BASE/api/drafts/$ID"                                        # get it back
+curl -s -b /tmp/ygo2.cookies -X POST "$BASE/api/drafts/$ID/pick" -H 'content-type: application/json' -d '{"index":0}'
+# start is creator-only; for async drafts the join above already activated it.
+curl -s -b /tmp/ygo.cookies -X POST "$BASE/api/drafts/$ID/start" -H 'content-type: application/json' -d '{}'
+```
+
+Inspect the rows:
+
+```sh
+pnpm exec wrangler d1 execute ygo-draft --local \
+  --command "select id,status,participants from drafts; select card_id,index,picked,owner from cubes;"
+```
