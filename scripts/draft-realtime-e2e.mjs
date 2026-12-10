@@ -125,7 +125,9 @@ function testEngine() {
 
 // ───────────────────────────── 2. Live WS run ──────────────────────────────
 
-const PORT = Number(process.env.PORT || 4173);
+// Default to a port distinct from the `preview`/Playwright webServer (4173) so a
+// concurrently-running server or test never collides. Override with PORT/BASE_URL.
+const PORT = Number(process.env.PORT || 4175);
 const BASE = process.env.BASE_URL || `http://localhost:${PORT}`;
 const WS_BASE = BASE.replace(/^http/, 'ws');
 const CARD_ID = 89631139; // Blue-Eyes White Dragon
@@ -552,15 +554,29 @@ async function startServer() {
 	if (!existsSync('.svelte-kit/cloudflare/_worker.js')) throw new Error('Build first: pnpm build');
 	seedLocalDb();
 	console.log(`Starting wrangler dev on ${BASE} ...`);
-	server = spawn('pnpm', ['exec', 'wrangler', 'dev', 'worker/index.ts', '--port', String(PORT), '--infer-origin-from-routes=false'], {
-		stdio: 'ignore',
-		detached: true
-	});
+	server = spawn(
+		'pnpm',
+		[
+			'exec',
+			'wrangler',
+			'dev',
+			'worker/index.ts',
+			'--port',
+			String(PORT),
+			'--infer-origin-from-routes=false',
+			// better-auth's baseURL must match the request origin or svelteKitHandler
+			// drops requests; override .dev.vars' 4173 to the test port.
+			'--var',
+			`BETTER_AUTH_URL:http://localhost:${PORT}`
+		],
+		{ stdio: 'ignore', detached: true }
+	);
 	for (let i = 0; i < 240; i++) {
 		try {
 			// Poll a Worker-handled route, not `/` (assets can serve before the worker boots).
 			const res = await fetch(`${BASE}/api/cards?ids=`);
-			if (res.status === 200) return;
+			// Require the WORKER response, not the SPA fallback (which also 200s HTML).
+			if (res.status === 200 && (res.headers.get('content-type') || '').includes('application/json')) return;
 		} catch {
 			/* not up yet */
 		}
@@ -576,6 +592,14 @@ function stopServer() {
 	} catch {
 		/* already gone */
 	}
+}
+
+// A killed run must not orphan the detached `wrangler dev` group.
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+	process.on(signal, () => {
+		stopServer();
+		process.exit(130);
+	});
 }
 
 async function main() {
