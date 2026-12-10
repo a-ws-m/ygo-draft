@@ -66,7 +66,8 @@ export interface WireCard {
 }
 
 /** The broadcast state: identical to `DraftState` but every card is a `WireCard`. */
-export interface WireState extends Omit<DraftState, 'deck' | 'piles' | 'rounds' | 'grid' | 'draftedDecks'> {
+export interface WireState
+	extends Omit<DraftState, 'deck' | 'piles' | 'rounds' | 'grid' | 'draftedDecks'> {
 	deck: WireCard[];
 	piles: WireCard[][];
 	rounds: WireCard[][][];
@@ -337,7 +338,8 @@ function initRochester(s: DraftState): void {
 }
 
 function applyRochester(s: DraftState, action: DraftAction, playerIndex: number): ApplyResult {
-	if (action.action !== 'pick') return { ok: false, error: `Unsupported rochester action: ${action.action}` };
+	if (action.action !== 'pick')
+		return { ok: false, error: `Unsupported rochester action: ${action.action}` };
 	// Rochester is simultaneous: each player may pick once per rotation.
 	if (s.selectedPlayers.includes(playerIndex))
 		return { ok: false, error: 'You have already selected this turn' };
@@ -389,7 +391,10 @@ function rotatePacksAndAdvanceRound(s: DraftState): DraftEvent[] {
 	}
 
 	return [
-		{ event: 'packs-rotated', payload: { round: s.currentRound, packAssignments: { ...s.currentPackIndex } } }
+		{
+			event: 'packs-rotated',
+			payload: { round: s.currentRound, packAssignments: { ...s.currentPackIndex } }
+		}
 	];
 }
 

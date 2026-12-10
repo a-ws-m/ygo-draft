@@ -63,7 +63,7 @@
 				grabCursor: true,
 				mousewheel: {
 					enabled: true,
-                    releaseOnEdges: true
+					releaseOnEdges: true
 				},
 				scrollbar: {
 					el: '.swiper-scrollbar',
@@ -78,7 +78,7 @@
 					renderSlide: (card, index) => {
 						// Check if card is selected
 						const isSelected = isCardSelected(card, index);
-						
+
 						// Create a template string to render each slide
 						return `
 							<div class="swiper-slide">
@@ -92,13 +92,15 @@
 									style="max-width: 813px; height: auto; aspect-ratio: 421/614;"
 								>
 									<div class="relative h-full w-full">
-										${isSelected ? 
-											`<div class="absolute top-2 right-2 z-10">
+										${
+											isSelected
+												? `<div class="absolute top-2 right-2 z-10">
 												<div class="badge badge-primary badge-lg">
 													<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-check"><polyline points="20 6 9 17 4 12"></polyline></svg>
 												</div>
-											</div>` : 
-											''}
+											</div>`
+												: ''
+										}
 										<picture>
 											<source media="(max-width: 296px)" srcset="${card.smallImageUrl || ''}" />
 											<source media="(min-width: 297px)" srcset="${card.imageUrl || ''}" />

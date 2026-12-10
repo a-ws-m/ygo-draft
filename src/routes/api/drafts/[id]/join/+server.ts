@@ -14,12 +14,14 @@ export const POST = async ({ params, locals }) => {
 	const [draft] = await db.select().from(drafts).where(eq(drafts.id, params.id));
 	if (!draft) return fail(404, 'Draft not found');
 	if (draft.draftMethod !== 'asynchronous') return fail(400, 'This draft is not asynchronous');
-	if (draft.status !== 'waiting') return fail(400, 'This draft is no longer accepting participants');
+	if (draft.status !== 'waiting')
+		return fail(400, 'This draft is no longer accepting participants');
 
 	const participants = draft.participants ?? [];
 	if (participants.includes(locals.user.id))
 		return fail(400, 'You are already a participant in this draft');
-	if (participants.length >= (draft.numberOfPlayers ?? 0)) return fail(400, 'This draft is already full');
+	if (participants.length >= (draft.numberOfPlayers ?? 0))
+		return fail(400, 'This draft is already full');
 
 	const next = [...participants, locals.user.id];
 	// Filling the last seat flips the draft active, mirroring the old RPC.

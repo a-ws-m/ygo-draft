@@ -2,8 +2,10 @@
 	import feather from 'feather-icons';
 
 	// Group all props together on one line
-	let { isOpen = $bindable(false), draftMethod = 'winston' as 'winston' | 'rochester' | 'grid' | 'asynchronous' } =
-		$props();
+	let {
+		isOpen = $bindable(false),
+		draftMethod = 'winston' as 'winston' | 'rochester' | 'grid' | 'asynchronous'
+	} = $props();
 
 	function closeModal() {
 		isOpen = false;
@@ -184,8 +186,8 @@
 					{:else}
 						<h4 class="font-medium">Asynchronous Draft Rules</h4>
 						<p>
-							Asynchronous Draft is a draft format where players open packs and pick cards at their own pace,
-							without needing to wait for other players to be online.
+							Asynchronous Draft is a draft format where players open packs and pick cards at their
+							own pace, without needing to wait for other players to be online.
 						</p>
 
 						<h5 class="font-medium">Setup:</h5>
@@ -197,7 +199,9 @@
 
 						<h5 class="font-medium">Draft Process:</h5>
 						<ol>
-							<li>Each player opens a pack of cards and selects a specified number of cards from it.</li>
+							<li>
+								Each player opens a pack of cards and selects a specified number of cards from it.
+							</li>
 							<li>After making all picks from a pack, the player moves on to the next pack.</li>
 							<li>This continues until the player has drafted their target deck size.</li>
 							<li>Each player drafts independently from their own sequence of packs.</li>
@@ -205,15 +209,15 @@
 
 						<h5 class="font-medium">Card Availability:</h5>
 						<p>
-							The number of times a card can appear in the draft is limited by its quantity in the cube.
-							Once a card is picked by a player, it's no longer available for other players.
+							The number of times a card can appear in the draft is limited by its quantity in the
+							cube. Once a card is picked by a player, it's no longer available for other players.
 						</p>
 
 						<h5 class="font-medium">Strategy Tips:</h5>
 						<p>
-							Since players draft independently, focus on building a cohesive deck strategy rather than
-							responding to what other players are drafting. Choose cards that work well together to maximize
-							your deck's effectiveness.
+							Since players draft independently, focus on building a cohesive deck strategy rather
+							than responding to what other players are drafting. Choose cards that work well
+							together to maximize your deck's effectiveness.
 						</p>
 					{/if}
 				</div>

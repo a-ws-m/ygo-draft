@@ -7,37 +7,37 @@ import type { CubeInput, DraftInput } from '$lib/api';
  * @returns The shuffled array.
  */
 function shuffleArray<T>(array: T[]): T[] {
-    for (let i = array.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [array[i], array[j]] = [array[j], array[i]]; // Swap elements
-    }
-    return array;
+	for (let i = array.length - 1; i > 0; i--) {
+		const j = Math.floor(Math.random() * (i + 1));
+		[array[i], array[j]] = [array[j], array[i]]; // Swap elements
+	}
+	return array;
 }
 
 /**
  * Interface for rarity distribution settings
  */
 interface RarityDistribution {
-    // Fixed count settings
-    commonPerPack: number;
-    rarePerPack: number;
-    superRarePerPack: number;
-    ultraRarePerPack: number;
+	// Fixed count settings
+	commonPerPack: number;
+	rarePerPack: number;
+	superRarePerPack: number;
+	ultraRarePerPack: number;
 
-    // Rate-based settings (percentages)
-    useRarityRates?: boolean;
-    commonRate?: number;
-    rareRate?: number;
-    superRareRate?: number;
-    ultraRareRate?: number;
+	// Rate-based settings (percentages)
+	useRarityRates?: boolean;
+	commonRate?: number;
+	rareRate?: number;
+	superRareRate?: number;
+	ultraRareRate?: number;
 }
 
 /** One expanded cube entry before it is reduced to a `CubeInput`. */
 interface ExpandedCube {
-    card_id: number;
-    apiData: any;
-    custom_rarity?: string;
-    index?: number;
+	card_id: number;
+	apiData: any;
+	custom_rarity?: string;
+	index?: number;
 }
 
 /**
@@ -56,106 +56,119 @@ interface ExpandedCube {
  * @returns A promise that resolves with the draft ID.
  */
 export async function createDraft(
-    draftMethod: string,
-    poolSize: number,
-    numberOfPlayers: number,
-    cube: { id: number; name: string; quantity: number; type: string; imageUrl: string; smallImageUrl: string; apiData: any; custom_rarity?: string }[],
-    numberOfPiles: number = 3,
-    packSize: number = 5,
-    extraDeckAtEnd: boolean = false,
-    rarityDistribution: RarityDistribution | null = null,
-    drafted_deck_size?: number, // Parameter for draft deck size
-    picksPerPack?: number, // Optional parameter for asynchronous draft
-    allowOverlap: boolean = false // New parameter for allowing overlap in player packs
+	draftMethod: string,
+	poolSize: number,
+	numberOfPlayers: number,
+	cube: {
+		id: number;
+		name: string;
+		quantity: number;
+		type: string;
+		imageUrl: string;
+		smallImageUrl: string;
+		apiData: any;
+		custom_rarity?: string;
+	}[],
+	numberOfPiles: number = 3,
+	packSize: number = 5,
+	extraDeckAtEnd: boolean = false,
+	rarityDistribution: RarityDistribution | null = null,
+	drafted_deck_size?: number, // Parameter for draft deck size
+	picksPerPack?: number, // Optional parameter for asynchronous draft
+	allowOverlap: boolean = false // New parameter for allowing overlap in player packs
 ): Promise<string> {
-    try {
-        // Expand the cube into individual cards based on their quantity
-        const expandedCube: ExpandedCube[] = [];
-        for (const card of cube) {
-            for (let i = 0; i < card.quantity; i++) {
-                expandedCube.push({
-                    card_id: card.id, // Ensure card_id is properly set from the card.id
-                    apiData: card.apiData, // Include API data for rarity information
-                    custom_rarity: card.custom_rarity // Include custom rarity if present
-                });
-            }
-        }
+	try {
+		// Expand the cube into individual cards based on their quantity
+		const expandedCube: ExpandedCube[] = [];
+		for (const card of cube) {
+			for (let i = 0; i < card.quantity; i++) {
+				expandedCube.push({
+					card_id: card.id, // Ensure card_id is properly set from the card.id
+					apiData: card.apiData, // Include API data for rarity information
+					custom_rarity: card.custom_rarity // Include custom rarity if present
+				});
+			}
+		}
 
-        let cubeWithIndexes: ExpandedCube[];
+		let cubeWithIndexes: ExpandedCube[];
 
-        if (draftMethod === 'asynchronous' && allowOverlap) {
-            // For async drafts with overlap, create a separate pool for each player
-            const playerPoolSize = Math.floor(poolSize / numberOfPlayers);
-            cubeWithIndexes = [];
-            let currentIndex = 0;
+		if (draftMethod === 'asynchronous' && allowOverlap) {
+			// For async drafts with overlap, create a separate pool for each player
+			const playerPoolSize = Math.floor(poolSize / numberOfPlayers);
+			cubeWithIndexes = [];
+			let currentIndex = 0;
 
-            for (let playerIndex = 0; playerIndex < numberOfPlayers; playerIndex++) {
-                // Process the card pool for this player
-                const limitedPlayerCube = processCardPool(
-                    [...expandedCube], // Create a copy of the expanded cube
-                    rarityDistribution,
-                    packSize,
-                    1, // Single player for individual pool
-                    playerPoolSize,
-                    extraDeckAtEnd,
-                    draftMethod
-                );
+			for (let playerIndex = 0; playerIndex < numberOfPlayers; playerIndex++) {
+				// Process the card pool for this player
+				const limitedPlayerCube = processCardPool(
+					[...expandedCube], // Create a copy of the expanded cube
+					rarityDistribution,
+					packSize,
+					1, // Single player for individual pool
+					playerPoolSize,
+					extraDeckAtEnd,
+					draftMethod
+				);
 
-                // Assign player index and global index to each card
-                const playerCubeWithIndexes = limitedPlayerCube.map((entry, idx) => ({
-                    ...entry,
-                    index: currentIndex + idx // Global index across all players
-                }));
+				// Assign player index and global index to each card
+				const playerCubeWithIndexes = limitedPlayerCube.map((entry, idx) => ({
+					...entry,
+					index: currentIndex + idx // Global index across all players
+				}));
 
-                // Add this player's cards to the overall cube
-                cubeWithIndexes = [...cubeWithIndexes, ...playerCubeWithIndexes];
+				// Add this player's cards to the overall cube
+				cubeWithIndexes = [...cubeWithIndexes, ...playerCubeWithIndexes];
 
-                // Update the current index for the next player
-                currentIndex += playerPoolSize;
-            }
+				// Update the current index for the next player
+				currentIndex += playerPoolSize;
+			}
 
-            console.log(`Async draft with overlap: Created ${numberOfPlayers} separate pools of ${playerPoolSize} cards each.`);
-        } else {
-            // Process the card pool for the draft
-            const limitedCube = processCardPool(
-                expandedCube,
-                rarityDistribution,
-                packSize,
-                numberOfPlayers,
-                poolSize,
-                extraDeckAtEnd,
-                draftMethod
-            );
+			console.log(
+				`Async draft with overlap: Created ${numberOfPlayers} separate pools of ${playerPoolSize} cards each.`
+			);
+		} else {
+			// Process the card pool for the draft
+			const limitedCube = processCardPool(
+				expandedCube,
+				rarityDistribution,
+				packSize,
+				numberOfPlayers,
+				poolSize,
+				extraDeckAtEnd,
+				draftMethod
+			);
 
-            // Assign shuffled indexes to the cards
-            cubeWithIndexes = limitedCube.map((entry, index) => ({ ...entry, index }));
-        }
+			// Assign shuffled indexes to the cards
+			cubeWithIndexes = limitedCube.map((entry, index) => ({ ...entry, index }));
+		}
 
-        // Reduce to the wire shape; the server fills owner/pile/picked.
-        const cubes: CubeInput[] = cubeWithIndexes.map((entry) => ({
-            card_id: entry.card_id,
-            index: entry.index as number,
-            custom_rarity: entry.custom_rarity ?? null
-        }));
+		// Reduce to the wire shape; the server fills owner/pile/picked.
+		const cubes: CubeInput[] = cubeWithIndexes.map((entry) => ({
+			card_id: entry.card_id,
+			index: entry.index as number,
+			custom_rarity: entry.custom_rarity ?? null
+		}));
 
-        const draft: DraftInput = {
-            draft_method: draftMethod,
-            pool_size: poolSize,
-            number_of_players: numberOfPlayers,
-            number_of_piles: numberOfPiles,
-            pack_size: packSize,
-            drafted_deck_size: drafted_deck_size ?? null,
-            picks_per_pack: draftMethod === 'asynchronous' ? picksPerPack : undefined
-        };
+		const draft: DraftInput = {
+			draft_method: draftMethod,
+			pool_size: poolSize,
+			number_of_players: numberOfPlayers,
+			number_of_piles: numberOfPiles,
+			pack_size: packSize,
+			drafted_deck_size: drafted_deck_size ?? null,
+			picks_per_pack: draftMethod === 'asynchronous' ? picksPerPack : undefined
+		};
 
-        const id = await api.createDraft(draft, cubes);
+		const id = await api.createDraft(draft, cubes);
 
-        console.log(`Draft and cube successfully created for ${draftMethod} draft with ${poolSize} cards.`);
-        return id;
-    } catch (error) {
-        console.error("Error creating draft:", error);
-        throw error;
-    }
+		console.log(
+			`Draft and cube successfully created for ${draftMethod} draft with ${poolSize} cards.`
+		);
+		return id;
+	} catch (error) {
+		console.error('Error creating draft:', error);
+		throw error;
+	}
 }
 
 /**
@@ -170,47 +183,55 @@ export async function createDraft(
  * @returns Processed card pool
  */
 function processCardPool(
-    cardPool: any[],
-    rarityDistribution: RarityDistribution | null,
-    packSize: number,
-    numberOfPlayers: number,
-    poolSize: number,
-    extraDeckAtEnd: boolean,
-    draftMethod: string
+	cardPool: any[],
+	rarityDistribution: RarityDistribution | null,
+	packSize: number,
+	numberOfPlayers: number,
+	poolSize: number,
+	extraDeckAtEnd: boolean,
+	draftMethod: string
 ): any[] {
-    let processedPool = cardPool;
+	let processedPool = cardPool;
 
-    // Apply rarity distribution or shuffle
-    if ((draftMethod === 'rochester' || draftMethod === 'asynchronous') && rarityDistribution) {
-        processedPool = organizeCardsByRarity(processedPool, rarityDistribution, packSize, numberOfPlayers, poolSize);
-        console.log("Organized cards by rarity for Rochester or Asynchronous draft.");
-    } else {
-        processedPool = shuffleArray(processedPool);
-    }
+	// Apply rarity distribution or shuffle
+	if ((draftMethod === 'rochester' || draftMethod === 'asynchronous') && rarityDistribution) {
+		processedPool = organizeCardsByRarity(
+			processedPool,
+			rarityDistribution,
+			packSize,
+			numberOfPlayers,
+			poolSize
+		);
+		console.log('Organized cards by rarity for Rochester or Asynchronous draft.');
+	} else {
+		processedPool = shuffleArray(processedPool);
+	}
 
-    // Limit to the specified pool size
-    let limitedPool = processedPool.slice(0, poolSize);
+	// Limit to the specified pool size
+	let limitedPool = processedPool.slice(0, poolSize);
 
-    // Handle extra deck cards
-    if (extraDeckAtEnd) {
-        // Separate main deck and extra deck cards
-        const mainDeckCards = [];
-        const extraDeckCards = [];
+	// Handle extra deck cards
+	if (extraDeckAtEnd) {
+		// Separate main deck and extra deck cards
+		const mainDeckCards = [];
+		const extraDeckCards = [];
 
-        for (const entry of limitedPool) {
-            if (isExtraDeckCard(entry.apiData)) {
-                extraDeckCards.push(entry);
-            } else {
-                mainDeckCards.push(entry);
-            }
-        }
+		for (const entry of limitedPool) {
+			if (isExtraDeckCard(entry.apiData)) {
+				extraDeckCards.push(entry);
+			} else {
+				mainDeckCards.push(entry);
+			}
+		}
 
-        // Combine them with extra deck at the end
-        limitedPool = [...mainDeckCards, ...extraDeckCards];
-        console.log(`Rearranged ${extraDeckCards.length} extra deck cards to end of pool for ${draftMethod} draft.`);
-    }
+		// Combine them with extra deck at the end
+		limitedPool = [...mainDeckCards, ...extraDeckCards];
+		console.log(
+			`Rearranged ${extraDeckCards.length} extra deck cards to end of pool for ${draftMethod} draft.`
+		);
+	}
 
-    return limitedPool;
+	return limitedPool;
 }
 
 /**
@@ -223,60 +244,66 @@ function processCardPool(
  * @returns An array of cards ordered by rarity to suit pack creation
  */
 function organizeCardsByRarity(
-    cards: any[],
-    rarityDistribution: RarityDistribution,
-    packSize: number,
-    numberOfPlayers: number,
-    poolSize: number
+	cards: any[],
+	rarityDistribution: RarityDistribution,
+	packSize: number,
+	numberOfPlayers: number,
+	poolSize: number
 ): any[] {
-    // Calculate the number of packs that will be created
-    const numberOfPacks = Math.floor(poolSize / packSize);
+	// Calculate the number of packs that will be created
+	const numberOfPacks = Math.floor(poolSize / packSize);
 
-    // Filter cards by their rarity
-    const commons = cards.filter(card => {
-        const rarity = getRarityFromCard(card);
-        return rarity?.toLowerCase() === 'common';
-    });
+	// Filter cards by their rarity
+	const commons = cards.filter((card) => {
+		const rarity = getRarityFromCard(card);
+		return rarity?.toLowerCase() === 'common';
+	});
 
-    const rares = cards.filter(card => {
-        const rarity = getRarityFromCard(card);
-        return rarity?.toLowerCase() === 'rare';
-    });
+	const rares = cards.filter((card) => {
+		const rarity = getRarityFromCard(card);
+		return rarity?.toLowerCase() === 'rare';
+	});
 
-    const superRares = cards.filter(card => {
-        const rarity = getRarityFromCard(card);
-        return rarity?.toLowerCase() === 'super rare';
-    });
+	const superRares = cards.filter((card) => {
+		const rarity = getRarityFromCard(card);
+		return rarity?.toLowerCase() === 'super rare';
+	});
 
-    const ultraRares = cards.filter(card => {
-        const rarity = getRarityFromCard(card);
-        return rarity?.toLowerCase() === 'ultra rare';
-    });
+	const ultraRares = cards.filter((card) => {
+		const rarity = getRarityFromCard(card);
+		return rarity?.toLowerCase() === 'ultra rare';
+	});
 
-    // Shuffle each rarity pile
-    shuffleArray(commons);
-    shuffleArray(rares);
-    shuffleArray(superRares);
-    shuffleArray(ultraRares);
+	// Shuffle each rarity pile
+	shuffleArray(commons);
+	shuffleArray(rares);
+	shuffleArray(superRares);
+	shuffleArray(ultraRares);
 
-    // Using rate-based approach or fixed counts?
-    if (rarityDistribution.useRarityRates) {
-        return organizeCardsByRarityRates(
-            commons, rares, superRares, ultraRares,
-            rarityDistribution,
-            packSize,
-            numberOfPacks,
-            poolSize
-        );
-    } else {
-        return organizeCardsByFixedCounts(
-            commons, rares, superRares, ultraRares,
-            rarityDistribution,
-            packSize,
-            numberOfPacks,
-            poolSize
-        );
-    }
+	// Using rate-based approach or fixed counts?
+	if (rarityDistribution.useRarityRates) {
+		return organizeCardsByRarityRates(
+			commons,
+			rares,
+			superRares,
+			ultraRares,
+			rarityDistribution,
+			packSize,
+			numberOfPacks,
+			poolSize
+		);
+	} else {
+		return organizeCardsByFixedCounts(
+			commons,
+			rares,
+			superRares,
+			ultraRares,
+			rarityDistribution,
+			packSize,
+			numberOfPacks,
+			poolSize
+		);
+	}
 }
 
 /**
@@ -292,111 +319,110 @@ function organizeCardsByRarity(
  * @returns An array of cards organized into packs with stochastic rarity distribution
  */
 function organizeCardsByRarityRates(
-    commons: any[],
-    rares: any[],
-    superRares: any[],
-    ultraRares: any[],
-    rarityDistribution: RarityDistribution,
-    packSize: number,
-    numberOfPacks: number,
-    poolSize: number
+	commons: any[],
+	rares: any[],
+	superRares: any[],
+	ultraRares: any[],
+	rarityDistribution: RarityDistribution,
+	packSize: number,
+	numberOfPacks: number,
+	poolSize: number
 ): any[] {
-    // Get the rates (ensure they sum to 100)
-    const commonRate = rarityDistribution.commonRate || 0;
-    const rareRate = rarityDistribution.rareRate || 0;
-    const superRareRate = rarityDistribution.superRareRate || 0;
-    const ultraRareRate = rarityDistribution.ultraRareRate || 0;
+	// Get the rates (ensure they sum to 100)
+	const commonRate = rarityDistribution.commonRate || 0;
+	const rareRate = rarityDistribution.rareRate || 0;
+	const superRareRate = rarityDistribution.superRareRate || 0;
+	const ultraRareRate = rarityDistribution.ultraRareRate || 0;
 
-    // Calculate cumulative probabilities for random selection
-    const rarityRanges = [
-        commonRate,                              // 0 to commonRate
-        commonRate + rareRate,                   // commonRate to commonRate+rareRate
-        commonRate + rareRate + superRareRate,   // ... and so on
-        100                                      // Should be 100 (all four rates)
-    ];
+	// Calculate cumulative probabilities for random selection
+	const rarityRanges = [
+		commonRate, // 0 to commonRate
+		commonRate + rareRate, // commonRate to commonRate+rareRate
+		commonRate + rareRate + superRareRate, // ... and so on
+		100 // Should be 100 (all four rates)
+	];
 
-    // Index trackers for each rarity pile
-    let commonIndex = 0;
-    let rareIndex = 0;
-    let superRareIndex = 0;
-    let ultraRareIndex = 0;
+	// Index trackers for each rarity pile
+	let commonIndex = 0;
+	let rareIndex = 0;
+	let superRareIndex = 0;
+	let ultraRareIndex = 0;
 
-    const organizedDeck: any[] = [];
+	const organizedDeck: any[] = [];
 
-    // For each pack, assign cards based on probabilities
-    for (let packIndex = 0; packIndex < numberOfPacks; packIndex++) {
-        for (let cardIndex = 0; cardIndex < packSize; cardIndex++) {
-            // Random number between 0 and 100
-            const randomValue = Math.random() * 100;
+	// For each pack, assign cards based on probabilities
+	for (let packIndex = 0; packIndex < numberOfPacks; packIndex++) {
+		for (let cardIndex = 0; cardIndex < packSize; cardIndex++) {
+			// Random number between 0 and 100
+			const randomValue = Math.random() * 100;
 
-            // Determine which rarity to pick based on the random value
-            let selectedCard = null;
+			// Determine which rarity to pick based on the random value
+			let selectedCard = null;
 
-            if (randomValue < rarityRanges[0] && commonIndex < commons.length) {
-                // Common card
-                selectedCard = commons[commonIndex++];
-            }
-            else if (randomValue < rarityRanges[1] && rareIndex < rares.length) {
-                // Rare card
-                selectedCard = rares[rareIndex++];
-            }
-            else if (randomValue < rarityRanges[2] && superRareIndex < superRares.length) {
-                // Super Rare card
-                selectedCard = superRares[superRareIndex++];
-            }
-            else if (ultraRareIndex < ultraRares.length) {
-                // Ultra Rare card
-                selectedCard = ultraRares[ultraRareIndex++];
-            }
+			if (randomValue < rarityRanges[0] && commonIndex < commons.length) {
+				// Common card
+				selectedCard = commons[commonIndex++];
+			} else if (randomValue < rarityRanges[1] && rareIndex < rares.length) {
+				// Rare card
+				selectedCard = rares[rareIndex++];
+			} else if (randomValue < rarityRanges[2] && superRareIndex < superRares.length) {
+				// Super Rare card
+				selectedCard = superRares[superRareIndex++];
+			} else if (ultraRareIndex < ultraRares.length) {
+				// Ultra Rare card
+				selectedCard = ultraRares[ultraRareIndex++];
+			}
 
-            // If we've run out of cards of a specific rarity, use any available rarity
-            if (!selectedCard) {
-                if (commonIndex < commons.length) {
-                    selectedCard = commons[commonIndex++];
-                } else if (rareIndex < rares.length) {
-                    selectedCard = rares[rareIndex++];
-                } else if (superRareIndex < superRares.length) {
-                    selectedCard = superRares[superRareIndex++];
-                } else if (ultraRareIndex < ultraRares.length) {
-                    selectedCard = ultraRares[ultraRareIndex++];
-                } else {
-                    throw new Error("Ran out of cards while trying to fill the pack.");
-                }
-            }
+			// If we've run out of cards of a specific rarity, use any available rarity
+			if (!selectedCard) {
+				if (commonIndex < commons.length) {
+					selectedCard = commons[commonIndex++];
+				} else if (rareIndex < rares.length) {
+					selectedCard = rares[rareIndex++];
+				} else if (superRareIndex < superRares.length) {
+					selectedCard = superRares[superRareIndex++];
+				} else if (ultraRareIndex < ultraRares.length) {
+					selectedCard = ultraRares[ultraRareIndex++];
+				} else {
+					throw new Error('Ran out of cards while trying to fill the pack.');
+				}
+			}
 
-            if (selectedCard) {
-                organizedDeck.push(selectedCard);
-            }
-        }
-    }
+			if (selectedCard) {
+				organizedDeck.push(selectedCard);
+			}
+		}
+	}
 
-    // Log the actual distribution achieved
-    const finalCommons = organizedDeck.filter(card => {
-        const rarity = getRarityFromCard(card);
-        return rarity?.toLowerCase() === 'common';
-    }).length;
+	// Log the actual distribution achieved
+	const finalCommons = organizedDeck.filter((card) => {
+		const rarity = getRarityFromCard(card);
+		return rarity?.toLowerCase() === 'common';
+	}).length;
 
-    const finalRares = organizedDeck.filter(card => {
-        const rarity = getRarityFromCard(card);
-        return rarity?.toLowerCase() === 'rare';
-    }).length;
+	const finalRares = organizedDeck.filter((card) => {
+		const rarity = getRarityFromCard(card);
+		return rarity?.toLowerCase() === 'rare';
+	}).length;
 
-    const finalSuperRares = organizedDeck.filter(card => {
-        const rarity = getRarityFromCard(card);
-        return rarity?.toLowerCase() === 'super rare';
-    }).length;
+	const finalSuperRares = organizedDeck.filter((card) => {
+		const rarity = getRarityFromCard(card);
+		return rarity?.toLowerCase() === 'super rare';
+	}).length;
 
-    const finalUltraRares = organizedDeck.filter(card => {
-        const rarity = getRarityFromCard(card);
-        return rarity?.toLowerCase() === 'ultra rare';
-    }).length;
+	const finalUltraRares = organizedDeck.filter((card) => {
+		const rarity = getRarityFromCard(card);
+		return rarity?.toLowerCase() === 'ultra rare';
+	}).length;
 
-    console.log(`Final distribution: Commons: ${finalCommons} (${Math.round(finalCommons / organizedDeck.length * 100)}%), ` +
-        `Rares: ${finalRares} (${Math.round(finalRares / organizedDeck.length * 100)}%), ` +
-        `Super Rares: ${finalSuperRares} (${Math.round(finalSuperRares / organizedDeck.length * 100)}%), ` +
-        `Ultra Rares: ${finalUltraRares} (${Math.round(finalUltraRares / organizedDeck.length * 100)}%)`);
+	console.log(
+		`Final distribution: Commons: ${finalCommons} (${Math.round((finalCommons / organizedDeck.length) * 100)}%), ` +
+			`Rares: ${finalRares} (${Math.round((finalRares / organizedDeck.length) * 100)}%), ` +
+			`Super Rares: ${finalSuperRares} (${Math.round((finalSuperRares / organizedDeck.length) * 100)}%), ` +
+			`Ultra Rares: ${finalUltraRares} (${Math.round((finalUltraRares / organizedDeck.length) * 100)}%)`
+	);
 
-    return organizedDeck;
+	return organizedDeck;
 }
 
 /**
@@ -412,89 +438,89 @@ function organizeCardsByRarityRates(
  * @returns An array of cards organized into packs with fixed rarity counts
  */
 function organizeCardsByFixedCounts(
-    commons: any[],
-    rares: any[],
-    superRares: any[],
-    ultraRares: any[],
-    rarityDistribution: RarityDistribution,
-    packSize: number,
-    numberOfPacks: number,
-    poolSize: number
+	commons: any[],
+	rares: any[],
+	superRares: any[],
+	ultraRares: any[],
+	rarityDistribution: RarityDistribution,
+	packSize: number,
+	numberOfPacks: number,
+	poolSize: number
 ): any[] {
-    // Calculate the number of cards of each rarity needed
-    const commonCount = numberOfPacks * rarityDistribution.commonPerPack;
-    const rareCount = numberOfPacks * rarityDistribution.rarePerPack;
-    const superRareCount = numberOfPacks * rarityDistribution.superRarePerPack;
-    const ultraRareCount = numberOfPacks * rarityDistribution.ultraRarePerPack;
+	// Calculate the number of cards of each rarity needed
+	const commonCount = numberOfPacks * rarityDistribution.commonPerPack;
+	const rareCount = numberOfPacks * rarityDistribution.rarePerPack;
+	const superRareCount = numberOfPacks * rarityDistribution.superRarePerPack;
+	const ultraRareCount = numberOfPacks * rarityDistribution.ultraRarePerPack;
 
-    // Ensure we have enough cards of each rarity
-    if (commons.length < commonCount) {
-        console.warn(`Not enough commons (${commons.length}/${commonCount})`);
-    }
+	// Ensure we have enough cards of each rarity
+	if (commons.length < commonCount) {
+		console.warn(`Not enough commons (${commons.length}/${commonCount})`);
+	}
 
-    if (rares.length < rareCount) {
-        console.warn(`Not enough rares (${rares.length}/${rareCount})`);
-    }
+	if (rares.length < rareCount) {
+		console.warn(`Not enough rares (${rares.length}/${rareCount})`);
+	}
 
-    if (superRares.length < superRareCount) {
-        console.warn(`Not enough super rares (${superRares.length}/${superRareCount})`);
-    }
+	if (superRares.length < superRareCount) {
+		console.warn(`Not enough super rares (${superRares.length}/${superRareCount})`);
+	}
 
-    if (ultraRares.length < ultraRareCount) {
-        console.warn(`Not enough ultra rares (${ultraRares.length}/${ultraRareCount})`);
-    }
+	if (ultraRares.length < ultraRareCount) {
+		console.warn(`Not enough ultra rares (${ultraRares.length}/${ultraRareCount})`);
+	}
 
-    // Take the required number of cards from each rarity pile
-    const selectedCommons = commons.slice(0, commonCount);
-    const selectedRares = rares.slice(0, rareCount);
-    const selectedSuperRares = superRares.slice(0, superRareCount);
-    const selectedUltraRares = ultraRares.slice(0, ultraRareCount);
+	// Take the required number of cards from each rarity pile
+	const selectedCommons = commons.slice(0, commonCount);
+	const selectedRares = rares.slice(0, rareCount);
+	const selectedSuperRares = superRares.slice(0, superRareCount);
+	const selectedUltraRares = ultraRares.slice(0, ultraRareCount);
 
-    // Organize cards for packs (interleave rarities)
-    const organizedDeck: any[] = [];
-    for (let packIndex = 0; packIndex < numberOfPacks; packIndex++) {
-        // For each pack, add cards in the specified distribution
-        for (let i = 0; i < rarityDistribution.commonPerPack; i++) {
-            const cardIndex = packIndex * rarityDistribution.commonPerPack + i;
-            if (cardIndex < selectedCommons.length) {
-                organizedDeck.push(selectedCommons[cardIndex]);
-            }
-        }
+	// Organize cards for packs (interleave rarities)
+	const organizedDeck: any[] = [];
+	for (let packIndex = 0; packIndex < numberOfPacks; packIndex++) {
+		// For each pack, add cards in the specified distribution
+		for (let i = 0; i < rarityDistribution.commonPerPack; i++) {
+			const cardIndex = packIndex * rarityDistribution.commonPerPack + i;
+			if (cardIndex < selectedCommons.length) {
+				organizedDeck.push(selectedCommons[cardIndex]);
+			}
+		}
 
-        for (let i = 0; i < rarityDistribution.rarePerPack; i++) {
-            const cardIndex = packIndex * rarityDistribution.rarePerPack + i;
-            if (cardIndex < selectedRares.length) {
-                organizedDeck.push(selectedRares[cardIndex]);
-            }
-        }
+		for (let i = 0; i < rarityDistribution.rarePerPack; i++) {
+			const cardIndex = packIndex * rarityDistribution.rarePerPack + i;
+			if (cardIndex < selectedRares.length) {
+				organizedDeck.push(selectedRares[cardIndex]);
+			}
+		}
 
-        for (let i = 0; i < rarityDistribution.superRarePerPack; i++) {
-            const cardIndex = packIndex * rarityDistribution.superRarePerPack + i;
-            if (cardIndex < selectedSuperRares.length) {
-                organizedDeck.push(selectedSuperRares[cardIndex]);
-            }
-        }
+		for (let i = 0; i < rarityDistribution.superRarePerPack; i++) {
+			const cardIndex = packIndex * rarityDistribution.superRarePerPack + i;
+			if (cardIndex < selectedSuperRares.length) {
+				organizedDeck.push(selectedSuperRares[cardIndex]);
+			}
+		}
 
-        for (let i = 0; i < rarityDistribution.ultraRarePerPack; i++) {
-            const cardIndex = packIndex * rarityDistribution.ultraRarePerPack + i;
-            if (cardIndex < selectedUltraRares.length) {
-                organizedDeck.push(selectedUltraRares[cardIndex]);
-            }
-        }
-    }
+		for (let i = 0; i < rarityDistribution.ultraRarePerPack; i++) {
+			const cardIndex = packIndex * rarityDistribution.ultraRarePerPack + i;
+			if (cardIndex < selectedUltraRares.length) {
+				organizedDeck.push(selectedUltraRares[cardIndex]);
+			}
+		}
+	}
 
-    // Add remaining cards if we need to reach the pool size
-    const cards = [...commons, ...rares, ...superRares, ...ultraRares];
-    const remainingCards = cards.filter(card => {
-        return !organizedDeck.some(c => c.card_id === card.card_id);
-    });
+	// Add remaining cards if we need to reach the pool size
+	const cards = [...commons, ...rares, ...superRares, ...ultraRares];
+	const remainingCards = cards.filter((card) => {
+		return !organizedDeck.some((c) => c.card_id === card.card_id);
+	});
 
-    shuffleArray(remainingCards);
-    while (organizedDeck.length < poolSize && remainingCards.length > 0) {
-        organizedDeck.push(remainingCards.shift());
-    }
+	shuffleArray(remainingCards);
+	while (organizedDeck.length < poolSize && remainingCards.length > 0) {
+		organizedDeck.push(remainingCards.shift());
+	}
 
-    return organizedDeck;
+	return organizedDeck;
 }
 
 /**
@@ -503,31 +529,31 @@ function organizeCardsByFixedCounts(
  * @returns The rarity string or null if not found
  */
 function getRarityFromCard(card: any): string | null {
-    // First check for custom rarity at card level
-    if (card?.custom_rarity) {
-        return card.custom_rarity;
-    }
-    // Fall back to Master Duel rarity from API data
-    return card?.apiData?.rarity || null;
+	// First check for custom rarity at card level
+	if (card?.custom_rarity) {
+		return card.custom_rarity;
+	}
+	// Fall back to Master Duel rarity from API data
+	return card?.apiData?.rarity || null;
 }
 
 /**
  * Determines if a card belongs in the Extra Deck
  */
 function isExtraDeckCard(apiData: any): boolean {
-    if (!apiData || !apiData.type) {
-        return false;
-    }
+	if (!apiData || !apiData.type) {
+		return false;
+	}
 
-    // Get the card type from the apiData
-    const cardType = apiData.type.toLowerCase();
+	// Get the card type from the apiData
+	const cardType = apiData.type.toLowerCase();
 
-    // These types go in the Extra Deck
-    return (
-        cardType.includes('fusion') ||
-        cardType.includes('synchro') ||
-        cardType.includes('xyz') ||
-        cardType.includes('link') ||
-        cardType.includes('pendulum')
-    );
+	// These types go in the Extra Deck
+	return (
+		cardType.includes('fusion') ||
+		cardType.includes('synchro') ||
+		cardType.includes('xyz') ||
+		cardType.includes('link') ||
+		cardType.includes('pendulum')
+	);
 }

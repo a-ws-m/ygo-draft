@@ -228,9 +228,8 @@ for (const method of METHODS) {
 		await expect
 			.poll(
 				() =>
-					rejections.filter((e) =>
-						/Not your turn|already selected|Draft is finished/.test(e)
-					).length,
+					rejections.filter((e) => /Not your turn|already selected|Draft is finished/.test(e))
+						.length,
 				{ timeout: 5000, message: 'exactly one attempt rejected' }
 			)
 			.toBe(1);

@@ -2,13 +2,7 @@ import * as draftStore from '$lib/stores/draftStore.svelte';
 import * as api from '$lib/api';
 import type { CardRow } from '$lib/api';
 import { formatCardsFromDatabase } from '$lib/services/cardService';
-import type {
-	DraftAction,
-	DraftCard,
-	DraftState,
-	PresenceUser,
-	WireCard
-} from '$lib/types';
+import type { DraftAction, DraftCard, DraftState, PresenceUser, WireCard } from '$lib/types';
 
 /**
  * The `DraftRoom` Durable Object is the single source of truth. This module is
@@ -97,7 +91,9 @@ export function applyState(state: DraftState | null) {
 	draftStore.store.currentRound = state.currentRound;
 	draftStore.store.currentPackIndex = state.currentPackIndex;
 	draftStore.store.selectedPlayers = state.selectedPlayers;
-	draftStore.store.grid = state.grid.map((row) => row.map((card) => (card ? toDraftCard(card) : null)));
+	draftStore.store.grid = state.grid.map((row) =>
+		row.map((card) => (card ? toDraftCard(card) : null))
+	);
 	draftStore.store.completedPlayers = state.completedPlayers;
 	draftStore.store.draftedDeckSize = state.draftedDeckSize;
 	draftStore.store.draftedDeck =

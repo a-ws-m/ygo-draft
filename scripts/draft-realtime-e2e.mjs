@@ -32,11 +32,25 @@ function testEngine() {
 	// Winston ──────────────────────────────────────────────────────────────
 	{
 		const w = init(
-			{ draftId: 'w', draftMethod: 'winston', participants: ['a', 'b'], numberOfPlayers: 2, numberOfPiles: 3, packSize: 3, draftedDeckSize: 3 },
+			{
+				draftId: 'w',
+				draftMethod: 'winston',
+				participants: ['a', 'b'],
+				numberOfPlayers: 2,
+				numberOfPiles: 3,
+				packSize: 3,
+				draftedDeckSize: 3
+			},
 			Array.from({ length: 12 }, (_, i) => card(i))
 		);
-		assert.deepEqual(w.piles.map((p) => p.map((c) => c.index)), [[0], [1], [2]]);
-		assert.deepEqual(w.deck.map((c) => c.index), [3, 4, 5, 6, 7, 8, 9, 10, 11]);
+		assert.deepEqual(
+			w.piles.map((p) => p.map((c) => c.index)),
+			[[0], [1], [2]]
+		);
+		assert.deepEqual(
+			w.deck.map((c) => c.index),
+			[3, 4, 5, 6, 7, 8, 9, 10, 11]
+		);
 		assert.equal(w.currentPlayer, 0);
 
 		const before = pretty(w);
@@ -50,17 +64,34 @@ function testEngine() {
 		assert.equal(pretty(w), before, 'non-participant action must not mutate');
 
 		r = applyAction(w, { action: 'pick' }, 'a'); // accept pile 0
-		assert.deepEqual(r.events.map((e) => e.event), ['new-player']);
-		assert.deepEqual(r.events[0].payload, { playerId: 0, currentPlayer: 1, acceptedPileIndex: 0, finished: false });
-		assert.deepEqual(w.piles.map((p) => p.map((c) => c.index)), [[3], [1], [2]]);
-		assert.deepEqual(w.draftedDecks[0].map((c) => c.index), [0]);
+		assert.deepEqual(
+			r.events.map((e) => e.event),
+			['new-player']
+		);
+		assert.deepEqual(r.events[0].payload, {
+			playerId: 0,
+			currentPlayer: 1,
+			acceptedPileIndex: 0,
+			finished: false
+		});
+		assert.deepEqual(
+			w.piles.map((p) => p.map((c) => c.index)),
+			[[3], [1], [2]]
+		);
+		assert.deepEqual(
+			w.draftedDecks[0].map((c) => c.index),
+			[0]
+		);
 		assert.equal(w.currentPlayer, 1);
 		assert.equal(w.currentPileIndex, 0);
 
 		r = applyAction(w, { action: 'decline' }, 'b'); // grow pile 0, keep turn
 		assert.equal(r.ok, true);
 		assert.equal(r.events.length, 0);
-		assert.deepEqual(w.piles.map((p) => p.map((c) => c.index)), [[3, 4], [1], [2]]);
+		assert.deepEqual(
+			w.piles.map((p) => p.map((c) => c.index)),
+			[[3, 4], [1], [2]]
+		);
 		assert.equal(w.currentPileIndex, 1);
 		assert.equal(w.currentPlayer, 1);
 		assert.equal(applyAction(w, { action: 'pick' }, 'a').ok, false); // still b's turn
@@ -69,19 +100,50 @@ function testEngine() {
 	// Rochester ────────────────────────────────────────────────────────────
 	{
 		const r = init(
-			{ draftId: 'r', draftMethod: 'rochester', participants: ['a', 'b'], numberOfPlayers: 2, numberOfPiles: 3, packSize: 3, draftedDeckSize: 3 },
+			{
+				draftId: 'r',
+				draftMethod: 'rochester',
+				participants: ['a', 'b'],
+				numberOfPlayers: 2,
+				numberOfPiles: 3,
+				packSize: 3,
+				draftedDeckSize: 3
+			},
 			Array.from({ length: 6 }, (_, i) => card(i))
 		);
-		assert.deepEqual(r.rounds[0].map((p) => p.map((c) => c.index)), [[0, 1, 2], [3, 4, 5]]);
+		assert.deepEqual(
+			r.rounds[0].map((p) => p.map((c) => c.index)),
+			[
+				[0, 1, 2],
+				[3, 4, 5]
+			]
+		);
 		assert.deepEqual(r.currentPackIndex, { 0: 0, 1: 1 });
 
 		assert.equal(applyAction(r, { action: 'pick', cardIndex: 0 }, 'a').ok, true);
-		assert.equal(applyAction(r, { action: 'pick', cardIndex: 1 }, 'a').ok, false, 'already selected');
-		assert.equal(applyAction(r, { action: 'pick', cardIndex: 99 }, 'b').ok, false, 'card not in pack');
+		assert.equal(
+			applyAction(r, { action: 'pick', cardIndex: 1 }, 'a').ok,
+			false,
+			'already selected'
+		);
+		assert.equal(
+			applyAction(r, { action: 'pick', cardIndex: 99 }, 'b').ok,
+			false,
+			'card not in pack'
+		);
 		const rot = applyAction(r, { action: 'pick', cardIndex: 3 }, 'b');
-		assert.deepEqual(rot.events.map((e) => e.event), ['player-selected', 'packs-rotated']);
+		assert.deepEqual(
+			rot.events.map((e) => e.event),
+			['player-selected', 'packs-rotated']
+		);
 		assert.deepEqual(r.currentPackIndex, { 0: 1, 1: 0 });
-		assert.deepEqual(r.rounds[0].map((p) => p.map((c) => c.index)), [[1, 2], [4, 5]]);
+		assert.deepEqual(
+			r.rounds[0].map((p) => p.map((c) => c.index)),
+			[
+				[1, 2],
+				[4, 5]
+			]
+		);
 
 		applyAction(r, { action: 'pick', cardIndex: 4 }, 'a');
 		applyAction(r, { action: 'pick', cardIndex: 1 }, 'b');
@@ -89,34 +151,89 @@ function testEngine() {
 		applyAction(r, { action: 'pick', cardIndex: 2 }, 'a');
 		const fin = applyAction(r, { action: 'pick', cardIndex: 5 }, 'b');
 		assert.equal(r.finished, true);
-		assert.deepEqual(fin.events.map((e) => e.event), ['player-selected', 'draft-finished']);
-		assert.deepEqual(r.draftedDecks.map((d) => d.map((c) => c.index).sort((x, y) => x - y)), [[0, 2, 4], [1, 3, 5]]);
-		assert.equal(applyAction(r, { action: 'pick', cardIndex: 0 }, 'a').ok, false, 'finished draft rejects actions');
+		assert.deepEqual(
+			fin.events.map((e) => e.event),
+			['player-selected', 'draft-finished']
+		);
+		assert.deepEqual(
+			r.draftedDecks.map((d) => d.map((c) => c.index).sort((x, y) => x - y)),
+			[
+				[0, 2, 4],
+				[1, 3, 5]
+			]
+		);
+		assert.equal(
+			applyAction(r, { action: 'pick', cardIndex: 0 }, 'a').ok,
+			false,
+			'finished draft rejects actions'
+		);
 	}
 
 	// Grid ─────────────────────────────────────────────────────────────────
 	{
 		const g = init(
-			{ draftId: 'g', draftMethod: 'grid', participants: ['a', 'b'], numberOfPlayers: 2, numberOfPiles: 3, packSize: 3, draftedDeckSize: 3 },
+			{
+				draftId: 'g',
+				draftMethod: 'grid',
+				participants: ['a', 'b'],
+				numberOfPlayers: 2,
+				numberOfPiles: 3,
+				packSize: 3,
+				draftedDeckSize: 3
+			},
 			Array.from({ length: 12 }, (_, i) => card(i))
 		);
-		assert.deepEqual(g.grid.map((row) => row.map((c) => (c ? c.index : null))), [[0, 1, 2], [3, 4, 5], [6, 7, 8]]);
-		assert.deepEqual(g.deck.map((c) => c.index), [9, 10, 11]);
+		assert.deepEqual(
+			g.grid.map((row) => row.map((c) => (c ? c.index : null))),
+			[
+				[0, 1, 2],
+				[3, 4, 5],
+				[6, 7, 8]
+			]
+		);
+		assert.deepEqual(
+			g.deck.map((c) => c.index),
+			[9, 10, 11]
+		);
 
-		assert.equal(applyAction(g, { action: 'grid-select', selectionType: 'row', index: 0 }, 'b').ok, false, 'wrong turn');
-		assert.equal(applyAction(g, { action: 'grid-select', selectionType: 'row', index: 9 }, 'a').ok, false, 'out of range');
+		assert.equal(
+			applyAction(g, { action: 'grid-select', selectionType: 'row', index: 0 }, 'b').ok,
+			false,
+			'wrong turn'
+		);
+		assert.equal(
+			applyAction(g, { action: 'grid-select', selectionType: 'row', index: 9 }, 'a').ok,
+			false,
+			'out of range'
+		);
 
 		const gr = applyAction(g, { action: 'grid-select', selectionType: 'row', index: 0 }, 'a');
-		assert.deepEqual(gr.events.map((e) => e.event), ['grid-selection']);
-		assert.deepEqual(g.draftedDecks[0].map((c) => c.index), [0, 1, 2]);
+		assert.deepEqual(
+			gr.events.map((e) => e.event),
+			['grid-selection']
+		);
+		assert.deepEqual(
+			g.draftedDecks[0].map((c) => c.index),
+			[0, 1, 2]
+		);
 		assert.deepEqual(g.completedPlayers, [0]);
 		assert.equal(g.currentPlayer, 1);
-		assert.deepEqual(g.grid.map((row) => row.map((c) => (c ? c.index : null))), [[9, 10, 11], [3, 4, 5], [6, 7, 8]]);
+		assert.deepEqual(
+			g.grid.map((row) => row.map((c) => (c ? c.index : null))),
+			[
+				[9, 10, 11],
+				[3, 4, 5],
+				[6, 7, 8]
+			]
+		);
 		assert.deepEqual(g.deck, []);
 
 		const gf = applyAction(g, { action: 'grid-select', selectionType: 'row', index: 0 }, 'b');
 		assert.equal(g.finished, true);
-		assert.deepEqual(gf.events.map((e) => e.event), ['draft-finished']);
+		assert.deepEqual(
+			gf.events.map((e) => e.event),
+			['draft-finished']
+		);
 		assert.deepEqual(g.completedPlayers, [0, 1]);
 	}
 
@@ -128,7 +245,7 @@ function testEngine() {
 // serialize to a few KB, not hundreds of KB.
 function measurePayload() {
 	// Realistic body, matching the DO's `loadCards` projection (~500–900 B/card).
-	const desc = ('Once per turn, you can Special Summon a Dragon monster. '.repeat(6)).slice(0, 340);
+	const desc = 'Once per turn, you can Special Summon a Dragon monster. '.repeat(6).slice(0, 340);
 	const makeCard = (index) => ({
 		index,
 		id: 100000 + index,
@@ -153,14 +270,27 @@ function measurePayload() {
 		smallImageUrl: `https://img.ygo.moriarty-media.uk/cards/${100000 + index}_small`
 	});
 	const state = init(
-		{ draftId: 'measure', draftMethod: 'winston', participants: ['a', 'b'], numberOfPlayers: 2, numberOfPiles: 3, packSize: 15, draftedDeckSize: 240 },
+		{
+			draftId: 'measure',
+			draftMethod: 'winston',
+			participants: ['a', 'b'],
+			numberOfPlayers: 2,
+			numberOfPiles: 3,
+			packSize: 15,
+			draftedDeckSize: 240
+		},
 		Array.from({ length: 480 }, (_, i) => makeCard(i))
 	);
 	const before = Buffer.byteLength(JSON.stringify(state));
 	const after = Buffer.byteLength(JSON.stringify(toWireState(state)));
-	assert(after < before / 10, `wire state must be >10x smaller (before ${before} B, after ${after} B)`);
+	assert(
+		after < before / 10,
+		`wire state must be >10x smaller (before ${before} B, after ${after} B)`
+	);
 	assert.deepEqual(
-		toWireState(state).deck.slice(0, 1).every((c) => Object.keys(c).sort().join() === 'id,index'),
+		toWireState(state)
+			.deck.slice(0, 1)
+			.every((c) => Object.keys(c).sort().join() === 'id,index'),
 		true,
 		'wire cards are { id, index } only'
 	);
@@ -271,7 +401,11 @@ class Room {
 		this.ws.addEventListener('close', () => this.#flush());
 		await new Promise((resolve, reject) => {
 			this.ws.addEventListener('open', () => resolve(), { once: true });
-			this.ws.addEventListener('error', () => reject(new Error(`${this.name}: socket error before open`)), { once: true });
+			this.ws.addEventListener(
+				'error',
+				() => reject(new Error(`${this.name}: socket error before open`)),
+				{ once: true }
+			);
 		});
 	}
 	#onMessage(raw) {
@@ -333,16 +467,22 @@ function nextAction(s) {
 		for (let i = 0; i < s.participants.length; i++) {
 			if (s.selectedPlayers.includes(i)) continue;
 			const pack = s.rounds[s.currentRound]?.[s.currentPackIndex[i]];
-			if (pack?.length) return { userId: s.participants[i], action: { action: 'pick', cardIndex: pack[0].index } };
+			if (pack?.length)
+				return { userId: s.participants[i], action: { action: 'pick', cardIndex: pack[0].index } };
 		}
 		return null;
 	}
 	if (s.draftMethod === 'grid') {
 		const uid = s.participants[s.currentPlayer];
 		for (let r = 0; r < s.grid.length; r++)
-			if (s.grid[r].some(Boolean)) return { userId: uid, action: { action: 'grid-select', selectionType: 'row', index: r } };
+			if (s.grid[r].some(Boolean))
+				return { userId: uid, action: { action: 'grid-select', selectionType: 'row', index: r } };
 		for (let c = 0; c < s.grid.length; c++)
-			if (s.grid.some((row) => row[c])) return { userId: uid, action: { action: 'grid-select', selectionType: 'column', index: c } };
+			if (s.grid.some((row) => row[c]))
+				return {
+					userId: uid,
+					action: { action: 'grid-select', selectionType: 'column', index: c }
+				};
 		return null;
 	}
 	return null;
@@ -358,7 +498,10 @@ function assertPresenceHasNames(room, label) {
 	assert(room.presence.length > 0, `${label}: presence is non-empty`);
 	for (const u of room.presence)
 		assert(
-			typeof u.id === 'string' && u.id.length > 0 && typeof u.name === 'string' && u.name.length > 0,
+			typeof u.id === 'string' &&
+				u.id.length > 0 &&
+				typeof u.name === 'string' &&
+				u.name.length > 0,
 			`${label}: presence entry is { id, name } (got ${pretty(u)})`
 		);
 }
@@ -421,8 +564,14 @@ async function runDraft(method) {
 	assert(A.state.finished, `${method}: draft finished (after ${actions} actions)`);
 	assertConverged(A, B, `${method} final`);
 	await Promise.all([
-		A.waitFor((r) => r.events.some((e) => e.event === 'draft-finished'), `${method} draft-finished A`),
-		B.waitFor((r) => r.events.some((e) => e.event === 'draft-finished'), `${method} draft-finished B`)
+		A.waitFor(
+			(r) => r.events.some((e) => e.event === 'draft-finished'),
+			`${method} draft-finished A`
+		),
+		B.waitFor(
+			(r) => r.events.some((e) => e.event === 'draft-finished'),
+			`${method} draft-finished B`
+		)
 	]);
 	assert.equal(
 		A.events.filter((e) => e.event === 'draft-finished').length,
@@ -432,7 +581,9 @@ async function runDraft(method) {
 
 	A.close();
 	B.close();
-	console.log(`PASS  ${method}: 2 users, ${actions} actions, converged throughout + illegal action rejected`);
+	console.log(
+		`PASS  ${method}: 2 users, ${actions} actions, converged throughout + illegal action rejected`
+	);
 	return { u1, u2, c1, c2 };
 }
 
@@ -476,11 +627,17 @@ async function runReconnect() {
 	let B = new Room('B:reconnect');
 	await A.open(id, await getTicket(id, c1));
 	await B.open(id, await getTicket(id, c2));
-	await Promise.all([A.waitFor((r) => r.presence.length === 2, 'reconnect presence'), B.waitFor((r) => r.presence.length === 2, 'reconnect presence')]);
+	await Promise.all([
+		A.waitFor((r) => r.presence.length === 2, 'reconnect presence'),
+		B.waitFor((r) => r.presence.length === 2, 'reconnect presence')
+	]);
 	assertPresenceHasNames(A, 'reconnect presence A');
 	assertPresenceHasNames(B, 'reconnect presence B');
 	await startDraft(id, c1);
-	await Promise.all([A.waitFor((r) => r.state?.started, 'reconnect started A'), B.waitFor((r) => r.state?.started, 'reconnect started B')]);
+	await Promise.all([
+		A.waitFor((r) => r.state?.started, 'reconnect started A'),
+		B.waitFor((r) => r.state?.started, 'reconnect started B')
+	]);
 
 	// Advance a couple of actions with both connected.
 	for (let i = 0; i < 2 && !A.state.finished; i++) {
@@ -489,7 +646,10 @@ async function runReconnect() {
 		const vA = A.states;
 		const vB = B.states;
 		actor.action(step.action);
-		await Promise.all([A.waitFor((r) => r.states > vA, 'reconnect act A'), B.waitFor((r) => r.states > vB, 'reconnect act B')]);
+		await Promise.all([
+			A.waitFor((r) => r.states > vA, 'reconnect act A'),
+			B.waitFor((r) => r.states > vB, 'reconnect act B')
+		]);
 		assertConverged(A, B, 'reconnect mid');
 	}
 
@@ -500,9 +660,16 @@ async function runReconnect() {
 	B = new Room('B2:reconnect');
 	await B.open(id, await getTicket(id, c2));
 	await B.waitFor((r) => r.state?.started, 'reconnect resynced state');
-	assert.equal(pretty(B.state), snapshotBefore, 'reconnected client resynced to the exact live state');
+	assert.equal(
+		pretty(B.state),
+		snapshotBefore,
+		'reconnected client resynced to the exact live state'
+	);
 	assertConverged(A, B, 'reconnect after resync');
-	await Promise.all([A.waitFor((r) => r.presence.length === 2, 'presence back to 2'), B.waitFor((r) => r.presence.length === 2, 'presence back to 2')]);
+	await Promise.all([
+		A.waitFor((r) => r.presence.length === 2, 'presence back to 2'),
+		B.waitFor((r) => r.presence.length === 2, 'presence back to 2')
+	]);
 
 	// Finish the draft with the reconnected client.
 	let actions = 0;
@@ -512,7 +679,10 @@ async function runReconnect() {
 		const vA = A.states;
 		const vB = B.states;
 		actor.action(step.action);
-		await Promise.all([A.waitFor((r) => r.states > vA, 'reconnect finish A'), B.waitFor((r) => r.states > vB, 'reconnect finish B')]);
+		await Promise.all([
+			A.waitFor((r) => r.states > vA, 'reconnect finish A'),
+			B.waitFor((r) => r.states > vB, 'reconnect finish B')
+		]);
 		assertConverged(A, B, 'reconnect finish converge');
 		actions += 1;
 	}
@@ -520,7 +690,9 @@ async function runReconnect() {
 	assertConverged(A, B, 'reconnect final');
 	A.close();
 	B.close();
-	console.log(`PASS  reconnect: dropped + resynced exactly, draft finished (${actions} further actions)`);
+	console.log(
+		`PASS  reconnect: dropped + resynced exactly, draft finished (${actions} further actions)`
+	);
 }
 
 // Waiting-room admission: a `number_of_players: 2` draft admits two distinct
@@ -551,10 +723,16 @@ async function runAdmission() {
 	assertPresenceHasNames(B, 'admission presence=2 B');
 
 	const C = new Room('C:admission');
-	await assert.rejects(() => C.open(id, tC), /socket error before open/, 'DO refuses the upgrade when full');
+	await assert.rejects(
+		() => C.open(id, tC),
+		/socket error before open/,
+		'DO refuses the upgrade when full'
+	);
 
 	// A fresh ticket is now refused before it is even issued (best-effort mirror).
-	const { res: fullRes, body: fullBody } = await http(`/api/drafts/${id}/connect`, { cookie: u3.cookie });
+	const { res: fullRes, body: fullBody } = await http(`/api/drafts/${id}/connect`, {
+		cookie: u3.cookie
+	});
 	assert.equal(fullRes.status, 403, `third user connect -> 403 full (got ${fullRes.status})`);
 	assert.equal(fullBody?.error, 'Draft room is full', 'third user gets the full message');
 	assert.equal(A.presence.length, 2, 'refused third user did not connect');
@@ -574,7 +752,11 @@ async function runAdmission() {
 	]);
 
 	const { res: afterStart } = await http(`/api/drafts/${id}/connect`, { cookie: u3.cookie });
-	assert.equal(afterStart.status, 403, `non-participant connect after start -> 403 (got ${afterStart.status})`);
+	assert.equal(
+		afterStart.status,
+		403,
+		`non-participant connect after start -> 403 (got ${afterStart.status})`
+	);
 
 	const B2 = new Room('B2:admission');
 	await B2.open(id, await getTicket(id, u2.cookie));
@@ -590,7 +772,11 @@ async function runAdmission() {
 // ───────────────────────────── server lifecycle ────────────────────────────
 
 function seedLocalDb() {
-	const migrations = spawnSync('pnpm', ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'ygo-draft', '--local'], { stdio: 'inherit' });
+	const migrations = spawnSync(
+		'pnpm',
+		['exec', 'wrangler', 'd1', 'migrations', 'apply', 'ygo-draft', '--local'],
+		{ stdio: 'inherit' }
+	);
 	if (migrations.status !== 0) throw new Error('Failed to apply local D1 migrations');
 	const apiData = pretty({
 		type: 'Normal Monster',
@@ -606,7 +792,11 @@ function seedLocalDb() {
 	const sql = `INSERT OR IGNORE INTO cards (id, name, type, api_data) VALUES (${CARD_ID}, 'Blue-Eyes White Dragon', 'Normal Monster', '${apiData}');`;
 	const file = '/tmp/opencode/ygo-seed.sql';
 	writeFileSync(file, sql);
-	const seed = spawnSync('pnpm', ['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file], { stdio: 'inherit' });
+	const seed = spawnSync(
+		'pnpm',
+		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file],
+		{ stdio: 'inherit' }
+	);
 	if (seed.status !== 0) throw new Error('Failed to seed local D1');
 }
 
@@ -640,7 +830,11 @@ async function startServer() {
 			// Poll a Worker-handled route, not `/` (assets can serve before the worker boots).
 			const res = await fetch(`${BASE}/api/cards?ids=`);
 			// Require the WORKER response, not the SPA fallback (which also 200s HTML).
-			if (res.status === 200 && (res.headers.get('content-type') || '').includes('application/json')) return;
+			if (
+				res.status === 200 &&
+				(res.headers.get('content-type') || '').includes('application/json')
+			)
+				return;
 		} catch {
 			/* not up yet */
 		}

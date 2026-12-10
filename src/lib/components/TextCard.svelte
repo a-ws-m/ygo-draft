@@ -77,13 +77,7 @@
 	</div>
 	<div class="collapse-content pb-4">
 		<div class="mt-2">
-			<CardDetails
-				{card}
-				compact={true}
-				{clickable}
-				{onSelect}
-				{isSelected}
-			/>
+			<CardDetails {card} compact={true} {clickable} {onSelect} {isSelected} />
 		</div>
 	</div>
 </div>

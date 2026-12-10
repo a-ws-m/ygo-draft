@@ -72,9 +72,7 @@ async function fetchAllPages(db: D1Database): Promise<{ upserted: number; newIds
 	let offset = 0;
 
 	for (;;) {
-		const res = await fetch(
-			`${YGO_API}/cardinfo.php?misc=yes&num=${PAGE_SIZE}&offset=${offset}`
-		);
+		const res = await fetch(`${YGO_API}/cardinfo.php?misc=yes&num=${PAGE_SIZE}&offset=${offset}`);
 		if (!res.ok) throw new Error(`cardinfo page failed: HTTP ${res.status}`);
 		const body = (await res.json().catch(() => null)) as {
 			data?: YgoCard[];
@@ -109,9 +107,9 @@ export async function refreshCardData(env: Env): Promise<RefreshResult> {
 
 	const verRes = await fetch(`${YGO_API}/checkDBVer.php`);
 	if (!verRes.ok) throw new Error(`checkDBVer failed: HTTP ${verRes.status}`);
-	const verBody = (await verRes.json().catch(() => null)) as
-		| Array<{ database_version?: string }>
-		| null;
+	const verBody = (await verRes.json().catch(() => null)) as Array<{
+		database_version?: string;
+	}> | null;
 	const version = verBody?.[0]?.database_version;
 	if (!version) throw new Error('checkDBVer returned no database_version');
 
@@ -142,8 +140,6 @@ export async function refreshCardData(env: Env): Promise<RefreshResult> {
 		.bind(version)
 		.run();
 
-	console.log(
-		JSON.stringify({ event: 'card-refresh', skipped: false, version, upserted, newIds })
-	);
+	console.log(JSON.stringify({ event: 'card-refresh', skipped: false, version, upserted, newIds }));
 	return { version, changed: true, upserted, newIds };
 }

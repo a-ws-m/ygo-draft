@@ -140,14 +140,16 @@
 			);
 			socket = ws;
 			setActionSender((action) => {
-				if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'action', ...action }));
+				if (ws.readyState === WebSocket.OPEN)
+					ws.send(JSON.stringify({ type: 'action', ...action }));
 			});
 
 			// e2e-only hook: deterministic socket control for the concurrency/race and
 			// forced-drop tests (a UI click cannot reliably race two contexts).
 			(window as unknown as { __draftTest?: unknown }).__draftTest = {
 				send: (action: object) => {
-					if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'action', ...action }));
+					if (ws.readyState === WebSocket.OPEN)
+						ws.send(JSON.stringify({ type: 'action', ...action }));
 				},
 				drop: () => ws.close(),
 				connected: () => ws.readyState === WebSocket.OPEN
@@ -355,7 +357,10 @@
 					</div>
 
 					<div class="flex w-full flex-col items-center justify-center gap-4">
-						<div class="badge badge-lg badge-secondary text-lg font-medium" data-testid="presence-count">
+						<div
+							class="badge badge-lg badge-secondary text-lg font-medium"
+							data-testid="presence-count"
+						>
 							{draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers} Players Connected
 						</div>
 
@@ -367,7 +372,11 @@
 								<span>Waiting for more players to join...</span>
 							</div>
 						{:else if isCreator}
-							<button class="btn btn-primary btn-lg mt-2 w-64" onclick={startDraft} data-testid="start-draft">
+							<button
+								class="btn btn-primary btn-lg mt-2 w-64"
+								onclick={startDraft}
+								data-testid="start-draft"
+							>
 								<span class="flex items-center justify-center">
 									Start Draft
 									<span class="ml-2">

@@ -637,7 +637,11 @@
 					</p>
 					<div class="modal-action">
 						<button class="btn" onclick={cancelCardSelection}> Cancel </button>
-						<button class="btn btn-primary" onclick={confirmCardSelection} data-testid="card-confirm">
+						<button
+							class="btn btn-primary"
+							onclick={confirmCardSelection}
+							data-testid="card-confirm"
+						>
 							Confirm
 						</button>
 					</div>

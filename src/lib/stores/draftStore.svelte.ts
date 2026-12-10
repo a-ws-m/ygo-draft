@@ -1,111 +1,111 @@
 // Create a store object instead of individual exported states. The DO broadcast
 // `state` is projected into these fields so the existing views read unchanged.
 export const store = $state({
-    draftId: '',
-    connectedUsers: 0,
-    currentPileIndex: 0,
-    draftReady: false,
-    participants: [] as string[],
-    draftStarted: false,
-    piles: [] as any[][],
-    deck: [] as any[],
-    draftedDeck: [] as any[],
-    currentPlayer: 0,
-    userId: '',
-    draftMethod: '' as '' | 'winston' | 'rochester' | 'grid' | 'asynchronous',
-    numberOfPlayers: 0,
-    numberOfPiles: 3,  // Default to 3
-    packSize: 15,       // Default to 15
-    allFinished: false,
-    lastAcceptedPile: null as number | null,
-    playerFinished: false, // Derived per-player completion (rochester/grid)
-    draftedDeckSize: 0, // Add this field to track target deck size per player
+	draftId: '',
+	connectedUsers: 0,
+	currentPileIndex: 0,
+	draftReady: false,
+	participants: [] as string[],
+	draftStarted: false,
+	piles: [] as any[][],
+	deck: [] as any[],
+	draftedDeck: [] as any[],
+	currentPlayer: 0,
+	userId: '',
+	draftMethod: '' as '' | 'winston' | 'rochester' | 'grid' | 'asynchronous',
+	numberOfPlayers: 0,
+	numberOfPiles: 3, // Default to 3
+	packSize: 15, // Default to 15
+	allFinished: false,
+	lastAcceptedPile: null as number | null,
+	playerFinished: false, // Derived per-player completion (rochester/grid)
+	draftedDeckSize: 0, // Add this field to track target deck size per player
 
-    // Grid draft specific fields
-    grid: [] as (any | null)[][],  // Grid for the grid draft method
-    completedPlayers: [] as number[], // Track players who have completed their drafts
+	// Grid draft specific fields
+	grid: [] as (any | null)[][], // Grid for the grid draft method
+	completedPlayers: [] as number[], // Track players who have completed their drafts
 
-    // Rochester draft specific fields
-    rounds: [] as any[][][], // Array of rounds, each containing packs
-    currentRound: 0,       // Current draft round
-    currentPackIndex: {} as Record<number, number>, // Map of player index to their current pack index
-    selectedPlayers: [] as number[], // Players who have made selections for the current turn
-    hasSelected: false, // Whether this player has selected a card this turn
+	// Rochester draft specific fields
+	rounds: [] as any[][][], // Array of rounds, each containing packs
+	currentRound: 0, // Current draft round
+	currentPackIndex: {} as Record<number, number>, // Map of player index to their current pack index
+	selectedPlayers: [] as number[], // Players who have made selections for the current turn
+	hasSelected: false // Whether this player has selected a card this turn
 });
 
 // Initialize the draft store with data
 export function initializeDraft(data: any) {
-    // Set basic draft properties
-    store.draftId = data.id;
-    store.draftMethod = data.draftMethod;
-    store.numberOfPlayers = data.numberOfPlayers;
-    store.numberOfPiles = data.numberOfPiles || 3;
-    store.packSize = data.packSize || 15;
+	// Set basic draft properties
+	store.draftId = data.id;
+	store.draftMethod = data.draftMethod;
+	store.numberOfPlayers = data.numberOfPlayers;
+	store.numberOfPiles = data.numberOfPiles || 3;
+	store.packSize = data.packSize || 15;
 
-    // Set optional properties if provided
-    if (data.participants) store.participants = data.participants;
-    if (data.connectedUsers !== undefined) store.connectedUsers = data.connectedUsers;
-    if (data.draftReady !== undefined) store.draftReady = data.draftReady;
-    if (data.draftStarted !== undefined) store.draftStarted = data.draftStarted;
-    if (data.currentPlayer !== undefined) store.currentPlayer = data.currentPlayer;
-    if (data.piles) store.piles = data.piles;
-    if (data.deck) store.deck = data.deck;
-    if (data.draftedDeck) store.draftedDeck = data.draftedDeck;
-    if (data.allFinished !== undefined) store.allFinished = data.allFinished;
-    if (data.playerFinished !== undefined) store.playerFinished = data.playerFinished;
-    if (data.draftedDeckSize) store.draftedDeckSize = data.draftedDeckSize;
+	// Set optional properties if provided
+	if (data.participants) store.participants = data.participants;
+	if (data.connectedUsers !== undefined) store.connectedUsers = data.connectedUsers;
+	if (data.draftReady !== undefined) store.draftReady = data.draftReady;
+	if (data.draftStarted !== undefined) store.draftStarted = data.draftStarted;
+	if (data.currentPlayer !== undefined) store.currentPlayer = data.currentPlayer;
+	if (data.piles) store.piles = data.piles;
+	if (data.deck) store.deck = data.deck;
+	if (data.draftedDeck) store.draftedDeck = data.draftedDeck;
+	if (data.allFinished !== undefined) store.allFinished = data.allFinished;
+	if (data.playerFinished !== undefined) store.playerFinished = data.playerFinished;
+	if (data.draftedDeckSize) store.draftedDeckSize = data.draftedDeckSize;
 
-    // Rochester specific fields
-    if (data.rounds) store.rounds = data.rounds;
-    if (data.currentRound !== undefined) store.currentRound = data.currentRound;
-    if (data.currentPackIndex) store.currentPackIndex = data.currentPackIndex;
+	// Rochester specific fields
+	if (data.rounds) store.rounds = data.rounds;
+	if (data.currentRound !== undefined) store.currentRound = data.currentRound;
+	if (data.currentPackIndex) store.currentPackIndex = data.currentPackIndex;
 
-    console.log('Draft store initialized with data:', data);
-    return store;
+	console.log('Draft store initialized with data:', data);
+	return store;
 }
 
 // Reset all fields to default values
 export function resetDraftStore() {
-    // Reset all store properties
-    store.draftId = '';
-    store.connectedUsers = 0;
-    store.currentPileIndex = 0;
-    store.draftReady = false;
-    store.participants = [];
-    store.draftStarted = false;
-    store.piles = [];
-    store.deck = [];
-    store.draftedDeck = [];
-    store.currentPlayer = 0;
-    store.draftMethod = '';
-    store.numberOfPlayers = 0;
-    store.numberOfPiles = 3;
-    store.packSize = 15;
-    store.allFinished = false;
-    store.lastAcceptedPile = null;
-    store.playerFinished = false;
-    store.rounds = [];
-    store.currentRound = 0;
-    store.currentPackIndex = {};
-    store.selectedPlayers = [];
-    store.hasSelected = false;
-    store.draftedDeckSize = 0;
+	// Reset all store properties
+	store.draftId = '';
+	store.connectedUsers = 0;
+	store.currentPileIndex = 0;
+	store.draftReady = false;
+	store.participants = [];
+	store.draftStarted = false;
+	store.piles = [];
+	store.deck = [];
+	store.draftedDeck = [];
+	store.currentPlayer = 0;
+	store.draftMethod = '';
+	store.numberOfPlayers = 0;
+	store.numberOfPiles = 3;
+	store.packSize = 15;
+	store.allFinished = false;
+	store.lastAcceptedPile = null;
+	store.playerFinished = false;
+	store.rounds = [];
+	store.currentRound = 0;
+	store.currentPackIndex = {};
+	store.selectedPlayers = [];
+	store.hasSelected = false;
+	store.draftedDeckSize = 0;
 
-    // Grid draft specific properties
-    store.grid = [];
-    store.completedPlayers = [];
+	// Grid draft specific properties
+	store.grid = [];
+	store.completedPlayers = [];
 
-    // Keep userId as it's related to the logged-in user, not the draft
-    // store.userId = '';
+	// Keep userId as it's related to the logged-in user, not the draft
+	// store.userId = '';
 }
 
 // Get the current pack for a player in Rochester draft
 export function getCurrentPack(playerIndex: number) {
-    if (store.draftMethod !== 'rochester') return null;
-    if (store.rounds.length === 0) return null;
+	if (store.draftMethod !== 'rochester') return null;
+	if (store.rounds.length === 0) return null;
 
-    const packIndex = store.currentPackIndex[playerIndex];
-    if (packIndex === undefined || store.currentRound >= store.rounds.length) return null;
+	const packIndex = store.currentPackIndex[playerIndex];
+	if (packIndex === undefined || store.currentRound >= store.rounds.length) return null;
 
-    return store.rounds[store.currentRound][packIndex];
+	return store.rounds[store.currentRound][packIndex];
 }

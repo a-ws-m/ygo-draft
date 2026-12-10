@@ -2,13 +2,7 @@
  * Typed client for the `/api` boundary. This is the single seam the app will call
  * after the Supabase→D1 flip; it mirrors the old call sites' shapes (see `./types`).
  */
-import type {
-	CardRow,
-	CubeInput,
-	DraftInput,
-	DraftRow,
-	GetDraftResponse
-} from './types';
+import type { CardRow, CubeInput, DraftInput, DraftRow, GetDraftResponse } from './types';
 
 export * from './types';
 

@@ -51,6 +51,7 @@ AWS_REGION=eu-west-1 npm start
 The script creates a temporary directory (`temp_images`) to store downloaded images while processing them. This directory is automatically cleaned up when the script completes.
 
 Images in S3 are named according to the pattern:
+
 - `{cardId}.avif` for normal sized images
 - `{cardId}_small.avif` for small images
 

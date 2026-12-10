@@ -1,6 +1,7 @@
 <div class="title-block" style="text-align: center;" align="center">
 
 # YGO Draft
+
 <p><img title="ygo draft logo" src="static/favicon.svg" height="200" ></p>
 
 </div>
@@ -28,17 +29,20 @@ A web application for creating and participating in custom Yu-Gi-Oh! card drafts
 ### Installation
 
 1. Clone the repository
+
 ```bash
 git clone https://github.com/a-ws-m/ygo-draft.git
 cd ygo-draft
 ```
 
 2. Install dependencies
+
 ```bash
 pnpm install
 ```
 
 3. Set up your environment variables
+
 ```bash
 cp .env.example .env
 ```
@@ -46,6 +50,7 @@ cp .env.example .env
 4. Update the .env file with your Supabase credentials
 
 5. Start the development server
+
 ```bash
 pnpm dev
 ```
@@ -74,6 +79,7 @@ pnpm dev
 ### Winston Draft
 
 In Winston Draft, cards are arranged into piles. On your turn:
+
 1. Look at the first pile
 2. Choose to either take that pile or pass to the next pile
 3. If you pass on all piles, you must take a card from the top of the pool deck
@@ -82,6 +88,7 @@ In Winston Draft, cards are arranged into piles. On your turn:
 ### Rochester Draft
 
 In Rochester Draft:
+
 1. Cards are laid out face up in "packs"
 2. Players take turns selecting one card at a time from the available pack
 3. The direction of picking reverses each round
@@ -90,6 +97,7 @@ In Rochester Draft:
 ### Grid Draft
 
 In Grid Draft:
+
 1. Cards are arranged face up in a grid (Default is 3×3)
 2. Players take turns to select a row/column of the grid, adding those cards to their drafted deck
 3. Replenish rows/columns with new cards from the pool
@@ -98,6 +106,7 @@ In Grid Draft:
 ### Asynchronous Draft
 
 In Asynchronous Draft:
+
 1. Players draft independently at their own pace without needing to coordinate schedules
 2. Each player opens their own packs and selects cards
 3. Once a card is drafted by a player, it's no longer available to others (unless you enable `Allow overlap in player packs`)
@@ -121,7 +130,6 @@ In Asynchronous Draft:
 We welcome contributions to YGO Draft! Please check out our contributing guidelines for details on how to get started.
 
 For bug reports and feature requests, please [open an issue](https://github.com/a-ws-m/ygo-draft/issues) on GitHub.
-
 
 ## Changelog
 

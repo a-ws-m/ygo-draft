@@ -41,7 +41,8 @@ export function seedLocalD1() {
 		misc_info: [{ md_rarity: 'Common' }]
 	});
 	const sql = CARDS.map(
-		(c) => `INSERT OR IGNORE INTO cards (id,name,type,api_data) VALUES (${c.id}, '${c.name}', 'Normal Monster', '${apiData}');`
+		(c) =>
+			`INSERT OR IGNORE INTO cards (id,name,type,api_data) VALUES (${c.id}, '${c.name}', 'Normal Monster', '${apiData}');`
 	).join('\n');
 	const file = '/tmp/opencode/ygo-e2e-seed.sql';
 	writeFileSync(file, sql);

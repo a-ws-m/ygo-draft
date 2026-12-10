@@ -54,7 +54,7 @@
 	{#if !authStore.loading}
 		<!-- Display the navigation bar if user is authenticated -->
 		{#if authStore.session}
-			<header class="navbar bg-base-200 shadow flex items-center">
+			<header class="navbar bg-base-200 flex items-center shadow">
 				<div class="navbar-start">
 					<a href={`${base}/`} class="btn btn-ghost text-primary font-bold">
 						<!-- Show home icon on mobile, text on larger screens -->

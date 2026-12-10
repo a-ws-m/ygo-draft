@@ -3,7 +3,11 @@
 	import CardList from './CardList.svelte';
 	import WinstonPileSelector from './WinstonPileSelector.svelte';
 	import feather from 'feather-icons';
-	import { handleAcceptPile, handleDeclineCurrentPile, canPlayerDeclineCurrentOption } from '$lib/utils/draftManager.svelte';
+	import {
+		handleAcceptPile,
+		handleDeclineCurrentPile,
+		canPlayerDeclineCurrentOption
+	} from '$lib/utils/draftManager.svelte';
 
 	// Determine if current user is the active player
 	const isActivePlayer = $derived(
@@ -25,15 +29,17 @@
 					cube={draftStore.store.piles[draftStore.store.currentPileIndex]}
 					border={false}
 					showDescription={true}
-					preferredViewMode='tile'
+					preferredViewMode="tile"
 				/>
 				<div class="mt-2 flex justify-between">
 					<button class="btn btn-success" onclick={handleAcceptPile} data-testid="winston-accept"
 						>Accept</button
 					>
 					{#if canDecline}
-						<button class="btn btn-error" onclick={handleDeclineCurrentPile} data-testid="winston-decline"
-							>Decline</button
+						<button
+							class="btn btn-error"
+							onclick={handleDeclineCurrentPile}
+							data-testid="winston-decline">Decline</button
 						>
 					{/if}
 				</div>

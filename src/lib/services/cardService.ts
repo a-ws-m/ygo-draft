@@ -8,17 +8,17 @@ import { cardImageUrl } from '$lib/card-image';
  * @returns Array of card data objects
  */
 export async function fetchCardData(cardIds: number[]) {
-    try {
-        if (!cardIds || cardIds.length === 0) {
-            return { cards: [], error: null };
-        }
+	try {
+		if (!cardIds || cardIds.length === 0) {
+			return { cards: [], error: null };
+		}
 
-        const cards = await api.getCards(cardIds);
-        return { cards, error: null };
-    } catch (error) {
-        console.error("Error in fetchCardData:", error);
-        return { cards: [], error: error instanceof Error ? error.message : String(error) };
-    }
+		const cards = await api.getCards(cardIds);
+		return { cards, error: null };
+	} catch (error) {
+		console.error('Error in fetchCardData:', error);
+		return { cards: [], error: error instanceof Error ? error.message : String(error) };
+	}
 }
 
 /**
@@ -28,7 +28,7 @@ export async function fetchCardData(cardIds: number[]) {
  * @returns The URL string
  */
 export function getImageUrl(cardId: number, isSmall: boolean = false): string {
-    return cardImageUrl(cardId, isSmall);
+	return cardImageUrl(cardId, isSmall);
 }
 
 /**
@@ -37,12 +37,15 @@ export function getImageUrl(cardId: number, isSmall: boolean = false): string {
  * @param isSmall Whether to get small images
  * @returns Map of card IDs to their URLs
  */
-export function getMultipleImageUrls(cardIds: number[], isSmall: boolean = false): Map<number, string> {
-    const result = new Map<number, string>();
-    for (const cardId of cardIds) {
-        result.set(cardId, cardImageUrl(cardId, isSmall));
-    }
-    return result;
+export function getMultipleImageUrls(
+	cardIds: number[],
+	isSmall: boolean = false
+): Map<number, string> {
+	const result = new Map<number, string>();
+	for (const cardId of cardIds) {
+		result.set(cardId, cardImageUrl(cardId, isSmall));
+	}
+	return result;
 }
 
 /**
@@ -51,42 +54,44 @@ export function getMultipleImageUrls(cardIds: number[], isSmall: boolean = false
  * @param cards Array of card data from the database
  * @returns Array of formatted card objects for components
  */
-export function formatCardsFromDatabase(cards: Array<{
-    id: number;
-    name: string;
-    type: string;
-    api_data: any;
-    quantity?: number;
-    custom_rarity?: string | null;
-}>): any[] {
-    if (cards.length === 0) {
-        return [];
-    }
+export function formatCardsFromDatabase(
+	cards: Array<{
+		id: number;
+		name: string;
+		type: string;
+		api_data: any;
+		quantity?: number;
+		custom_rarity?: string | null;
+	}>
+): any[] {
+	if (cards.length === 0) {
+		return [];
+	}
 
-    // Get all card IDs for image URLs
-    const cardIds = cards.map(card => card.id);
-    const fullSizeUrls = getMultipleImageUrls(cardIds, false);
-    const smallSizeUrls = getMultipleImageUrls(cardIds, true);
+	// Get all card IDs for image URLs
+	const cardIds = cards.map((card) => card.id);
+	const fullSizeUrls = getMultipleImageUrls(cardIds, false);
+	const smallSizeUrls = getMultipleImageUrls(cardIds, true);
 
-    // Format each card with the image URLs
-    return cards.map(card => ({
-        id: card.id,
-        imageUrl: fullSizeUrls.get(card.id) || '',
-        smallImageUrl: smallSizeUrls.get(card.id) || '',
-        name: card.name,
-        type: card.type,
-        apiData: {
-            type: card.api_data.type,
-            desc: card.api_data.desc,
-            atk: card.api_data.atk,
-            def: card.api_data.def,
-            level: card.api_data.level,
-            race: card.api_data.race,
-            attribute: card.api_data.attribute,
-            archetype: card.api_data.archetype,
-            rarity: card.api_data.misc_info?.[0]?.md_rarity,
-        },
-        quantity: card.quantity || 1,
-        custom_rarity: card.custom_rarity || null
-    }));
+	// Format each card with the image URLs
+	return cards.map((card) => ({
+		id: card.id,
+		imageUrl: fullSizeUrls.get(card.id) || '',
+		smallImageUrl: smallSizeUrls.get(card.id) || '',
+		name: card.name,
+		type: card.type,
+		apiData: {
+			type: card.api_data.type,
+			desc: card.api_data.desc,
+			atk: card.api_data.atk,
+			def: card.api_data.def,
+			level: card.api_data.level,
+			race: card.api_data.race,
+			attribute: card.api_data.attribute,
+			archetype: card.api_data.archetype,
+			rarity: card.api_data.misc_info?.[0]?.md_rarity
+		},
+		quantity: card.quantity || 1,
+		custom_rarity: card.custom_rarity || null
+	}));
 }

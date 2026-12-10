@@ -21,9 +21,7 @@
 	function loadSitekey() {
 		if (!sitekeyPromise) {
 			sitekeyPromise = fetch('/api/public-config')
-				.then(async (res) =>
-					res.ok ? ((await res.json()) as { turnstileSitekey?: string }) : {}
-				)
+				.then(async (res) => (res.ok ? ((await res.json()) as { turnstileSitekey?: string }) : {}))
 				.then((config) => config.turnstileSitekey || import.meta.env.VITE_TURNSTILE_SITEKEY || '')
 				.catch(() => import.meta.env.VITE_TURNSTILE_SITEKEY || '');
 		}

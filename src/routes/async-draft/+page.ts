@@ -4,6 +4,6 @@ import type { PageLoad } from './$types';
 export const prerender = true;
 
 export const load: PageLoad = async () => {
-    // Return empty props - we'll load data client-side
-    return {};
+	// Return empty props - we'll load data client-side
+	return {};
 };

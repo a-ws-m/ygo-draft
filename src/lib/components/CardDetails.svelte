@@ -8,7 +8,7 @@
 		clickable = false,
 		onSelect = () => {},
 		useMaxWidth = true,
-		isSelected = false,
+		isSelected = false
 	} = $props<{
 		card: {
 			name?: string;
@@ -90,14 +90,14 @@
 	});
 </script>
 
-<div class='p2'>
+<div class="p2">
 	<div class={compact ? '' : 'card-body p-4'}>
 		{#if !compact && card.name}
 			<div class="flex w-full items-center justify-between">
 				<h3 class="card-title break-words">{card.name}</h3>
 				{#if clickable}
 					<button
-						class={["btn btn-circle btn-xs ml-2", isSelected ? 'btn-error' : 'btn-success']}
+						class={['btn btn-circle btn-xs ml-2', isSelected ? 'btn-error' : 'btn-success']}
 						aria-label="Select card"
 						onclick={handleSelect}
 					>
@@ -174,7 +174,10 @@
 				<p class="pr-6 text-sm">{card.apiData.desc}</p>
 				{#if clickable}
 					<button
-						class={["btn  btn-circle btn-xs absolute right-0 bottom-0", isSelected ? 'btn-error' : 'btn-success']}
+						class={[
+							'btn  btn-circle btn-xs absolute right-0 bottom-0',
+							isSelected ? 'btn-error' : 'btn-success'
+						]}
 						aria-label="Select card"
 						onclick={handleSelect}
 					>

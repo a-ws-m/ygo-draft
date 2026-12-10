@@ -55,8 +55,8 @@
 
 				<h3>Information We Collect</h3>
 				<p>
-					When you sign in to YGO Draft, we store your email address in our database. This
-					is used solely for authentication purposes and to associate your drafts with your account.
+					When you sign in to YGO Draft, we store your email address in our database. This is used
+					solely for authentication purposes and to associate your drafts with your account.
 				</p>
 
 				<h3>How We Use Your Information</h3>

@@ -37,7 +37,11 @@ export const POST = async ({ request, locals }) => {
 		return fail(400, `draft_method must be one of ${[...DRAFT_METHODS].join(', ')}`);
 	if (!Number.isInteger(d.pool_size) || d.pool_size < 1 || d.pool_size > MAX_POOL_SIZE)
 		return fail(400, `pool_size must be 1..${MAX_POOL_SIZE}`);
-	if (!Number.isInteger(d.number_of_players) || d.number_of_players < 1 || d.number_of_players > MAX_PLAYERS)
+	if (
+		!Number.isInteger(d.number_of_players) ||
+		d.number_of_players < 1 ||
+		d.number_of_players > MAX_PLAYERS
+	)
 		return fail(400, `number_of_players must be 1..${MAX_PLAYERS}`);
 	for (const [name, value] of [
 		['pack_size', d.pack_size],
