@@ -186,3 +186,7 @@ dist
 .ionide
 
 # End of https://www.toptal.com/developers/gitignore/api/node,visualstudiocode
+
+# Cloudflare
+worker-configuration.d.ts
+.wrangler/

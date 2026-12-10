@@ -1,5 +1,3 @@
-import { supabase } from '$lib/supabaseClient';
-
 // Create a store object instead of individual exported states
 export const store = $state({
     draftId: '',
@@ -66,12 +64,6 @@ export function initializeDraft(data) {
 
     console.log('Draft store initialized with data:', data);
     return store;
-}
-
-// Get current user ID
-export async function getCurrentUserId() {
-    const { data } = await supabase.auth.getUser();
-    return data?.user?.id || null;
 }
 
 // Reset all fields to default values

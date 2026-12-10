@@ -1,0 +1,17 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "ygo-draft",
+	"compatibility_date": "2026-12-10",
+	"compatibility_flags": ["nodejs_compat"],
+	"main": "worker/index.ts",
+	"alias": { "@sveltekit-worker": "./.svelte-kit/cloudflare/_worker.js" },
+	"assets": {
+		"binding": "ASSETS",
+		"directory": ".svelte-kit/cloudflare",
+		"not_found_handling": "single-page-application"
+	},
+	"workers_dev": true,
+	"preview_urls": true,
+	"observability": { "enabled": true, "head_sampling_rate": 1 },
+	"routes": [{ "pattern": "ygo.moriarty-media.uk", "custom_domain": true }]
+}

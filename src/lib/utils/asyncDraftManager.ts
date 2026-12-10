@@ -329,28 +329,3 @@ export async function isAsyncDraftCompleted(
         throw error;
     }
 }
-
-/**
- * Updates the draft status when a user completes their draft
- * This function is kept for API compatibility but no longer updates completed_users column
- * 
- * @param draftId - The ID of the draft
- * @param userId - The ID of the user
- * @returns A promise that resolves when the draft status is updated
- */
-export async function updateDraftStatus(
-    draftId: string,
-    userId: string
-): Promise<void> {
-    try {
-        // Since we don't need to track completed users in a separate column,
-        // we can determine completion by counting picked cards in the cubes table
-        console.log(`User ${userId} has completed their draft for draft ${draftId}`);
-        
-        // No need to update the drafts table, as we'll determine completion status
-        // by counting picked cards when needed
-    } catch (error) {
-        console.error("Error in updateDraftStatus:", error);
-        throw error;
-    }
-}

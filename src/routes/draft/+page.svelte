@@ -13,8 +13,6 @@
 	import { store as authStore } from '$lib/stores/authStore.svelte';
 	import feather from 'feather-icons';
 
-	$inspect('participants', draftStore.store.participants);
-
 	let draftId = $state('');
 	let isLoading = $state(true);
 	let loadError = $state(null);

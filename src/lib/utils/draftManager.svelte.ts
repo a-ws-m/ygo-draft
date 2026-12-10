@@ -25,17 +25,6 @@ export async function handleCardSelection(cardIndex: number | { selectionType: '
     await store.draftStrategy.handlePickCard(cardIndex);
 }
 
-export async function handleCardDecline() {
-    const { store } = draftStore;
-
-    if (!store.draftStrategy || !store.draftStrategy.handleDeclineOption) {
-        console.error('This draft type does not support declining');
-        return;
-    }
-
-    await store.draftStrategy.handleDeclineOption();
-}
-
 export function canPlayerDeclineCurrentOption() {
     const { store } = draftStore;
 

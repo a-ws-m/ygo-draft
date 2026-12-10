@@ -12,7 +12,6 @@
 		loadPickedCards,
 		getAsyncDraftDetails,
 		isAsyncDraftCompleted,
-		updateDraftStatus,
 		joinAsyncDraft
 	} from '$lib/utils/asyncDraftManager';
 	import feather from 'feather-icons';
@@ -109,8 +108,6 @@
 			// Check if draft is completed
 			if (currentPickCount >= targetDeckSize) {
 				draftCompleted = true;
-				// Update draft status to mark this user as completed
-				await updateDraftStatus(draftId, draftStore.store.userId);
 			}
 		} catch (error) {
 			console.error('Error confirming selections:', error);

@@ -1,5 +1,5 @@
 import * as draftStore from '$lib/stores/draftStore.svelte';
-import { handleAcceptPile, handleDeclineCurrentPile, finishDraft } from './winstonDraftLogic';
+import { handleAcceptPile, finishDraft } from './winstonDraftLogic';
 import { fetchCubeWithCardData } from '$lib/services/cardService';
 
 export interface DraftStrategy {
@@ -43,10 +43,6 @@ export class WinstonDraftStrategy implements DraftStrategy {
 
     async handlePickCard(): Promise<void> {
         await handleAcceptPile(); // Reuse existing function
-    }
-
-    async handleDeclineOption(): Promise<void> {
-        await handleDeclineCurrentPile(); // Reuse existing function
     }
 
     canDecline(): boolean {

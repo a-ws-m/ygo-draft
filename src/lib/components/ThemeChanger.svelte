@@ -17,8 +17,6 @@
 		);
 		setContentColors();
 	});
-
-	$inspect(themeStore.baseContentColor);
 </script>
 
 <label class="flex cursor-pointer items-center space-x-1 p-2">

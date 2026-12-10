@@ -1,4 +1,3 @@
-import { supabase } from '$lib/supabaseClient';
 import * as draftStore from '$lib/stores/draftStore.svelte';
 
 export async function handleNextPlayer(payload: {
@@ -106,35 +105,6 @@ export async function moveToNextPlayer(
     } catch (error) {
         console.error('Error moving to the next player:', error);
         return draftStore.store.currentPlayer;
-    }
-}
-
-export async function initializeWinstonDraft(numberOfPiles: number = draftStore.store.numberOfPiles) {
-    try {
-        // Fetch cards from the `cubes` table ordered by `index`
-        const { data: cards, error } = await supabase
-            .from('cubes')
-            .select('*')
-            .eq('draft_id', draftStore.store.draftId)
-            .is('owner', null) // Only fetch cards that are not yet owned
-            .order('index', { ascending: true });
-
-        if (error) {
-            console.error('Error fetching cards for Winston draft:', error);
-            return false;
-        }
-
-        // Initialize the deck with the fetched cards
-        draftStore.store.deck = cards;
-
-        // Create the specified number of piles, each starting with one card
-        const newPiles = Array.from({ length: numberOfPiles }, () => [draftStore.store.deck.shift()]);
-        draftStore.store.piles = newPiles;
-
-        return true;
-    } catch (error) {
-        console.error('Error initializing Winston draft:', error);
-        return false;
     }
 }
 

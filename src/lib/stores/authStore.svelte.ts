@@ -2,7 +2,6 @@ import { supabase } from '$lib/supabaseClient';
 import { goto, invalidate } from '$app/navigation';
 import { browser } from '$app/environment';
 import { base } from '$app/paths';
-import { page } from '$app/state';
 
 // Create a store object instead of individual exported states
 export const store = $state({
@@ -42,48 +41,6 @@ export function getPreviousPath() {
         return path;
     }
     return base;
-}
-
-// Sign in with GitHub
-export async function signInWithGitHub() {
-    try {
-        store.loading = true;
-        const { data, error } = await supabase.auth.signInWithOAuth({
-            provider: 'github',
-            options: {
-                redirectTo: page.url.href || undefined
-            }
-        });
-        if (error) throw error;
-
-        return { success: true, data };
-    } catch (error) {
-        console.error('Error signing in with GitHub:', error);
-        return { success: false, error };
-    } finally {
-        store.loading = false;
-    }
-}
-
-// Sign in with Discord
-export async function signInWithDiscord() {
-    try {
-        store.loading = true;
-        const { data, error } = await supabase.auth.signInWithOAuth({
-            provider: 'discord',
-            options: {
-                redirectTo: page.url.href || undefined
-            }
-        });
-        if (error) throw error;
-
-        return { success: true, data };
-    } catch (error) {
-        console.error('Error signing in with Discord:', error);
-        return { success: false, error };
-    } finally {
-        store.loading = false;
-    }
 }
 
 // Sign in anonymously with hCaptcha verification

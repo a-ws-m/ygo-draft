@@ -1,13 +1,11 @@
 <script lang="ts">
 	import TextCard from '$lib/components/TextCard.svelte';
 	import CardDetails from '$lib/components/CardDetails.svelte';
-	import CardCarousel from '$lib/components/CardCarousel.svelte';
 	import { convertToYdk, downloadYdkFile } from '$lib/utils/ydkExporter';
 	import { onMount } from 'svelte';
 	import FuzzySearch from 'fuzzy-search';
 	import feather from 'feather-icons';
 	import tippy from 'tippy.js';
-	import CardChart from './CardChart.svelte';
 
 	// Props using $props rune
 	const {
@@ -453,12 +451,14 @@
 
 	{#if showChart}
 		<!-- Card Distribution Chart with property selector moved into the chart component -->
-		<CardChart
-			{cube}
-			bind:filteredProperty={selectedFilterProperty}
-			bind:filteredValue={selectedFilterValue}
-			{filteredIndices}
-		/>
+		{#await import('./CardChart.svelte') then { default: CardChart }}
+			<CardChart
+				{cube}
+				bind:filteredProperty={selectedFilterProperty}
+				bind:filteredValue={selectedFilterValue}
+				{filteredIndices}
+			/>
+		{/await}
 	{/if}
 
 	<!-- Container for cards and details -->
@@ -481,12 +481,14 @@
 					</div>
 				</div>
 			{:else if viewMode === 'carousel'}
-				<CardCarousel
-					filteredCube={isFiltered ? filteredIndices.map((index) => cube[index]) : cube}
-					clickable={selectMultiple > 0 || clickable}
-					onCardClick={handleCardClick}
-					{selectedCardIndices}
-				/>
+				{#await import('$lib/components/CardCarousel.svelte') then { default: CardCarousel }}
+					<CardCarousel
+						filteredCube={isFiltered ? filteredIndices.map((index) => cube[index]) : cube}
+						clickable={selectMultiple > 0 || clickable}
+						onCardClick={handleCardClick}
+						{selectedCardIndices}
+					/>
+				{/await}
 			{:else if viewMode === 'tile'}
 				<div
 					class="grid auto-cols-max grid-cols-1 justify-items-center gap-4 p-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
