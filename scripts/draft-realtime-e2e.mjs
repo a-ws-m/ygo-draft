@@ -460,6 +460,67 @@ async function runReconnect() {
 	console.log(`PASS  reconnect: dropped + resynced exactly, draft finished (${actions} further actions)`);
 }
 
+// Waiting-room admission: a `number_of_players: 2` draft admits two distinct
+// users, refuses a third, and lets a seat-holder reconnect without consuming a
+// third seat. After start, only participants may connect.
+async function runAdmission() {
+	const u1 = await signIn();
+	const u2 = await signIn();
+	const u3 = await signIn();
+	const id = await createDraft('winston', u1.cookie, [u1.id, u2.id]);
+
+	const A = new Room('A:admission');
+	await A.open(id, await getTicket(id, u1.cookie));
+	await A.waitFor((r) => r.presence.length === 1, 'admission presence=1 A');
+
+	// Mint a ticket for the third user while a seat is still free; the DO must
+	// still refuse the upgrade once the room has filled (it is authoritative).
+	const tC = await getTicket(id, u3.cookie);
+
+	const B = new Room('B:admission');
+	await B.open(id, await getTicket(id, u2.cookie));
+	await Promise.all([
+		A.waitFor((r) => r.presence.length === 2, 'admission presence=2 A'),
+		B.waitFor((r) => r.presence.length === 2, 'admission presence=2 B')
+	]);
+
+	const C = new Room('C:admission');
+	await assert.rejects(() => C.open(id, tC), /socket error before open/, 'DO refuses the upgrade when full');
+
+	// A fresh ticket is now refused before it is even issued (best-effort mirror).
+	const { res: fullRes, body: fullBody } = await http(`/api/drafts/${id}/connect`, { cookie: u3.cookie });
+	assert.equal(fullRes.status, 403, `third user connect -> 403 full (got ${fullRes.status})`);
+	assert.equal(fullBody?.error, 'Draft room is full', 'third user gets the full message');
+	assert.equal(A.presence.length, 2, 'refused third user did not connect');
+
+	// A second socket for an already-seated user: allowed, no extra seat.
+	const A2 = new Room('A2:admission');
+	await A2.open(id, await getTicket(id, u1.cookie));
+	await A2.waitFor((r) => r.presence.length === 2, 'admission duplicate socket presence=2');
+	assert.equal(A.presence.length, 2, 'reconnecting seat-holder does not consume a third seat');
+	A2.close();
+
+	// Start the draft; now only creator/participants may connect.
+	await startDraft(id, u1.cookie);
+	await Promise.all([
+		A.waitFor((r) => r.state?.started, 'admission started A'),
+		B.waitFor((r) => r.state?.started, 'admission started B')
+	]);
+
+	const { res: afterStart } = await http(`/api/drafts/${id}/connect`, { cookie: u3.cookie });
+	assert.equal(afterStart.status, 403, `non-participant connect after start -> 403 (got ${afterStart.status})`);
+
+	const B2 = new Room('B2:admission');
+	await B2.open(id, await getTicket(id, u2.cookie));
+	await B2.waitFor((r) => r.state?.started, 'participant reconnect resynced');
+	assertConverged(B, B2, 'participant reconnect after start');
+	B2.close();
+
+	A.close();
+	B.close();
+	console.log('PASS  admission: capacity by distinct user, DO refusal, seat-holder reconnect ok');
+}
+
 // ───────────────────────────── server lifecycle ────────────────────────────
 
 function seedLocalDb() {
@@ -525,6 +586,7 @@ async function main() {
 	await runDraft('rochester');
 	await runDraft('grid');
 	await runReconnect();
+	await runAdmission();
 	console.log('\nALL PASS');
 }
 

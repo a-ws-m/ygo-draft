@@ -192,6 +192,35 @@ export class DraftRoom extends DurableObject {
 			// Set by the Worker after ticket verification; absent means a direct hit.
 			const userId = request.headers.get('x-draft-user-id');
 			if (!userId) return new Response(null, { status: 401 });
+
+			// Read the admission inputs first (D1), then decide + accept in a
+			// synchronous block: no `await` between `getWebSockets` and
+			// `acceptWebSocket`, so two racing upgrades cannot both take a seat.
+			const draftId = this.ctx.id.name;
+			const draft = draftId
+				? await this.env.DB.prepare(
+						`SELECT status, number_of_players, created_by, participants
+						   FROM drafts WHERE id = ?`
+					)
+						.bind(draftId)
+						.first<AdmissionRow>()
+				: null;
+			if (!draft) return new Response('Draft not found', { status: 404 });
+
+			const connected = this.users();
+			const admitted =
+				draft.status === 'waiting'
+					? // Waiting room: any user may take a seat until it is full, but a
+						// user already connected only reconnects — no extra seat.
+						connected.includes(userId) || connected.length < (draft.number_of_players ?? 0)
+					: // Active/finished: only the creator or a participant may (re)connect.
+						draft.created_by === userId || parseParticipants(draft.participants).includes(userId);
+			if (!admitted)
+				return new Response(
+					draft.status === 'waiting' ? 'Draft room is full' : 'Not a participant in this draft',
+					{ status: 403 }
+				);
+
 			const { 0: client, 1: server } = new WebSocketPair();
 			this.ctx.acceptWebSocket(server, [userId]);
 			this.broadcastPresence();
@@ -244,6 +273,14 @@ export class DraftRoom extends DurableObject {
 	webSocketError(socket: WebSocket): void {
 		socket.close(1011, 'Reconnect');
 	}
+}
+
+/** Columns needed by the socket-admission rule (`fetch`). */
+interface AdmissionRow {
+	status: string | null;
+	number_of_players: number | null;
+	created_by: string | null;
+	participants: string | null;
 }
 
 function parseParticipants(raw: string | null): string[] {
