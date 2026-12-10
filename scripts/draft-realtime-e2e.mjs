@@ -1,0 +1,540 @@
+/**
+ * Draft-room end-to-end test.
+ *
+ * Two halves:
+ *   1. Pure engine rule checks — imports `worker/draft-engine.ts` directly and
+ *      asserts the exact winston/rochester/grid transitions plus illegal-action
+ *      rejection (wrong turn / not a participant / already selected / out of
+ *      range) with no state mutation.
+ *   2. Live WebSocket run — against `wrangler dev`, for each method two anonymous
+ *      users play a full draft and both clients must converge to identical state
+ *      after every action and at the end; a mid-draft reconnect must resync.
+ *
+ * Run:   pnpm build            # wrangler dev needs .svelte-kit/cloudflare/_worker.js
+ *        pnpm test:realtime    # spawns wrangler dev (or reuse BASE_URL)
+ *   or: BASE_URL=http://localhost:4173 node scripts/draft-realtime-e2e.mjs
+ *
+ * The local D1 is migrated + seeded with one card before `wrangler dev` starts,
+ * so no network is needed. Set BASE_URL to test an already-running server.
+ */
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
+import { init, applyAction } from '../worker/draft-engine.ts';
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const card = (index) => ({ index });
+const pretty = (s) => JSON.stringify(s);
+
+// ───────────────────────────── 1. Engine rules ─────────────────────────────
+
+function testEngine() {
+	// Winston ──────────────────────────────────────────────────────────────
+	{
+		const w = init(
+			{ draftId: 'w', draftMethod: 'winston', participants: ['a', 'b'], numberOfPlayers: 2, numberOfPiles: 3, packSize: 3, draftedDeckSize: 3 },
+			Array.from({ length: 12 }, (_, i) => card(i))
+		);
+		assert.deepEqual(w.piles.map((p) => p.map((c) => c.index)), [[0], [1], [2]]);
+		assert.deepEqual(w.deck.map((c) => c.index), [3, 4, 5, 6, 7, 8, 9, 10, 11]);
+		assert.equal(w.currentPlayer, 0);
+
+		const before = pretty(w);
+		let r = applyAction(w, { action: 'pick' }, 'b'); // wrong turn
+		assert.equal(r.ok, false);
+		assert.match(r.error, /Not your turn/);
+		assert.equal(pretty(w), before, 'wrong-turn action must not mutate');
+		r = applyAction(w, { action: 'pick' }, 'nobody'); // not a participant
+		assert.equal(r.ok, false);
+		assert.match(r.error, /Not a participant/);
+		assert.equal(pretty(w), before, 'non-participant action must not mutate');
+
+		r = applyAction(w, { action: 'pick' }, 'a'); // accept pile 0
+		assert.deepEqual(r.events.map((e) => e.event), ['new-player']);
+		assert.deepEqual(r.events[0].payload, { playerId: 0, currentPlayer: 1, acceptedPileIndex: 0, finished: false });
+		assert.deepEqual(w.piles.map((p) => p.map((c) => c.index)), [[3], [1], [2]]);
+		assert.deepEqual(w.draftedDecks[0].map((c) => c.index), [0]);
+		assert.equal(w.currentPlayer, 1);
+		assert.equal(w.currentPileIndex, 0);
+
+		r = applyAction(w, { action: 'decline' }, 'b'); // grow pile 0, keep turn
+		assert.equal(r.ok, true);
+		assert.equal(r.events.length, 0);
+		assert.deepEqual(w.piles.map((p) => p.map((c) => c.index)), [[3, 4], [1], [2]]);
+		assert.equal(w.currentPileIndex, 1);
+		assert.equal(w.currentPlayer, 1);
+		assert.equal(applyAction(w, { action: 'pick' }, 'a').ok, false); // still b's turn
+	}
+
+	// Rochester ────────────────────────────────────────────────────────────
+	{
+		const r = init(
+			{ draftId: 'r', draftMethod: 'rochester', participants: ['a', 'b'], numberOfPlayers: 2, numberOfPiles: 3, packSize: 3, draftedDeckSize: 3 },
+			Array.from({ length: 6 }, (_, i) => card(i))
+		);
+		assert.deepEqual(r.rounds[0].map((p) => p.map((c) => c.index)), [[0, 1, 2], [3, 4, 5]]);
+		assert.deepEqual(r.currentPackIndex, { 0: 0, 1: 1 });
+
+		assert.equal(applyAction(r, { action: 'pick', cardIndex: 0 }, 'a').ok, true);
+		assert.equal(applyAction(r, { action: 'pick', cardIndex: 1 }, 'a').ok, false, 'already selected');
+		assert.equal(applyAction(r, { action: 'pick', cardIndex: 99 }, 'b').ok, false, 'card not in pack');
+		const rot = applyAction(r, { action: 'pick', cardIndex: 3 }, 'b');
+		assert.deepEqual(rot.events.map((e) => e.event), ['player-selected', 'packs-rotated']);
+		assert.deepEqual(r.currentPackIndex, { 0: 1, 1: 0 });
+		assert.deepEqual(r.rounds[0].map((p) => p.map((c) => c.index)), [[1, 2], [4, 5]]);
+
+		applyAction(r, { action: 'pick', cardIndex: 4 }, 'a');
+		applyAction(r, { action: 'pick', cardIndex: 1 }, 'b');
+		assert.deepEqual(r.currentPackIndex, { 0: 0, 1: 1 });
+		applyAction(r, { action: 'pick', cardIndex: 2 }, 'a');
+		const fin = applyAction(r, { action: 'pick', cardIndex: 5 }, 'b');
+		assert.equal(r.finished, true);
+		assert.deepEqual(fin.events.map((e) => e.event), ['player-selected', 'draft-finished']);
+		assert.deepEqual(r.draftedDecks.map((d) => d.map((c) => c.index).sort((x, y) => x - y)), [[0, 2, 4], [1, 3, 5]]);
+		assert.equal(applyAction(r, { action: 'pick', cardIndex: 0 }, 'a').ok, false, 'finished draft rejects actions');
+	}
+
+	// Grid ─────────────────────────────────────────────────────────────────
+	{
+		const g = init(
+			{ draftId: 'g', draftMethod: 'grid', participants: ['a', 'b'], numberOfPlayers: 2, numberOfPiles: 3, packSize: 3, draftedDeckSize: 3 },
+			Array.from({ length: 12 }, (_, i) => card(i))
+		);
+		assert.deepEqual(g.grid.map((row) => row.map((c) => (c ? c.index : null))), [[0, 1, 2], [3, 4, 5], [6, 7, 8]]);
+		assert.deepEqual(g.deck.map((c) => c.index), [9, 10, 11]);
+
+		assert.equal(applyAction(g, { action: 'grid-select', selectionType: 'row', index: 0 }, 'b').ok, false, 'wrong turn');
+		assert.equal(applyAction(g, { action: 'grid-select', selectionType: 'row', index: 9 }, 'a').ok, false, 'out of range');
+
+		const gr = applyAction(g, { action: 'grid-select', selectionType: 'row', index: 0 }, 'a');
+		assert.deepEqual(gr.events.map((e) => e.event), ['grid-selection']);
+		assert.deepEqual(g.draftedDecks[0].map((c) => c.index), [0, 1, 2]);
+		assert.deepEqual(g.completedPlayers, [0]);
+		assert.equal(g.currentPlayer, 1);
+		assert.deepEqual(g.grid.map((row) => row.map((c) => (c ? c.index : null))), [[9, 10, 11], [3, 4, 5], [6, 7, 8]]);
+		assert.deepEqual(g.deck, []);
+
+		const gf = applyAction(g, { action: 'grid-select', selectionType: 'row', index: 0 }, 'b');
+		assert.equal(g.finished, true);
+		assert.deepEqual(gf.events.map((e) => e.event), ['draft-finished']);
+		assert.deepEqual(g.completedPlayers, [0, 1]);
+	}
+
+	console.log('PASS  engine rules (winston / rochester / grid + illegal actions)');
+}
+
+// ───────────────────────────── 2. Live WS run ──────────────────────────────
+
+const PORT = Number(process.env.PORT || 4173);
+const BASE = process.env.BASE_URL || `http://localhost:${PORT}`;
+const WS_BASE = BASE.replace(/^http/, 'ws');
+const CARD_ID = 89631139; // Blue-Eyes White Dragon
+const CAPTCHA = 'XXXX.DUMMY.TOKEN.XXXX';
+
+let server;
+
+async function http(path, { cookie, ...init } = {}) {
+	const res = await fetch(`${BASE}${path}`, {
+		...init,
+		headers: {
+			'content-type': 'application/json',
+			origin: BASE,
+			...(cookie ? { cookie } : {}),
+			...init.headers
+		}
+	});
+	const text = await res.text();
+	const body = text ? JSON.parse(text) : null;
+	return { res, body };
+}
+
+/** One anonymous sign-in: returns its user id and the session cookie header. */
+async function signIn() {
+	const res = await fetch(`${BASE}/api/auth/sign-in/anonymous`, {
+		method: 'POST',
+		headers: {
+			'content-type': 'application/json',
+			origin: BASE,
+			'x-captcha-response': CAPTCHA
+		},
+		body: '{}'
+	});
+	const body = await res.json();
+	assert(body?.user?.id, 'anonymous sign-in returned a user id');
+	const cookies = res.headers.getSetCookie?.() ?? [];
+	assert(cookies.length > 0, 'sign-in set a session cookie');
+	return { id: body.user.id, cookie: cookies.map((c) => c.split(';')[0]).join('; ') };
+}
+
+async function seedCard() {
+	await http(`/api/cards?ids=${CARD_ID}`);
+}
+
+async function createDraft(method, cookie, participants) {
+	const cubes = Array.from({ length: 12 }, (_, index) => ({ card_id: CARD_ID, index }));
+	const { res, body } = await http('/api/drafts', {
+		method: 'POST',
+		cookie,
+		body: pretty({
+			draft: {
+				draft_method: method,
+				pool_size: 12,
+				number_of_players: 2,
+				number_of_piles: 3,
+				pack_size: 3,
+				drafted_deck_size: 3,
+				participants
+			},
+			cubes
+		})
+	});
+	assert.equal(res.status, 201, `create draft -> 201 (got ${res.status})`);
+	return body.id;
+}
+
+async function startDraft(id, cookie) {
+	const { res } = await http(`/api/drafts/${id}/start`, { method: 'POST', cookie, body: '{}' });
+	assert.equal(res.status, 200, `start -> 200 (got ${res.status})`);
+}
+
+async function getTicket(id, cookie) {
+	const { res, body } = await http(`/api/drafts/${id}/connect`, { cookie });
+	assert.equal(res.status, 200, `ticket -> 200 (got ${res.status})`);
+	return body.ticket;
+}
+
+/** Thin WebSocket wrapper: tracks the latest authoritative state, counters, presence. */
+class Room {
+	constructor(name) {
+		this.name = name;
+		this.states = 0;
+		this.state = null;
+		this.events = [];
+		this.errors = [];
+		this.presence = [];
+		this.waiters = [];
+	}
+	async open(id, ticket) {
+		const url = `${WS_BASE}/api/drafts/${id}/socket?ticket=${encodeURIComponent(ticket)}`;
+		this.ws = new WebSocket(url);
+		// Attach handlers before the handshake completes so no message is missed.
+		this.ws.addEventListener('message', (ev) => this.#onMessage(ev.data));
+		this.ws.addEventListener('close', () => this.#flush());
+		await new Promise((resolve, reject) => {
+			this.ws.addEventListener('open', () => resolve(), { once: true });
+			this.ws.addEventListener('error', () => reject(new Error(`${this.name}: socket error before open`)), { once: true });
+		});
+	}
+	#onMessage(raw) {
+		let msg;
+		try {
+			msg = JSON.parse(raw);
+		} catch {
+			return;
+		}
+		if (msg.type === 'state') {
+			this.state = msg.state;
+			this.states += 1;
+		} else if (msg.type === 'event') this.events.push(msg);
+		else if (msg.type === 'error') this.errors.push(msg);
+		else if (msg.type === 'presence') this.presence = msg.users;
+		this.#flush();
+	}
+	#flush() {
+		for (const w of this.waiters.slice()) {
+			if (w.pred(this)) {
+				this.waiters.splice(this.waiters.indexOf(w), 1);
+				w.resolve();
+			}
+		}
+	}
+	waitFor(pred, label, timeout = 15000) {
+		if (pred(this)) return Promise.resolve();
+		return new Promise((resolve, reject) => {
+			const w = { pred, resolve };
+			this.waiters.push(w);
+			setTimeout(() => {
+				const i = this.waiters.indexOf(w);
+				if (i >= 0) this.waiters.splice(i, 1);
+				reject(new Error(`timeout waiting for ${label} (${this.name})`));
+			}, timeout);
+		});
+	}
+	action(a) {
+		this.ws.send(pretty({ type: 'action', ...a }));
+	}
+	close() {
+		try {
+			this.ws.close();
+		} catch {
+			/* already closed */
+		}
+	}
+}
+
+/** Decide the next action from the authoritative state (drives the whole draft). */
+function nextAction(s) {
+	if (!s || s.finished) return null;
+	if (s.draftMethod === 'winston') {
+		const uid = s.participants[s.currentPlayer];
+		const canDecline = s.deck.length > 0 && s.currentPileIndex < s.piles.length - 1;
+		return { userId: uid, action: { action: canDecline ? 'decline' : 'pick' } };
+	}
+	if (s.draftMethod === 'rochester') {
+		for (let i = 0; i < s.participants.length; i++) {
+			if (s.selectedPlayers.includes(i)) continue;
+			const pack = s.rounds[s.currentRound]?.[s.currentPackIndex[i]];
+			if (pack?.length) return { userId: s.participants[i], action: { action: 'pick', cardIndex: pack[0].index } };
+		}
+		return null;
+	}
+	if (s.draftMethod === 'grid') {
+		const uid = s.participants[s.currentPlayer];
+		for (let r = 0; r < s.grid.length; r++)
+			if (s.grid[r].some(Boolean)) return { userId: uid, action: { action: 'grid-select', selectionType: 'row', index: r } };
+		for (let c = 0; c < s.grid.length; c++)
+			if (s.grid.some((row) => row[c])) return { userId: uid, action: { action: 'grid-select', selectionType: 'column', index: c } };
+		return null;
+	}
+	return null;
+}
+
+function assertConverged(A, B, where) {
+	assert(A.state && B.state, `${where}: both clients have state`);
+	assert.equal(pretty(A.state), pretty(B.state), `${where}: A and B states identical`);
+}
+
+async function runDraft(method) {
+	const u1 = await signIn();
+	const u2 = await signIn();
+	const c1 = u1.cookie;
+	const c2 = u2.cookie;
+
+	const id = await createDraft(method, c1, [u1.id, u2.id]);
+	const [t1, t2] = await Promise.all([getTicket(id, c1), getTicket(id, c2)]);
+
+	const A = new Room(`A:${method}`);
+	const B = new Room(`B:${method}`);
+	await A.open(id, t1);
+	await B.open(id, t2);
+	await Promise.all([
+		A.waitFor((r) => r.presence.length === 2, 'presence=2 A'),
+		B.waitFor((r) => r.presence.length === 2, 'presence=2 B')
+	]);
+
+	await startDraft(id, c1);
+	await Promise.all([
+		A.waitFor((r) => r.state?.started, 'started A'),
+		B.waitFor((r) => r.state?.started, 'started B')
+	]);
+	assertConverged(A, B, `${method} after start`);
+
+	let actions = 0;
+	let illegalChecked = false;
+	while (!A.state.finished && actions < 300) {
+		assertConverged(A, B, `${method} before action ${actions}`);
+		const step = nextAction(A.state);
+		assert(step, `${method}: an action is always available mid-draft`);
+		const actor = step.userId === u1.id ? A : B;
+
+		const vA = A.states;
+		const vB = B.states;
+		const before = pretty(A.state);
+		actor.action(step.action);
+		await Promise.all([
+			A.waitFor((r) => r.states > vA, `${method} state after action ${actions} A`),
+			B.waitFor((r) => r.states > vB, `${method} state after action ${actions} B`)
+		]);
+		assertConverged(A, B, `${method} after action ${actions}`);
+		assert.notEqual(pretty(A.state), before, `${method}: action ${actions} changed the state`);
+		actions += 1;
+
+		// Illegal action (once, mid-draft): a pick from the wrong player must be
+		// rejected without mutating either client's state.
+		if (!illegalChecked && !A.state.finished) {
+			illegalChecked = true;
+			await assertIllegalRejected(`${method} illegal`, A, B, selectWrongActor(A.state), u1.id);
+		}
+	}
+
+	assert(A.state.finished, `${method}: draft finished (after ${actions} actions)`);
+	assertConverged(A, B, `${method} final`);
+	await Promise.all([
+		A.waitFor((r) => r.events.some((e) => e.event === 'draft-finished'), `${method} draft-finished A`),
+		B.waitFor((r) => r.events.some((e) => e.event === 'draft-finished'), `${method} draft-finished B`)
+	]);
+	assert.equal(
+		A.events.filter((e) => e.event === 'draft-finished').length,
+		B.events.filter((e) => e.event === 'draft-finished').length,
+		`${method}: both saw draft-finished`
+	);
+
+	A.close();
+	B.close();
+	console.log(`PASS  ${method}: 2 users, ${actions} actions, converged throughout + illegal action rejected`);
+	return { u1, u2, c1, c2 };
+}
+
+/** Send a wrong action from `actor`; assert it errors and neither state nor version moves. */
+async function assertIllegalRejected(label, A, B, wrong, u1id) {
+	if (!wrong) return;
+	const actor = wrong.userId === u1id ? A : B;
+	const vA = A.states;
+	const vB = B.states;
+	const snapshot = pretty(A.state);
+	const errorsBefore = actor.errors.length;
+	actor.action({ action: 'pick' });
+	await actor.waitFor((r) => r.errors.length > errorsBefore, `${label} rejected`);
+	assertConverged(A, B, `${label} did not mutate`);
+	assert.equal(pretty(A.state), snapshot, `${label}: state unchanged`);
+	assert.equal(A.states, vA, `${label}: no state broadcast A`);
+	assert.equal(B.states, vB, `${label}: no state broadcast B`);
+}
+
+function selectWrongActor(s) {
+	if (!s || s.finished) return null;
+	if (s.draftMethod === 'rochester') {
+		const picked = s.selectedPlayers[0];
+		if (picked === undefined) return null;
+		return { userId: s.participants[picked] };
+	}
+	return { userId: s.participants[(s.currentPlayer + 1) % s.participants.length] };
+}
+
+// Mid-draft reconnect: drop one client, reconnect, assert it resyncs to the
+// exact live state, then finish the draft.
+async function runReconnect() {
+	const method = 'winston';
+	const u1 = await signIn();
+	const u2 = await signIn();
+	const c1 = u1.cookie;
+	const c2 = u2.cookie;
+	const id = await createDraft(method, c1, [u1.id, u2.id]);
+
+	const A = new Room('A:reconnect');
+	let B = new Room('B:reconnect');
+	await A.open(id, await getTicket(id, c1));
+	await B.open(id, await getTicket(id, c2));
+	await Promise.all([A.waitFor((r) => r.presence.length === 2, 'reconnect presence'), B.waitFor((r) => r.presence.length === 2, 'reconnect presence')]);
+	await startDraft(id, c1);
+	await Promise.all([A.waitFor((r) => r.state?.started, 'reconnect started A'), B.waitFor((r) => r.state?.started, 'reconnect started B')]);
+
+	// Advance a couple of actions with both connected.
+	for (let i = 0; i < 2 && !A.state.finished; i++) {
+		const step = nextAction(A.state);
+		const actor = step.userId === u1.id ? A : B;
+		const vA = A.states;
+		const vB = B.states;
+		actor.action(step.action);
+		await Promise.all([A.waitFor((r) => r.states > vA, 'reconnect act A'), B.waitFor((r) => r.states > vB, 'reconnect act B')]);
+		assertConverged(A, B, 'reconnect mid');
+	}
+
+	// Drop B, reconnect as a brand-new socket.
+	const snapshotBefore = pretty(A.state);
+	B.close();
+	await A.waitFor((r) => r.presence.length === 1, 'presence down to 1');
+	B = new Room('B2:reconnect');
+	await B.open(id, await getTicket(id, c2));
+	await B.waitFor((r) => r.state?.started, 'reconnect resynced state');
+	assert.equal(pretty(B.state), snapshotBefore, 'reconnected client resynced to the exact live state');
+	assertConverged(A, B, 'reconnect after resync');
+	await Promise.all([A.waitFor((r) => r.presence.length === 2, 'presence back to 2'), B.waitFor((r) => r.presence.length === 2, 'presence back to 2')]);
+
+	// Finish the draft with the reconnected client.
+	let actions = 0;
+	while (!A.state.finished && actions < 300) {
+		const step = nextAction(A.state);
+		const actor = step.userId === u1.id ? A : B;
+		const vA = A.states;
+		const vB = B.states;
+		actor.action(step.action);
+		await Promise.all([A.waitFor((r) => r.states > vA, 'reconnect finish A'), B.waitFor((r) => r.states > vB, 'reconnect finish B')]);
+		assertConverged(A, B, 'reconnect finish converge');
+		actions += 1;
+	}
+	assert(A.state.finished, 'reconnect: draft finished');
+	assertConverged(A, B, 'reconnect final');
+	A.close();
+	B.close();
+	console.log(`PASS  reconnect: dropped + resynced exactly, draft finished (${actions} further actions)`);
+}
+
+// ───────────────────────────── server lifecycle ────────────────────────────
+
+function seedLocalDb() {
+	const migrations = spawnSync('pnpm', ['exec', 'wrangler', 'd1', 'migrations', 'apply', 'ygo-draft', '--local'], { stdio: 'inherit' });
+	if (migrations.status !== 0) throw new Error('Failed to apply local D1 migrations');
+	const apiData = pretty({
+		type: 'Normal Monster',
+		desc: 'Test card',
+		atk: 3000,
+		def: 2500,
+		level: 8,
+		race: 'Dragon',
+		attribute: 'LIGHT',
+		archetype: 'Blue-Eyes',
+		misc_info: [{ md_rarity: 'Common' }]
+	});
+	const sql = `INSERT OR IGNORE INTO cards (id, name, type, api_data) VALUES (${CARD_ID}, 'Blue-Eyes White Dragon', 'Normal Monster', '${apiData}');`;
+	const file = '/tmp/opencode/ygo-seed.sql';
+	writeFileSync(file, sql);
+	const seed = spawnSync('pnpm', ['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file], { stdio: 'inherit' });
+	if (seed.status !== 0) throw new Error('Failed to seed local D1');
+}
+
+async function startServer() {
+	if (process.env.BASE_URL) {
+		console.log(`Using existing server at ${BASE}`);
+		return;
+	}
+	if (!existsSync('.svelte-kit/cloudflare/_worker.js')) throw new Error('Build first: pnpm build');
+	seedLocalDb();
+	console.log(`Starting wrangler dev on ${BASE} ...`);
+	server = spawn('pnpm', ['exec', 'wrangler', 'dev', 'worker/index.ts', '--port', String(PORT), '--infer-origin-from-routes=false'], {
+		stdio: 'ignore',
+		detached: true
+	});
+	for (let i = 0; i < 240; i++) {
+		try {
+			// Poll a Worker-handled route, not `/` (assets can serve before the worker boots).
+			const res = await fetch(`${BASE}/api/cards?ids=`);
+			if (res.status === 200) return;
+		} catch {
+			/* not up yet */
+		}
+		await sleep(500);
+	}
+	throw new Error('wrangler dev did not become ready');
+}
+
+function stopServer() {
+	if (!server) return;
+	try {
+		process.kill(-server.pid, 'SIGTERM'); // kill the detached process group
+	} catch {
+		/* already gone */
+	}
+}
+
+async function main() {
+	testEngine();
+	await startServer();
+	await seedCard();
+	await runDraft('winston');
+	await runDraft('rochester');
+	await runDraft('grid');
+	await runReconnect();
+	console.log('\nALL PASS');
+}
+
+try {
+	await main();
+	stopServer();
+	// Node keeps fetch keep-alive sockets open; exit explicitly once done.
+	process.exit(0);
+} catch (err) {
+	console.error('\nFAIL:', err?.stack ?? err);
+	stopServer();
+	process.exit(1);
+}

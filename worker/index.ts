@@ -10,7 +10,7 @@ import { verifyDraftTicket } from '../src/lib/draft-ticket';
 
 export { DraftRoom };
 
-const DRAFT_SOCKET = /^\/api\/draft\/([^/]+)\/socket$/;
+const DRAFT_SOCKET = /^\/api\/drafts\/([^/]+)\/socket$/;
 
 export default {
 	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

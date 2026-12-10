@@ -9,10 +9,21 @@ a better-auth session (`event.locals.user`) and enforce authorization in server 
 | GET | `/api/cards?ids=1,2,3` | public | Populate+cache: returns rows, fetches missing ids from YGOProDeck and inserts them. |
 | POST | `/api/drafts` | session | Body `{ draft, cubes }`. Enforces daily-per-user limit (100), `pool_size ≤ 1000`, `number_of_players ≤ 10`, `cubes ≤ pool_size`. Sets `created_by` from the session. Returns `{ id }`. |
 | GET | `/api/drafts/:id` | public | Returns `{ draft, cubes }`. |
-| POST | `/api/drafts/:id/start` | creator only | Body `{ participants? }`. Sets `status='active'`, `participants`, `connected_users`. 403 for non-creators. |
+| POST | `/api/drafts/:id/start` | creator only | Participants come from the `DraftRoom` DO **presence** (no body). Sets `status='active'`, `participants`, `connected_users`, then pokes the DO to start. 403 for non-creators. |
 | POST | `/api/drafts/:id/join` | session | Async drafts only; appends caller to `participants`; flips to `active` when full. |
 | POST | `/api/drafts/:id/pick` | session | Body `{ index }`. Async pick: atomically claims an unpicked cube. |
+| GET | `/api/drafts/:id/connect` | session | Mints a 60s WebSocket ticket. Any signed-in user may take a seat while `status='waiting'`; after that, creator/participants only. |
 | POST | `/api/account/delete` | session | Unchanged GDPR self-serve deletion. |
+
+### Realtime draft room (`/api/drafts/:id/socket?ticket=…`)
+
+Handled by the `DraftRoom` Durable Object, one instance per draft id. The DO is the
+single source of truth: the server-side engine (`worker/draft-engine.ts`) applies
+`pick`/`decline`/`grid-select`, persists the snapshot, and broadcasts the **full**
+state after every change. Clients render from `state`; `event` messages are
+informational. Illegal actions get `{ type: 'error' }` on that socket only and
+leave the state untouched. Full message shapes live at the top of
+`worker/draft-room.ts`.
 
 Errors use a consistent shape: `{ "error": "message" }` with 400/401/403/404/409/429/500.
 

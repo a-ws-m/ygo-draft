@@ -1,0 +1,467 @@
+/**
+ * Server-side draft engine — the winston/rochester/grid rules from
+ * `src/lib/utils/draftStrategies.ts` + `winstonDraftLogic.ts`, decoupled from
+ * Svelte `$state`/`$lib/stores/draftStore` into plain TS over a plain state
+ * object. It has no runtime imports, so the `DraftRoom` Durable Object (and a
+ * Node test) can load it directly.
+ *
+ * Faithfulness: this mirrors the client strategies' picks, turn order, pack
+ * rotation and grid refill. Divergences forced by removing per-client state:
+ *  - `draftedDeck` was per-client (each player only tracked their own picks);
+ *    here it is `draftedDecks[playerIndex]` for every player, so the server can
+ *    hold and broadcast all picks.
+ *  - `playerFinished`/`hasSelected`/`allFinished` were per-client UI flags; here
+ *    only the shared `finished` flag is kept. A client derives per-player
+ *    "finished" (rochester: last round + empty pack; grid: `completedPlayers`).
+ *  - winston's decline bug is preserved (declining the last pile leaves
+ *    `currentPileIndex` on the last pile for the next player — see declinePile).
+ */
+
+export interface EngineCard {
+	/** The cube row index; the only field the engine reads (rochester looks cards up by it). */
+	index: number;
+	[key: string]: unknown;
+}
+
+export interface DraftAction {
+	action: 'pick' | 'decline' | 'grid-select';
+	cardIndex?: number;
+	selectionType?: 'row' | 'column';
+	index?: number;
+}
+
+export interface DraftEvent {
+	event: string;
+	payload: Record<string, unknown>;
+}
+
+export interface DraftState {
+	draftId: string;
+	draftMethod: 'winston' | 'rochester' | 'grid';
+	participants: string[];
+	numberOfPlayers: number;
+	numberOfPiles: number;
+	packSize: number;
+	draftedDeckSize: number;
+	started: boolean;
+	finished: boolean;
+	currentPlayer: number;
+	deck: EngineCard[];
+	piles: EngineCard[][];
+	currentPileIndex: number;
+	lastAcceptedPile: number | null;
+	rounds: EngineCard[][][];
+	currentRound: number;
+	currentPackIndex: Record<number, number>;
+	selectedPlayers: number[];
+	grid: (EngineCard | null)[][];
+	completedPlayers: number[];
+	draftedDecks: EngineCard[][];
+}
+
+export interface DraftInit {
+	draftId: string;
+	draftMethod: string;
+	participants: string[];
+	numberOfPlayers: number;
+	numberOfPiles: number;
+	packSize: number;
+	draftedDeckSize: number;
+}
+
+export type ApplyResult = { ok: true; events: DraftEvent[] } | { ok: false; error: string };
+
+/** Build the initial state for a draft from its cards (already fetched from D1). */
+export function init(init: DraftInit, cards: EngineCard[]): DraftState {
+	const method = (init.draftMethod || '').toLowerCase();
+	const state: DraftState = {
+		draftId: init.draftId,
+		draftMethod: method as DraftState['draftMethod'],
+		participants: [...init.participants],
+		numberOfPlayers: init.numberOfPlayers,
+		numberOfPiles: init.numberOfPiles || 3,
+		packSize: init.packSize || 15,
+		draftedDeckSize: init.draftedDeckSize,
+		started: true,
+		finished: false,
+		currentPlayer: 0,
+		deck: [],
+		piles: [],
+		currentPileIndex: 0,
+		lastAcceptedPile: null,
+		rounds: [],
+		currentRound: 0,
+		currentPackIndex: {},
+		selectedPlayers: [],
+		grid: [],
+		completedPlayers: [],
+		draftedDecks: init.participants.map(() => [])
+	};
+
+	// The client filters out already-owned cards before initializing.
+	state.deck = cards.filter((card) => !card.owner);
+
+	if (method === 'winston') initWinston(state);
+	else if (method === 'rochester') initRochester(state);
+	else if (method === 'grid') initGrid(state);
+
+	return state;
+}
+
+/**
+ * Apply one user action. Mutates `state` in place (the DO persists then
+ * broadcasts it) and returns the semantic events to fan out, or an error to
+ * send to the acting socket only.
+ */
+export function applyAction(state: DraftState, action: DraftAction, userId: string): ApplyResult {
+	if (!state.started) return { ok: false, error: 'Draft has not started' };
+	if (state.finished) return { ok: false, error: 'Draft is finished' };
+
+	const playerIndex = state.participants.indexOf(userId);
+	if (playerIndex === -1) return { ok: false, error: 'Not a participant in this draft' };
+
+	switch (state.draftMethod) {
+		case 'winston':
+			return applyWinston(state, action, playerIndex);
+		case 'rochester':
+			return applyRochester(state, action, playerIndex);
+		case 'grid':
+			return applyGrid(state, action, playerIndex);
+		default:
+			return { ok: false, error: `Unsupported draft method: ${state.draftMethod}` };
+	}
+}
+
+// ── Winston ─────────────────────────────────────────────────────────────────
+
+function initWinston(s: DraftState): void {
+	const piles: EngineCard[][] = [];
+	for (let i = 0; i < s.numberOfPiles; i++) {
+		const card = s.deck.shift();
+		piles.push(card ? [card] : []);
+	}
+	s.piles = piles;
+	s.currentPileIndex = 0;
+}
+
+function applyWinston(s: DraftState, action: DraftAction, playerIndex: number): ApplyResult {
+	// Winston is strictly turn-based, so the acting user must be the current player.
+	if (s.currentPlayer !== playerIndex) return { ok: false, error: 'Not your turn' };
+	if (action.action === 'pick') return acceptPile(s, playerIndex);
+	if (action.action === 'decline') return declinePile(s, playerIndex);
+	return { ok: false, error: `Unsupported winston action: ${action.action}` };
+}
+
+/** `handleAcceptPile`: take the current pile, refill it, then pass the turn. */
+function acceptPile(s: DraftState, playerIndex: number): ApplyResult {
+	const acceptedPileIndex = s.currentPileIndex;
+	const pile = s.piles[acceptedPileIndex] ?? [];
+	s.draftedDecks[playerIndex].push(...pile);
+	s.lastAcceptedPile = acceptedPileIndex;
+	s.piles[acceptedPileIndex] = s.deck.length > 0 ? [s.deck.shift()!] : [];
+
+	const events = moveToNextPlayer(s, acceptedPileIndex);
+	// Mirrors `finally { resetCurrentPileIndex() }` in handleAcceptPile.
+	resetCurrentPileIndex(s);
+	return { ok: true, events };
+}
+
+/** `handleDeclineCurrentPile`: grow the pile from the deck, or take a card and pass. */
+function declinePile(s: DraftState, playerIndex: number): ApplyResult {
+	const isDeckEmpty = s.deck.length === 0;
+	const nonEmptyPileIndexes = s.piles
+		.map((pile, index) => (pile.length > 0 ? index : -1))
+		.filter((index) => index !== -1);
+	const isLastNonEmptyPile =
+		isDeckEmpty &&
+		nonEmptyPileIndexes.length === 1 &&
+		nonEmptyPileIndexes[0] === s.currentPileIndex;
+
+	// Last non-empty pile + empty deck: force the accept path.
+	if (isLastNonEmptyPile) return acceptPile(s, playerIndex);
+
+	if (!isDeckEmpty) {
+		const newCard = s.deck.shift();
+		if (newCard) s.piles[s.currentPileIndex] = [...s.piles[s.currentPileIndex], newCard];
+	}
+
+	if (s.currentPileIndex < s.piles.length - 1) {
+		incrementCurrentPileIndex(s);
+		if (s.piles[s.currentPileIndex].length === 0) {
+			const nextNonEmptyPileIndex = s.piles
+				.map((pile, index) => ({ pile, index }))
+				.filter(({ pile, index }) => pile.length > 0 && index > s.currentPileIndex)
+				.map(({ index }) => index)[0];
+
+			if (nextNonEmptyPileIndex !== undefined) {
+				s.currentPileIndex = nextNonEmptyPileIndex;
+			} else {
+				const anyNonEmptyPileIndex = s.piles
+					.map((pile, index) => ({ pile, index }))
+					.filter(({ pile }) => pile.length > 0)
+					.map(({ index }) => index)[0];
+				if (anyNonEmptyPileIndex !== undefined) {
+					s.currentPileIndex = anyNonEmptyPileIndex;
+				} else {
+					const events = moveToNextPlayer(s, s.piles.length);
+					resetCurrentPileIndex(s);
+					return { ok: true, events };
+				}
+			}
+		}
+	} else {
+		// Last pile: take a card straight to the drafted deck, then pass.
+		// NOTE: preserves the client's missing reset — currentPileIndex stays here.
+		if (!isDeckEmpty) {
+			const newCard = s.deck.shift();
+			if (newCard) s.draftedDecks[playerIndex].push(newCard);
+		}
+		return { ok: true, events: moveToNextPlayer(s, s.currentPileIndex + 1) };
+	}
+	return { ok: true, events: [] };
+}
+
+/** `moveToNextPlayer`: advance the turn, finishing the draft when the pool is dry. */
+function moveToNextPlayer(s: DraftState, acceptedPileIndex: number): DraftEvent[] {
+	const isDeckEmpty = s.deck.length === 0;
+	const areAllPilesEmpty = s.piles.every((pile) => pile.length === 0);
+	const finished = isDeckEmpty && areAllPilesEmpty;
+
+	if (finished) {
+		s.finished = true;
+		return [{ event: 'draft-finished', payload: {} }];
+	}
+
+	const nextPlayer = (s.currentPlayer + 1) % s.numberOfPlayers;
+	const events: DraftEvent[] = [
+		{
+			event: 'new-player',
+			payload: {
+				playerId: s.currentPlayer,
+				currentPlayer: nextPlayer,
+				acceptedPileIndex,
+				finished
+			}
+		}
+	];
+	s.currentPlayer = nextPlayer;
+	return events;
+}
+
+function resetCurrentPileIndex(s: DraftState): void {
+	const firstNonEmpty = s.piles.findIndex((pile) => pile && pile.length > 0);
+	s.currentPileIndex = firstNonEmpty >= 0 ? firstNonEmpty : 0;
+}
+
+function incrementCurrentPileIndex(s: DraftState): void {
+	if (s.currentPileIndex < s.piles.length - 1) s.currentPileIndex++;
+	else resetCurrentPileIndex(s);
+}
+
+// ── Rochester ───────────────────────────────────────────────────────────────
+
+function initRochester(s: DraftState): void {
+	const totalCards = s.deck.length;
+	const cardsPerRound = s.numberOfPlayers * s.packSize;
+	const fullRounds = Math.floor(totalCards / cardsPerRound);
+	const remainingCards = totalCards % cardsPerRound;
+
+	s.rounds = [];
+	let cardIndex = 0;
+
+	for (let round = 0; round < fullRounds; round++) {
+		const roundPacks: EngineCard[][] = [];
+		for (let player = 0; player < s.numberOfPlayers; player++) {
+			const pack: EngineCard[] = [];
+			for (let i = 0; i < s.packSize; i++) {
+				if (cardIndex < s.deck.length) {
+					pack.push(s.deck[cardIndex]);
+					cardIndex++;
+				}
+			}
+			roundPacks.push(pack);
+		}
+		s.rounds.push(roundPacks);
+	}
+
+	if (remainingCards > 0) {
+		const cardsPerPack = Math.floor(remainingCards / s.numberOfPlayers);
+		if (cardsPerPack > 0) {
+			const finalRound: EngineCard[][] = [];
+			for (let player = 0; player < s.numberOfPlayers; player++) {
+				const pack: EngineCard[] = [];
+				for (let i = 0; i < cardsPerPack; i++) {
+					if (cardIndex < s.deck.length) {
+						pack.push(s.deck[cardIndex]);
+						cardIndex++;
+					}
+				}
+				finalRound.push(pack);
+			}
+			if (finalRound.every((pack) => pack.length === cardsPerPack)) s.rounds.push(finalRound);
+		}
+	}
+
+	s.currentRound = 0;
+	s.currentPackIndex = {};
+	for (let i = 0; i < s.numberOfPlayers; i++) s.currentPackIndex[i] = i;
+	s.selectedPlayers = [];
+}
+
+function applyRochester(s: DraftState, action: DraftAction, playerIndex: number): ApplyResult {
+	if (action.action !== 'pick') return { ok: false, error: `Unsupported rochester action: ${action.action}` };
+	// Rochester is simultaneous: each player may pick once per rotation.
+	if (s.selectedPlayers.includes(playerIndex))
+		return { ok: false, error: 'You have already selected this turn' };
+
+	const packIndex = s.currentPackIndex[playerIndex];
+	const pack = s.rounds[s.currentRound]?.[packIndex];
+	if (!pack) return { ok: false, error: 'No current pack for this player' };
+
+	const cardToPickIndex = pack.findIndex((card) => card.index === action.cardIndex);
+	if (cardToPickIndex === -1) return { ok: false, error: 'Card is not in your current pack' };
+
+	const [pickedCard] = pack.splice(cardToPickIndex, 1);
+	s.draftedDecks[playerIndex].push(pickedCard);
+	if (!s.selectedPlayers.includes(playerIndex)) s.selectedPlayers.push(playerIndex);
+
+	const events: DraftEvent[] = [
+		{ event: 'player-selected', payload: { playerIndex, packIndex, cardIndex: action.cardIndex } }
+	];
+
+	if (s.selectedPlayers.length === s.numberOfPlayers) {
+		events.push(...rotatePacksAndAdvanceRound(s));
+	}
+	return { ok: true, events };
+}
+
+/** `rotatePacksAndAdvanceRound`: rotate packs, advance the round, or finish. */
+function rotatePacksAndAdvanceRound(s: DraftState): DraftEvent[] {
+	s.selectedPlayers = [];
+
+	const allPacksEmpty = s.rounds[s.currentRound].every((pack) => pack.length === 0);
+
+	if (allPacksEmpty) {
+		if (s.currentRound < s.rounds.length - 1) {
+			s.currentRound++;
+			for (let i = 0; i < s.numberOfPlayers; i++) s.currentPackIndex[i] = i;
+		} else {
+			s.finished = true;
+			// finishDraft() returns before the packs-rotated broadcast in the client.
+			return [{ event: 'draft-finished', payload: {} }];
+		}
+	} else {
+		// Odd rounds clockwise, even rounds counter-clockwise.
+		const direction = s.currentRound % 2 === 0 ? 1 : -1;
+		for (let i = 0; i < s.numberOfPlayers; i++) {
+			let newPackIndex = (s.currentPackIndex[i] + direction) % s.numberOfPlayers;
+			if (newPackIndex < 0) newPackIndex += s.numberOfPlayers;
+			s.currentPackIndex[i] = newPackIndex;
+		}
+	}
+
+	return [
+		{ event: 'packs-rotated', payload: { round: s.currentRound, packAssignments: { ...s.currentPackIndex } } }
+	];
+}
+
+// ── Grid ────────────────────────────────────────────────────────────────────
+
+function initGrid(s: DraftState): void {
+	const gridSize = s.numberOfPiles || 3;
+	const grid: (EngineCard | null)[][] = Array.from({ length: gridSize }, () =>
+		Array.from({ length: gridSize }, () => null)
+	);
+	for (let row = 0; row < gridSize; row++) {
+		for (let col = 0; col < gridSize; col++) {
+			if (s.deck.length > 0) grid[row][col] = s.deck.shift()!;
+		}
+	}
+	s.grid = grid;
+	s.currentRound = 0;
+	s.currentPlayer = 0;
+}
+
+function applyGrid(s: DraftState, action: DraftAction, playerIndex: number): ApplyResult {
+	if (action.action !== 'grid-select')
+		return { ok: false, error: `Unsupported grid action: ${action.action}` };
+	if (s.currentPlayer !== playerIndex) return { ok: false, error: 'Not your turn' };
+
+	const { selectionType, index } = action;
+	const gridSize = s.numberOfPiles || 3;
+	if ((selectionType !== 'row' && selectionType !== 'column') || typeof index !== 'number')
+		return { ok: false, error: 'Invalid grid selection' };
+	if (index < 0 || index >= gridSize) return { ok: false, error: 'Selection out of range' };
+
+	const selectedCards: EngineCard[] = [];
+	if (selectionType === 'row') {
+		for (let col = 0; col < gridSize; col++) {
+			const card = s.grid[index]?.[col];
+			if (card) selectedCards.push(card);
+			if (s.grid[index]) s.grid[index][col] = null;
+		}
+	} else {
+		for (let row = 0; row < gridSize; row++) {
+			const card = s.grid[row]?.[index];
+			if (card) {
+				selectedCards.push(card);
+				s.grid[row][index] = null;
+			}
+		}
+	}
+
+	s.draftedDecks[playerIndex].push(...selectedCards);
+	refillGrid(s, gridSize);
+
+	return { ok: true, events: gridMoveToNextPlayer(s, playerIndex, selectionType, index) };
+}
+
+function refillGrid(s: DraftState, gridSize: number): void {
+	for (let row = 0; row < gridSize; row++) {
+		for (let col = 0; col < gridSize; col++) {
+			if (!s.grid[row][col] && s.deck.length > 0) s.grid[row][col] = s.deck.shift()!;
+		}
+	}
+}
+
+/** `GridDraftStrategy.moveToNextPlayer`: track completions and rotate the turn. */
+function gridMoveToNextPlayer(
+	s: DraftState,
+	playerIndex: number,
+	selectionType: 'row' | 'column',
+	index: number
+): DraftEvent[] {
+	const playerDraftedCards = s.draftedDecks[playerIndex].length;
+	const targetDeckSize = s.draftedDeckSize || 60;
+	const hasCompletedDraft = playerDraftedCards >= targetDeckSize;
+
+	if (hasCompletedDraft && !s.completedPlayers.includes(playerIndex)) {
+		s.completedPlayers.push(playerIndex);
+	}
+
+	const allPlayersCompleted = s.completedPlayers.length === s.numberOfPlayers;
+	if (allPlayersCompleted) {
+		s.finished = true;
+		return [{ event: 'draft-finished', payload: {} }];
+	}
+
+	let nextPlayer = (s.currentPlayer + 1) % s.numberOfPlayers;
+	while (s.completedPlayers.includes(nextPlayer) && !allPlayersCompleted) {
+		nextPlayer = (nextPlayer + 1) % s.numberOfPlayers;
+	}
+	s.currentPlayer = nextPlayer;
+
+	// isDraftFinished is always false here (all-completed returns above), as in the client.
+	return [
+		{
+			event: 'grid-selection',
+			payload: {
+				player: s.currentPlayer,
+				selectionType,
+				index,
+				isDraftFinished: allPlayersCompleted,
+				completedPlayers: [...s.completedPlayers]
+			}
+		}
+	];
+}

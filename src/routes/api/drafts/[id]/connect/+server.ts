@@ -12,6 +12,11 @@ export const prerender = false;
  * Mint a short-lived (60s) socket ticket for a participant-or-creator of the
  * draft. The Worker verifies it with the same `LIVE_TICKET_SECRET` before
  * forwarding the upgrade to the `DraftRoom` DO — the DO is never public.
+ *
+ * While the draft is still `waiting`, any signed-in user may take a seat: the
+ * waiting-room presence *is* the participant list, which `POST .../start` then
+ * persists (presence-sourced start). Once active, only creator/participants may
+ * connect.
  */
 export const GET = async ({ params, locals }) => {
 	if (!locals.user) return fail(401, 'Unauthorized');
@@ -21,7 +26,9 @@ export const GET = async ({ params, locals }) => {
 	const db = getDb();
 	const [draft] = await db.select().from(drafts).where(eq(drafts.id, params.id));
 	if (!draft) return fail(404, 'Draft not found');
-	if (draft.createdBy !== locals.user.id && !(draft.participants ?? []).includes(locals.user.id))
+	const isParticipant =
+		draft.createdBy === locals.user.id || (draft.participants ?? []).includes(locals.user.id);
+	if (!isParticipant && draft.status !== 'waiting')
 		return fail(403, 'Not a participant in this draft');
 
 	const ticket = await signDraftTicket(
