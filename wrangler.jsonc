@@ -10,6 +10,15 @@
 		"directory": ".svelte-kit/cloudflare",
 		"not_found_handling": "single-page-application"
 	},
+	// Neon Postgres via Hyperdrive (production). `localConnectionString` is dev-only
+	// and points at the local Docker Postgres from compose.yaml (host port 5433).
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "aa93381e4f8944619246eab804ddf005",
+			"localConnectionString": "postgres://root:mysecretpassword@localhost:5433/local"
+		}
+	],
 	"workers_dev": true,
 	"preview_urls": true,
 	"observability": { "enabled": true, "head_sampling_rate": 1 },
