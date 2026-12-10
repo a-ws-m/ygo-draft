@@ -58,3 +58,10 @@ export const cubes = sqliteTable(
 	},
 	(t) => [index('cubes_draft_id_idx').on(t.draftId)]
 );
+
+/**
+ * better-auth tables (`user`, `session`, `account`, `verification`), generated
+ * to match the auth config. Re-exported so the one drizzle schema passed to
+ * `drizzleAdapter` and `drizzle-kit` carries both the domain and auth tables.
+ */
+export * from './auth.schema';

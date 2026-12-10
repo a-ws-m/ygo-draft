@@ -1,0 +1,24 @@
+import type { Handle } from '@sveltejs/kit';
+import { building } from '$app/environment';
+import { auth } from '$lib/server/auth';
+import { svelteKitHandler } from 'better-auth/svelte-kit';
+
+/**
+ * Populate `locals` from the better-auth session, then let `svelteKitHandler`
+ * serve the auth endpoints. This app is public, so there is no route guard or
+ * redirect to a login page — an anonymous session is a valid visitor.
+ */
+export const handle: Handle = async ({ event, resolve }) => {
+	// Prerendering runs this hook inside the Node build (no Worker bindings, no
+	// runtime secrets) and better-auth needs both. Skip auth while building — the
+	// static HTML carries no session and the client hydrates normally.
+	if (building) return resolve(event);
+
+	const session = await auth.api.getSession({ headers: event.request.headers });
+	if (session) {
+		event.locals.user = session.user;
+		event.locals.session = session.session;
+	}
+
+	return svelteKitHandler({ event, resolve, auth, building });
+};

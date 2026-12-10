@@ -20,6 +20,20 @@
 			"migrations_dir": "drizzle"
 		}
 	],
+	// Public runtime config, committed on purpose (no secrets here).
+	//  - BETTER_AUTH_URL must equal the request origin exactly or better-auth's
+	//    svelteKitHandler drops every auth request. `.dev.vars` overrides it to
+	//    http://localhost:4173 for local dev; this is the production value.
+	//  - TURNSTILE_SITEKEY is the browser widget sitekey (safe to expose). The
+	//    test key below only works with the always-pass test secret — replace it
+	//    with the real sitekey registered for ygo.moriarty-media.uk before launch.
+	// Production SECRETS (never in this file) — set once per environment:
+	//    npx wrangler secret put BETTER_AUTH_SECRET
+	//    npx wrangler secret put TURNSTILE_SECRET_KEY
+	"vars": {
+		"BETTER_AUTH_URL": "https://ygo.moriarty-media.uk",
+		"TURNSTILE_SITEKEY": "1x00000000000000000000AA"
+	},
 	"workers_dev": true,
 	"preview_urls": true,
 	"observability": { "enabled": true, "head_sampling_rate": 1 },
