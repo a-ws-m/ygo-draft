@@ -58,7 +58,7 @@ export async function processCubeFile(file: File): Promise<any[]> {
     // Extract all unique card IDs for fetching
     const cardIds = [...new Set(cardEntries.map(entry => entry.id))];
 
-    // Fetch card data from our edge function (which will check the database first)
+    // Fetch card data through the `/api` boundary (server populates missing cards)
     const { cards, error } = await fetchCardData(cardIds);
 
     if (error) {
@@ -75,12 +75,16 @@ export async function processCubeFile(file: File): Promise<any[]> {
         const cardData = cardMap.get(entry.id);
 
         if (!cardData) {
-            throw new Error(`Card ID ${entry.id} not found in API response.`);
+            throw new Error(
+                `Card ID ${entry.id} not found in the card database (the id may be mistyped or the card removed).`
+            );
         }
 
+        // The CSV's card id is authoritative. YGOProDeck occasionally renames a
+        // card, which must not abort the upload — warn and keep the current name.
         if (cardData.name !== entry.name) {
-            throw new Error(
-                `Card name mismatch for ID: ${entry.id}. Expected name: "${entry.name}". Got name: "${cardData.name}".`
+            console.warn(
+                `YGOProDeck renamed card ${entry.id} ("${entry.name}" -> "${cardData.name}") — uploading under the current name.`
             );
         }
 

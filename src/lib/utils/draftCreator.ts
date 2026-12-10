@@ -1,30 +1,5 @@
-import { supabase } from "$lib/supabaseClient";
-
-/**
- * Starts the draft by updating the database with the list of participants and setting the draft status to active.
- * @param draftId - The ID of the draft.
- * @param participants - An array of user IDs participating in the draft.
- * @returns A promise that resolves when the draft is successfully started.
- */
-export async function startDraftInDB(draftId: string, participants: string[]) {
-    try {
-        // Call the start_draft database function which enforces permission checks
-        const { error } = await supabase.rpc('start_draft', {
-            draft_id: draftId,
-            participant_list: participants
-        });
-
-        if (error) {
-            console.error("Error starting draft in database:", error);
-            throw new Error("Failed to start the draft: " + error.message);
-        }
-
-        console.log("Draft successfully started in the database.");
-    } catch (error) {
-        console.error("Error starting draft:", error);
-        throw error;
-    }
-}
+import * as api from '$lib/api';
+import type { CubeInput, DraftInput } from '$lib/api';
 
 /**
  * Shuffles an array in place using the Fisher-Yates algorithm.
@@ -57,8 +32,16 @@ interface RarityDistribution {
     ultraRareRate?: number;
 }
 
+/** One expanded cube entry before it is reduced to a `CubeInput`. */
+interface ExpandedCube {
+    card_id: number;
+    apiData: any;
+    custom_rarity?: string;
+    index?: number;
+}
+
 /**
- * Creates a new draft in the database and assigns shuffled indexes to the cube cards.
+ * Creates a new draft through the `/api` boundary and assigns shuffled indexes to the cube cards.
  * @param draftMethod - The drafting method (e.g., "winston", "rochester", "grid", or "asynchronous").
  * @param poolSize - The size of the card pool.
  * @param numberOfPlayers - The number of players in the draft.
@@ -86,57 +69,29 @@ export async function createDraft(
     allowOverlap: boolean = false // New parameter for allowing overlap in player packs
 ): Promise<string> {
     try {
-        // Get the current authenticated user
-        const { data: { user } } = await supabase.auth.getUser();
-
-        if (!user) {
-            throw new Error("No authenticated user found. Please log in to create a draft.");
-        }
-
-        // Create a new draft session in the `drafts` table
-        const { data: draft, error: draftError } = await supabase
-            .from("drafts")
-            .insert({
-                draft_method: draftMethod,
-                pool_size: poolSize,
-                number_of_players: numberOfPlayers,
-                connected_users: 0,
-                status: "waiting",
-                number_of_piles: numberOfPiles,
-                pack_size: packSize,
-                created_by: user.id,
-                participants: [user.id],
-                drafted_deck_size,
-                picks_per_pack: draftMethod === 'asynchronous' ? picksPerPack : undefined, // Store picks per pack for async drafts
-            })
-            .select()
-            .single();
-
-        if (draftError) throw draftError;
-
         // Expand the cube into individual cards based on their quantity
-        const expandedCube = [];
+        const expandedCube: ExpandedCube[] = [];
         for (const card of cube) {
             for (let i = 0; i < card.quantity; i++) {
                 expandedCube.push({
                     card_id: card.id, // Ensure card_id is properly set from the card.id
-                    draft_id: draft.id,
                     apiData: card.apiData, // Include API data for rarity information
                     custom_rarity: card.custom_rarity // Include custom rarity if present
                 });
             }
         }
 
-        let cubeWithIndexes = [];
+        let cubeWithIndexes: ExpandedCube[];
 
         if (draftMethod === 'asynchronous' && allowOverlap) {
             // For async drafts with overlap, create a separate pool for each player
             const playerPoolSize = Math.floor(poolSize / numberOfPlayers);
+            cubeWithIndexes = [];
             let currentIndex = 0;
 
             for (let playerIndex = 0; playerIndex < numberOfPlayers; playerIndex++) {
                 // Process the card pool for this player
-                let limitedPlayerCube = processCardPool(
+                const limitedPlayerCube = processCardPool(
                     [...expandedCube], // Create a copy of the expanded cube
                     rarityDistribution,
                     packSize,
@@ -148,10 +103,8 @@ export async function createDraft(
 
                 // Assign player index and global index to each card
                 const playerCubeWithIndexes = limitedPlayerCube.map((entry, idx) => ({
-                    card_id: entry.card_id,
-                    draft_id: entry.draft_id,
-                    index: currentIndex + idx, // Global index across all players
-                    custom_rarity: entry.custom_rarity,
+                    ...entry,
+                    index: currentIndex + idx // Global index across all players
                 }));
 
                 // Add this player's cards to the overall cube
@@ -164,7 +117,7 @@ export async function createDraft(
             console.log(`Async draft with overlap: Created ${numberOfPlayers} separate pools of ${playerPoolSize} cards each.`);
         } else {
             // Process the card pool for the draft
-            let limitedCube = processCardPool(
+            const limitedCube = processCardPool(
                 expandedCube,
                 rarityDistribution,
                 packSize,
@@ -175,20 +128,30 @@ export async function createDraft(
             );
 
             // Assign shuffled indexes to the cards
-            cubeWithIndexes = limitedCube.map((entry, index) => ({
-                card_id: entry.card_id,
-                draft_id: entry.draft_id,
-                index, // Assign a unique index after shuffling
-                custom_rarity: entry.custom_rarity // Add custom rarity to the cube entry
-            }));
+            cubeWithIndexes = limitedCube.map((entry, index) => ({ ...entry, index }));
         }
 
-        // Insert cube data into the `cubes` table
-        const { error: cubeError } = await supabase.from("cubes").insert(cubeWithIndexes);
-        if (cubeError) throw cubeError;
+        // Reduce to the wire shape; the server fills owner/pile/picked.
+        const cubes: CubeInput[] = cubeWithIndexes.map((entry) => ({
+            card_id: entry.card_id,
+            index: entry.index as number,
+            custom_rarity: entry.custom_rarity ?? null
+        }));
 
-        console.log(`Draft and cube successfully created in the database for ${draftMethod} draft with ${poolSize} cards.`);
-        return draft.id;
+        const draft: DraftInput = {
+            draft_method: draftMethod,
+            pool_size: poolSize,
+            number_of_players: numberOfPlayers,
+            number_of_piles: numberOfPiles,
+            pack_size: packSize,
+            drafted_deck_size: drafted_deck_size ?? null,
+            picks_per_pack: draftMethod === 'asynchronous' ? picksPerPack : undefined
+        };
+
+        const id = await api.createDraft(draft, cubes);
+
+        console.log(`Draft and cube successfully created for ${draftMethod} draft with ${poolSize} cards.`);
+        return id;
     } catch (error) {
         console.error("Error creating draft:", error);
         throw error;
@@ -358,7 +321,7 @@ function organizeCardsByRarityRates(
     let superRareIndex = 0;
     let ultraRareIndex = 0;
 
-    const organizedDeck = [];
+    const organizedDeck: any[] = [];
 
     // For each pack, assign cards based on probabilities
     for (let packIndex = 0; packIndex < numberOfPacks; packIndex++) {
@@ -488,7 +451,7 @@ function organizeCardsByFixedCounts(
     const selectedUltraRares = ultraRares.slice(0, ultraRareCount);
 
     // Organize cards for packs (interleave rarities)
-    const organizedDeck = [];
+    const organizedDeck: any[] = [];
     for (let packIndex = 0; packIndex < numberOfPacks; packIndex++) {
         // For each pack, add cards in the specified distribution
         for (let i = 0; i < rarityDistribution.commonPerPack; i++) {

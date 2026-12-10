@@ -42,7 +42,6 @@
 		"prettier": "^3.6.2",
 		"prettier-plugin-svelte": "^3.4.0",
 		"prettier-plugin-tailwindcss": "^0.6.14",
-		"supabase": "^2.39.2",
 		"svelte": "^5.55.7",
 		"svelte-check": "^4.3.1",
 		"tailwindcss": "^4.1.13",
@@ -52,7 +51,6 @@
 		"wrangler": "^4.97.0"
 	},
 	"dependencies": {
-		"@supabase/supabase-js": "^2.57.2",
 		"@tailwindcss/typography": "^0.5.16",
 		"@types/feather-icons": "^4.29.4",
 		"better-auth": "^1.7.30",

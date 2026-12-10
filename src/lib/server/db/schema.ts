@@ -23,25 +23,41 @@ export const cards = sqliteTable('cards', {
 	apiData: text('api_data', { mode: 'json' }).notNull()
 });
 
-export const drafts = sqliteTable('drafts', {
-	id: text('id')
-		.primaryKey()
-		.$defaultFn(() => crypto.randomUUID()),
-	createdAt: integer('created_at', { mode: 'timestamp' })
+export const drafts = sqliteTable(
+	'drafts',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.default(sql`(unixepoch())`)
+			.notNull(),
+		createdBy: text('created_by'),
+		participants: text('participants', { mode: 'json' }).$type<string[]>(),
+		status: text('status').default('waiting'),
+		draftMethod: text('draft_method'),
+		poolSize: integer('pool_size'),
+		numberOfPlayers: integer('number_of_players'),
+		connectedUsers: integer('connected_users').default(0),
+		numberOfPiles: integer('number_of_piles'),
+		packSize: integer('pack_size'),
+		draftedDeckSize: integer('drafted_deck_size'),
+		picksPerPack: integer('picks_per_pack').default(1),
+		currentPlayer: integer('current_player').default(0)
+	},
+	// The per-user/day draft-limit query filters on these two, in that order.
+	(t) => [index('drafts_created_by_idx').on(t.createdBy, t.createdAt)]
+);
+
+/**
+ * Ids YGOProDeck has no card for, so a miss is not re-fetched on every request.
+ * Rows older than the route's TTL are ignored (no scheduled cleanup needed).
+ */
+export const cardMisses = sqliteTable('card_misses', {
+	id: integer('id').primaryKey(),
+	fetchedAt: integer('fetched_at', { mode: 'timestamp' })
 		.default(sql`(unixepoch())`)
-		.notNull(),
-	createdBy: text('created_by'),
-	participants: text('participants', { mode: 'json' }).$type<string[]>(),
-	status: text('status').default('waiting'),
-	draftMethod: text('draft_method'),
-	poolSize: integer('pool_size'),
-	numberOfPlayers: integer('number_of_players'),
-	connectedUsers: integer('connected_users').default(0),
-	numberOfPiles: integer('number_of_piles'),
-	packSize: integer('pack_size'),
-	draftedDeckSize: integer('drafted_deck_size'),
-	picksPerPack: integer('picks_per_pack').default(1),
-	currentPlayer: integer('current_player').default(0)
+		.notNull()
 });
 
 export const cubes = sqliteTable(

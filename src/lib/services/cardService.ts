@@ -1,4 +1,4 @@
-import { supabase } from "$lib/supabaseClient";
+import * as api from '$lib/api';
 
 // Cache for storing S3 URLs to reduce redundant calls
 interface UrlCache {
@@ -39,7 +39,8 @@ export function getDirectS3Url(cardId: number, isSmall: boolean = false): string
 }
 
 /**
- * Fetches card data from the database or the edge function if not already cached
+ * Fetches card data through the `/api` boundary (server populates + caches
+ * missing cards from YGOProDeck).
  * @param cardIds Array of card IDs to fetch
  * @returns Array of card data objects
  */
@@ -49,88 +50,11 @@ export async function fetchCardData(cardIds: number[]) {
             return { cards: [], error: null };
         }
 
-        let existingCards: any[] = [];
-        let dbError = null;
-
-        // Handle pagination for large card sets due to Supabase's 1000 row limit
-        if (cardIds.length > 1000) {
-            // Process in chunks of 1000
-            const chunks = [];
-            for (let i = 0; i < cardIds.length; i += 1000) {
-                chunks.push(cardIds.slice(i, i + 1000));
-            }
-
-            // Fetch each chunk and combine results
-            for (const chunk of chunks) {
-                const { data: chunkData, error: chunkError } = await supabase
-                    .from('cards')
-                    .select('*')
-                    .in('id', chunk);
-
-                if (chunkError) {
-                    dbError = chunkError;
-                    console.error("Error fetching cards from database:", chunkError);
-                    break;
-                }
-
-                if (chunkData) {
-                    existingCards = [...existingCards, ...chunkData];
-                }
-            }
-        } else {
-            // For smaller sets, use the original approach
-            const { data, error } = await supabase
-                .from('cards')
-                .select('*')
-                .in('id', cardIds);
-
-            dbError = error;
-            existingCards = data || [];
-
-            if (error) {
-                console.error("Error fetching cards from database:", error);
-            }
-        }
-
-        if (dbError) {
-            // Continue to try the edge function as fallback
-        } else {
-            // Check if all requested cards were found in the database
-            const foundCardIds = existingCards.map(card => card.id);
-            const missingCardIds = cardIds.filter(id => !foundCardIds.includes(id));
-
-            // If all cards were found in the database, return them
-            if (missingCardIds.length === 0) {
-                return { cards: existingCards, error: null };
-            }
-
-            // If some cards are missing, we need to fetch them
-            // Only request the missing card IDs from the edge function
-            cardIds = missingCardIds;
-        }
-
-        // Call the Supabase edge function to fetch and cache missing card data
-        const { data, error } = await supabase.functions.invoke("fetch-card-data", {
-            body: { cardIds }
-        });
-
-        if (error) {
-            console.error("Error fetching card data:", error);
-            return { cards: existingCards || [], error: error.message };
-        }
-
-        // Combine existing cards with newly fetched cards
-        const allCards = [...(existingCards || []), ...(data.data || [])];
-
-        // Remove duplicates (in case there were any)
-        const uniqueCards = Array.from(
-            new Map(allCards.map(card => [card.id, card])).values()
-        );
-
-        return { cards: uniqueCards, error: null };
+        const cards = await api.getCards(cardIds);
+        return { cards, error: null };
     } catch (error) {
         console.error("Error in fetchCardData:", error);
-        return { cards: [], error: error.message };
+        return { cards: [], error: error instanceof Error ? error.message : String(error) };
     }
 }
 
@@ -227,7 +151,7 @@ export function formatCardsFromDatabase(cards: Array<{
     type: string;
     api_data: any;
     quantity?: number;
-    custom_rarity?: string;
+    custom_rarity?: string | null;
 }>): any[] {
     if (cards.length === 0) {
         return [];
@@ -266,75 +190,4 @@ export function formatCardsFromDatabase(cards: Array<{
         quantity: card.quantity || 1,
         custom_rarity: card.custom_rarity || null
     }));
-}
-
-/**
- * Fetches cube data along with associated card data
- * @param draftId The ID of the draft
- * @returns The cube data with associated card information
- */
-export async function fetchCubeWithCardData(draftId: string) {
-    try {
-        // First fetch cube entries
-        const { data: cubeEntries, error: cubeError } = await supabase
-            .from("cubes")
-            .select("card_id, index, owner, pile, custom_rarity")
-            .eq("draft_id", draftId)
-            .order("index", { ascending: true });
-
-        if (cubeError) {
-            console.error("Error fetching cube entries:", cubeError);
-            return { cube: [], error: cubeError.message };
-        }
-
-        if (!cubeEntries || cubeEntries.length === 0) {
-            return { cube: [], error: null };
-        }
-
-        // Extract unique card IDs from cube entries
-        const cardIds = [...new Set(cubeEntries.map(entry => entry.card_id))];
-
-        // Fetch the card data for those IDs
-        const { cards, error: cardsError } = await fetchCardData(cardIds);
-
-        if (cardsError) {
-            return { cube: [], error: cardsError };
-        }
-
-        // Create a map for quick lookup of card data by ID
-        const cardMap = new Map(cards.map(card => [card.id, card]));
-
-        // Prepare array of cards to format
-        const cardsToFormat = cardIds
-            .map(id => cardMap.get(id))
-            .filter(Boolean); // Remove any undefined entries
-
-        // Format all cards in a single batch operation
-        const formattedCards = formatCardsFromDatabase(cardsToFormat);
-
-        // Create a map of formatted cards for quick lookup
-        const formattedCardMap = new Map(formattedCards.map(card => [card.id, card]));
-
-        // Combine cube entries with their card data
-        const cube = cubeEntries.map(entry => {
-            const formattedCard = formattedCardMap.get(entry.card_id);
-            if (!formattedCard) {
-                console.warn(`Formatted card data not found for ID: ${entry.card_id}`);
-                return null;
-            }
-
-            return {
-                ...formattedCard,
-                index: entry.index,
-                owner: entry.owner,
-                pile: entry.pile,
-                custom_rarity: entry.custom_rarity || formattedCard.custom_rarity
-            };
-        }).filter(Boolean); // Remove any null entries
-
-        return { cube, error: null };
-    } catch (error) {
-        console.error("Error in fetchCubeWithCardData:", error);
-        return { cube: [], error: error instanceof Error ? error.message : String(error) };
-    }
 }

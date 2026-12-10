@@ -1,22 +1,22 @@
-import { supabase } from '$lib/supabaseClient';
-import { goto, invalidate } from '$app/navigation';
+import { authClient } from '$lib/auth-client';
+import { goto } from '$app/navigation';
 import { browser } from '$app/environment';
 import { base } from '$app/paths';
 
 // Create a store object instead of individual exported states
+type AuthSession = typeof authClient.$Infer.Session;
 export const store = $state({
-    session: null,
+    session: null as AuthSession | null,
     loading: true,
-    previousPath: null
+    previousPath: null as string | null
 });
 
 // Initialize the store with the current session if any
 export async function initializeAuth() {
     try {
-        const { data, error } = await supabase.auth.getSession();
-        if (error) throw error;
-        store.session = data.session;
-        return data.session;
+        const { data } = await authClient.getSession();
+        store.session = data ?? null;
+        return data;
     } catch (error) {
         console.error('Error initializing auth:', error);
         store.session = null;
@@ -26,7 +26,7 @@ export async function initializeAuth() {
 }
 
 // Save the current path before redirecting to auth
-export function savePreviousPath(path) {
+export function savePreviousPath(path: string) {
     if (browser) {
         store.previousPath = path;
         localStorage.setItem('previousPath', path);
@@ -43,19 +43,17 @@ export function getPreviousPath() {
     return base;
 }
 
-// Sign in anonymously with hCaptcha verification
-export async function signInAnonymously(hcaptchaToken: string) {
+// Sign in anonymously with captcha verification. The Turnstile token rides the
+// `x-captcha-response` header the server's captcha plugin checks.
+export async function signInAnonymous(captchaToken: string) {
     try {
         store.loading = true;
-        // Use Supabase's signInWithOtp to create an anonymous session
-        // We're using the captcha token as verification
-        const { data, error } = await supabase.auth.signInAnonymously({
-            options: {
-                captchaToken: hcaptchaToken,
-            }
+        const { data, error } = await authClient.signIn.anonymous({
+            fetchOptions: { headers: { 'x-captcha-response': captchaToken } }
         });
 
         if (error) throw error;
+        await initializeAuth();
         return { success: true, data };
     } catch (error) {
         console.error('Error signing in anonymously:', error);
@@ -69,8 +67,7 @@ export async function signInAnonymously(hcaptchaToken: string) {
 export async function signOut() {
     try {
         store.loading = true;
-        const { error } = await supabase.auth.signOut();
-        if (error) throw error;
+        await authClient.signOut();
 
         const path = getPreviousPath();
         goto(path);
@@ -91,13 +88,12 @@ export async function deleteAccount() {
 
         store.loading = true;
 
-        // Call the RPC function to delete the user account
-        const { error } = await supabase.rpc('delete_user_account');
+        // Server route deletes the better-auth user for the current session.
+        const res = await fetch('/api/account/delete', { method: 'POST' });
+        if (!res.ok) throw new Error('Failed to delete account');
 
-        if (error) throw error;
-
-        // Sign out the user after account deletion request
-        await supabase.auth.signOut();
+        // Sign out the user after account deletion
+        await authClient.signOut();
         store.session = null;
 
         // Redirect to home page
@@ -112,17 +108,11 @@ export async function deleteAccount() {
     }
 }
 
-// Subscribe to auth changes
+// Subscribe to auth changes (better-auth's reactive session atom).
 export function subscribeToAuthChanges() {
-    return supabase.auth.onAuthStateChange((event, newSession) => {
-        if (event === 'SIGNED_IN' && newSession) {
-            store.session = newSession;
-            // Invalidate the layout data to refresh it
-            invalidate('supabase:auth');
-        } else if (event === 'SIGNED_OUT') {
-            store.session = null;
-            // Invalidate the layout data to refresh it
-            invalidate('supabase:auth');
-        }
+    const session = authClient.useSession();
+    return session.subscribe((value) => {
+        store.session = value.data ?? null;
+        store.loading = value.isPending;
     });
 }

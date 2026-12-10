@@ -29,10 +29,10 @@
 		showPrivacyPolicy = !showPrivacyPolicy;
 	}
 
-	onMount(async () => {
-		// Initialize auth and subscribe to changes
-		await initializeAuth();
-		const { data: authListener } = subscribeToAuthChanges();
+	onMount(() => {
+		// Initialize auth and subscribe to better-auth's reactive session atom
+		initializeAuth();
+		const unsubscribe = subscribeToAuthChanges();
 
 		if (typeof window !== 'undefined') {
 			const storedUseDark = window.localStorage.getItem('storedUseDark');
@@ -45,9 +45,7 @@
 		}
 
 		return () => {
-			if (authListener) {
-				authListener.subscription.unsubscribe();
-			}
+			unsubscribe();
 		};
 	});
 </script>

@@ -3,8 +3,7 @@
 	import CardList from './CardList.svelte';
 	import WinstonPileSelector from './WinstonPileSelector.svelte';
 	import feather from 'feather-icons';
-	import { handleAcceptPile, handleDeclineCurrentPile } from '$lib/utils/winstonDraftLogic';
-	import { canPlayerDeclineCurrentOption } from '$lib/utils/draftManager.svelte';
+	import { handleAcceptPile, handleDeclineCurrentPile, canPlayerDeclineCurrentOption } from '$lib/utils/draftManager.svelte';
 
 	// Determine if current user is the active player
 	const isActivePlayer = $derived(

@@ -1,8 +1,12 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { supabase } from '$lib/supabaseClient';
-	import { initializeDraft, handleDraftBroadcast } from '$lib/utils/draftManager.svelte';
-	import { startDraftInDB } from '$lib/utils/supabaseDraftManager';
+	import * as api from '$lib/api';
+	import {
+		applyState,
+		applyPresence,
+		applyEvent,
+		setActionSender
+	} from '$lib/utils/draftManager.svelte';
 	import CardList from '$lib/components/CardList.svelte';
 	import RochesterDraftView from '$lib/components/RochesterDraftView.svelte';
 	import WinstonDraftView from '$lib/components/WinstonDraftView.svelte';
@@ -15,11 +19,16 @@
 
 	let draftId = $state('');
 	let isLoading = $state(true);
-	let loadError = $state(null);
+	let loadError = $state<string | null>(null);
 	let isCreator = $state(false);
 	let showRulesModal = $state(false);
 	let linkCopied = $state(false);
 	let shareableUrl = $state('');
+
+	let socket: WebSocket | null = null;
+	let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+	let reconnectDelay = 1000;
+	let closedByUs = false;
 
 	function toggleRulesModal() {
 		showRulesModal = !showRulesModal;
@@ -39,7 +48,7 @@
 			});
 	}
 
-	function handleBeforeUnload(event) {
+	function handleBeforeUnload(event: BeforeUnloadEvent) {
 		if (draftStore.store.draftStarted && !draftStore.store.allFinished) {
 			event.preventDefault();
 			event.returnValue =
@@ -53,22 +62,12 @@
 		loadError = null;
 
 		try {
-			const { data: draft, error: draftError } = await supabase
-				.from('drafts')
-				.select('*')
-				.eq('id', draftId)
-				.single();
+			const { draft } = await api.getDraft(draftId);
 
-			if (draftError) {
-				throw new Error('Failed to fetch draft data: ' + draftError.message);
-			}
+			const userId = authStore.session?.user?.id;
+			isCreator = !!userId && draft.created_by === userId;
 
-			const {
-				data: { user }
-			} = await supabase.auth.getUser();
-			isCreator = user && draft.created_by === user.id;
-
-			const draftInfo = {
+			draftStore.initializeDraft({
 				id: draftId,
 				draftMethod: draft.draft_method,
 				poolSize: draft.pool_size,
@@ -78,112 +77,86 @@
 				packSize: draft.pack_size || 15,
 				draftStarted: draft.status === 'active',
 				draftedDeckSize:
-					draft.drafted_deck_size || Math.floor(draft.pool_size / draft.number_of_players) // Use drafted_deck_size or calculate it
-			};
-
-			draftStore.initializeDraft(draftInfo);
-
-			console.log('Draft initialized with data:', draftInfo);
+					draft.drafted_deck_size ||
+					Math.floor((draft.pool_size ?? 0) / (draft.number_of_players ?? 1))
+			});
 		} catch (error) {
 			console.error('Error loading draft:', error);
-			loadError = error.message;
+			loadError = error instanceof Error ? error.message : String(error);
 		} finally {
 			isLoading = false;
 		}
 	}
 
-	async function createDraftChannel() {
-		await supabase.realtime.setAuth();
-
-		if (draftStore.store.channel) {
-			draftStore.store.channel.unsubscribe();
+	// Open the DO socket: fetch a short-lived ticket, then connect. The DO is
+	// authoritative — every `state` message fully replaces the projected store.
+	async function connectSocket() {
+		// Cancel any pending retry and drop the previous socket so reconnect
+		// attempts never stack. Nulling `socket` first makes the old socket's
+		// `close` handler a no-op (it only reacts when it is still current).
+		if (reconnectTimer) {
+			clearTimeout(reconnectTimer);
+			reconnectTimer = null;
 		}
+		const previous = socket;
+		socket = null;
+		previous?.close();
 
-		const channel = supabase.channel(`draft-room-${draftId}`, {
-			config: {
-				presence: {
-					key: draftStore.store.userId
-				},
-				broadcast: {
-					ack: true
-				},
-				private: true
+		try {
+			const res = await fetch(`/api/drafts/${draftId}/connect`, {
+				headers: { accept: 'application/json' }
+			});
+			if (!res.ok) {
+				const body = (await res.json().catch(() => ({}))) as { error?: string };
+				throw new Error(body.error || 'Unable to join the draft room');
 			}
-		});
-		draftStore.store.channel = channel;
+			const { ticket } = (await res.json()) as { ticket: string };
 
-		channel.on('presence', { event: 'sync' }, () => {
-			const state = channel.presenceState();
-			console.log('Presence state updated:', state);
-			draftStore.store.connectedUsers = Object.keys(state).length;
-			draftStore.store.participants = Object.keys(state).sort();
-			draftStore.store.draftReady =
-				draftStore.store.connectedUsers === draftStore.store.numberOfPlayers;
-		});
+			const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+			const ws = new WebSocket(
+				`${wsProto}//${location.host}/api/drafts/${draftId}/socket?ticket=${encodeURIComponent(ticket)}`
+			);
+			socket = ws;
+			setActionSender((action) => {
+				if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'action', ...action }));
+			});
 
-		channel.on('presence', { event: 'join' }, ({ newPresences }) => {
-			console.log('New users joined:', newPresences);
-		});
+			ws.addEventListener('open', () => {
+				reconnectDelay = 1000;
+			});
 
-		channel.on('presence', { event: 'leave' }, ({ leftPresences }) => {
-			console.log('Users left:', leftPresences);
-		});
-
-		channel.subscribe(async (status) => {
-			if (status === 'SUBSCRIBED') {
-				console.log('Subscribed to presence channel');
-
-				const trackResponse = await channel.track({
-					userId: draftStore.store.userId,
-					status: 'online'
-				});
-
-				if (trackResponse.error) {
-					console.error('Error tracking presence:', trackResponse.error);
-				} else {
-					console.log('User presence tracked successfully');
+			ws.addEventListener('message', (ev) => {
+				let msg;
+				try {
+					msg = JSON.parse(ev.data);
+				} catch {
+					return;
 				}
-			} else {
-				console.error('Failed to subscribe to presence channel:', status);
-			}
-		});
+				if (msg.type === 'state') applyState(msg.state);
+				else if (msg.type === 'presence') applyPresence(msg.users);
+				else if (msg.type === 'event') applyEvent(msg.event, msg.payload);
+				else if (msg.type === 'error') console.error('Draft error:', msg.message);
+			});
 
-		setupBroadcastListeners(channel);
-
-		return channel;
+			ws.addEventListener('close', () => {
+				if (ws !== socket) return; // superseded or closed by us — ignore
+				socket = null;
+				setActionSender(null);
+				if (!closedByUs) scheduleReconnect();
+			});
+		} catch (error) {
+			console.error('Error connecting to draft socket:', error);
+			loadError = error instanceof Error ? error.message : String(error);
+			if (!closedByUs) scheduleReconnect();
+		}
 	}
 
-	function setupBroadcastListeners(channel) {
-		channel.on('broadcast', { event: 'draft-started' }, async (payload) => {
-			console.log('Draft started broadcast received:', payload);
-			await createDraftChannel();
-			await handleDraftBroadcast('draft-started', payload);
-		});
-
-		channel.on('broadcast', { event: 'new-player' }, async (broadcast) => {
-			console.log('New player broadcast received:', broadcast);
-			await handleDraftBroadcast('new-player', broadcast.payload);
-		});
-
-		channel.on('broadcast', { event: 'draft-finished' }, async (broadcast) => {
-			console.log('Draft finished broadcast received:', broadcast);
-			await handleDraftBroadcast('draft-finished', broadcast.payload);
-		});
-
-		channel.on('broadcast', { event: 'player-selected' }, async (broadcast) => {
-			console.log('Player selected broadcast received:', broadcast);
-			await handleDraftBroadcast('player-selected', broadcast.payload);
-		});
-
-		channel.on('broadcast', { event: 'packs-rotated' }, async (broadcast) => {
-			console.log('Packs rotated broadcast received:', broadcast);
-			await handleDraftBroadcast('packs-rotated', broadcast.payload);
-		});
-
-		channel.on('broadcast', { event: 'grid-selection' }, async (broadcast) => {
-			console.log('Grid selection broadcast received:', broadcast);
-			await handleDraftBroadcast('grid-selection', broadcast.payload);
-		});
+	function scheduleReconnect() {
+		if (reconnectTimer) clearTimeout(reconnectTimer);
+		reconnectTimer = setTimeout(() => {
+			connectSocket();
+		}, reconnectDelay);
+		reconnectDelay = Math.min(reconnectDelay * 2, 15000);
 	}
 
 	async function setupDraft() {
@@ -212,7 +185,7 @@
 		}
 
 		await loadDraftData();
-		await createDraftChannel();
+		await connectSocket();
 	}
 
 	onMount(async () => {
@@ -223,35 +196,33 @@
 		}
 	});
 
-	onDestroy(() => {
-		if (draftStore.store.channel) {
-			draftStore.store.channel.unsubscribe();
-			draftStore.store.channel = null;
-		}
-	});
+	function closeSocket() {
+		closedByUs = true;
+		if (reconnectTimer) clearTimeout(reconnectTimer);
+		reconnectTimer = null;
+		setActionSender(null);
+		const ws = socket;
+		socket = null;
+		ws?.close();
+	}
+
+	// `unload` only fires when the page is really leaving (beforeunload can be
+	// cancelled), so it's the safe place to hang up the socket.
+	function handleUnload() {
+		closeSocket();
+	}
+
+	onDestroy(closeSocket);
 
 	async function startDraft() {
 		if (!draftStore.store.draftReady) return;
 
 		try {
-			await startDraftInDB(draftId, draftStore.store.participants);
-
-			const response = await draftStore.store.channel.send({
-				type: 'broadcast',
-				event: 'draft-started',
-				payload: { draftId }
-			});
-
-			if (response.error) {
-				console.error('Error sending broadcast:', response.error);
-				throw response.error;
-			}
-
+			await api.startDraft(draftId);
 			draftStore.store.draftStarted = true;
-			await initializeDraft();
 		} catch (error) {
 			console.error('Error starting draft:', error);
-			loadError = `Failed to start draft: ${error.message}`;
+			loadError = `Failed to start draft: ${error instanceof Error ? error.message : String(error)}`;
 		}
 	}
 
@@ -266,9 +237,9 @@
 	<meta name="description" content="Create your custom Yu-Gi-Oh! draft experience." />
 </svelte:head>
 
-<svelte:window on:beforeunload={handleBeforeUnload} />
+<svelte:window onbeforeunload={handleBeforeUnload} onunload={handleUnload} />
 
-<RulesModal bind:isOpen={showRulesModal} draftMethod={draftStore.store.draftMethod} />
+<RulesModal bind:isOpen={showRulesModal} draftMethod={draftStore.store.draftMethod || 'winston'} />
 
 <div class="bg-base-200 min-h-screen">
 	{#if isLoading}
@@ -292,7 +263,7 @@
 			<div class="card-body">
 				<h1 class="card-title text-3xl">Draft Room: {draftId}</h1>
 				<p class="text-xl">Please login to join this draft</p>
-				<LoginPrompt on:login={handleLogin} />
+				<LoginPrompt onLogin={handleLogin} />
 			</div>
 		</div>
 	{:else if !draftStore.store.draftStarted}

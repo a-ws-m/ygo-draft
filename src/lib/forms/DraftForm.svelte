@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
-	import { createDraft } from '$lib/utils/supabaseDraftManager';
+	import { createDraft } from '$lib/utils/draftCreator';
 	import { store as authStore } from '$lib/stores/authStore.svelte';
 	import LoginPrompt from '$lib/components/LoginPrompt.svelte';
 	import RarityDistribution from '$lib/components/RarityDistribution.svelte';
@@ -1014,10 +1014,9 @@
 		</div>
 	{:else}
 		<LoginPrompt
-			on:login={() => {
-				// The login event is fired when authentication is successful
-				// We don't need to do anything here since the component will re-render
-				// due to isAuthenticated changing
+			onLogin={() => {
+				// The login callback fires when authentication is successful.
+				// Nothing to do here: isAuthenticated flips and the form re-renders.
 			}}
 		/>
 	{/if}

@@ -5,5 +5,4 @@ allowBuilds:
   core-js: true
   esbuild: true
   sharp: true
-  supabase: true
   workerd: true

@@ -1,167 +1,108 @@
-import { createDraftStrategy } from './draftStrategies';
 import * as draftStore from '$lib/stores/draftStore.svelte';
-import { handleNextPlayer } from './winstonDraftLogic';
+import type { DraftAction, DraftState } from '$lib/types';
 
-export async function initializeDraft() {
-    const { store } = draftStore;
+/**
+ * The `DraftRoom` Durable Object is the single source of truth. This module is
+ * the client-side state applier plus the action producers the views call. The
+ * `draft/+page.svelte` owns the socket and registers a sender here.
+ */
+let sendAction: ((action: DraftAction) => void) | null = null;
 
-    // Create the appropriate draft strategy
-    const strategy = createDraftStrategy(store.draftMethod);
-    store.draftStrategy = strategy;
-
-    // Initialize the draft using the strategy
-    return await strategy.initialize();
+export function setActionSender(fn: ((action: DraftAction) => void) | null) {
+	sendAction = fn;
 }
 
-// Update the parameter type to be more flexible - accept either a number or a selection object
-export async function handleCardSelection(cardIndex: number | { selectionType: 'row' | 'column', index: number }) {
-    const { store } = draftStore;
+function send(action: DraftAction) {
+	sendAction?.(action);
+}
 
-    if (!store.draftStrategy) {
-        console.error('No draft strategy initialized');
-        return;
-    }
+/** Project the authoritative DO state into the fields the views already read. */
+export function applyState(state: DraftState | null) {
+	if (!state) return;
+	const me = draftStore.store.userId;
+	const myIndex = state.participants.indexOf(me);
 
-    await store.draftStrategy.handlePickCard(cardIndex);
+	draftStore.store.draftId = state.draftId;
+	draftStore.store.draftMethod = state.draftMethod;
+	draftStore.store.participants = state.participants;
+	draftStore.store.numberOfPlayers = state.numberOfPlayers;
+	draftStore.store.numberOfPiles = state.numberOfPiles;
+	draftStore.store.packSize = state.packSize;
+	draftStore.store.draftStarted = state.started;
+	draftStore.store.allFinished = state.finished;
+	draftStore.store.currentPlayer = state.currentPlayer;
+	draftStore.store.currentPileIndex = state.currentPileIndex;
+	draftStore.store.lastAcceptedPile = state.lastAcceptedPile;
+	draftStore.store.piles = state.piles;
+	draftStore.store.deck = state.deck;
+	draftStore.store.rounds = state.rounds;
+	draftStore.store.currentRound = state.currentRound;
+	draftStore.store.currentPackIndex = state.currentPackIndex;
+	draftStore.store.selectedPlayers = state.selectedPlayers;
+	draftStore.store.grid = state.grid;
+	draftStore.store.completedPlayers = state.completedPlayers;
+	draftStore.store.draftedDeckSize = state.draftedDeckSize;
+	draftStore.store.draftedDeck = myIndex >= 0 ? (state.draftedDecks[myIndex] ?? []) : [];
+
+	// Derive the per-player flags the DO no longer tracks.
+	if (state.draftMethod === 'rochester') {
+		const myPackIndex = state.currentPackIndex[myIndex];
+		const myPack =
+			myPackIndex === undefined ? undefined : state.rounds[state.currentRound]?.[myPackIndex];
+		draftStore.store.playerFinished =
+			state.currentRound === state.rounds.length - 1 && (!myPack || myPack.length === 0);
+		draftStore.store.hasSelected = state.selectedPlayers.includes(myIndex);
+	} else if (state.draftMethod === 'grid') {
+		draftStore.store.playerFinished = state.completedPlayers.includes(myIndex);
+		draftStore.store.hasSelected = false;
+	} else {
+		draftStore.store.playerFinished = false;
+		draftStore.store.hasSelected = false;
+	}
+}
+
+/** Presence from the waiting room: who is connected, and whether the room is full. */
+export function applyPresence(users: string[]) {
+	draftStore.store.connectedUsers = users.length;
+	draftStore.store.draftReady = users.length === draftStore.store.numberOfPlayers;
+}
+
+/** Events are informational only; `state` is authoritative. */
+export function applyEvent(event: string, _payload: Record<string, unknown>) {
+	if (event === 'draft-started') draftStore.store.draftStarted = true;
+}
+
+// ── Actions the views dispatch (transport-agnostic) ─────────────────────────
+
+export function handleCardSelection(
+	cardIndex: number | { selectionType: 'row' | 'column'; index: number }
+) {
+	if (typeof cardIndex === 'object') {
+		send({ action: 'grid-select', selectionType: cardIndex.selectionType, index: cardIndex.index });
+	} else {
+		send({ action: 'pick', cardIndex });
+	}
+}
+
+export function handleAcceptPile() {
+	send({ action: 'pick' });
+}
+
+export function handleDeclineCurrentPile() {
+	send({ action: 'decline' });
 }
 
 export function canPlayerDeclineCurrentOption() {
-    const { store } = draftStore;
+	const { store } = draftStore;
+	if (store.draftMethod !== 'winston') return false;
 
-    if (!store.draftStrategy || !store.draftStrategy.canDecline) {
-        return false;
-    }
+	// Can decline if the deck is not empty
+	if (store.deck && store.deck.length > 0) return true;
 
-    return store.draftStrategy.canDecline();
-}
+	// Can decline if a non-empty pile exists after the current pile
+	if (store.currentPileIndex < store.piles.length - 1) {
+		return store.piles.some((pile, index) => index > store.currentPileIndex && pile.length > 0);
+	}
 
-// Handles broadcast events for different draft types
-export async function handleDraftBroadcast(event: string, payload: any) {
-    const { store } = draftStore;
-
-    switch (event) {
-        case 'draft-started':
-            store.draftStarted = true;
-            await initializeDraft();
-            break;
-
-        case 'new-player':
-            // Winston-specific event
-            if (store.draftMethod === 'winston') {
-                await handleNextPlayer(payload);
-            }
-            break;
-
-        case 'player-selected':
-            // Rochester-specific event
-            if (store.draftMethod === 'rochester') {
-                const { playerIndex, packIndex, cardIndex } = payload;
-
-                // Find the pack
-                const pack = store.rounds[store.currentRound][packIndex];
-
-                if (pack) {
-                    // Find and remove the card
-                    const cardToPickIndex = pack.findIndex(card => card.index === cardIndex);
-                    if (cardToPickIndex !== -1) {
-                        pack.splice(cardToPickIndex, 1);
-                    }
-
-                    // Add player to the selected array if not already there
-                    if (!store.selectedPlayers.includes(playerIndex)) {
-                        store.selectedPlayers.push(playerIndex);
-                    }
-
-                    // Check if the current player has completed drafting in the last round
-                    const currentPlayerIndex = store.participants.indexOf(store.userId);
-                    if (currentPlayerIndex === playerIndex &&
-                        store.currentRound === store.rounds.length - 1) {
-                        // Check if player's pack is empty
-                        const currentPlayerPack = store.rounds[store.currentRound][store.currentPackIndex[currentPlayerIndex]];
-                        if (!currentPlayerPack || currentPlayerPack.length === 0) {
-                            store.playerFinished = true;
-                        }
-                    }
-                }
-            }
-            break;
-
-        case 'packs-rotated':
-            // Rochester-specific event
-            if (store.draftMethod === 'rochester') {
-                const { round, packAssignments } = payload;
-
-                store.currentRound = round;
-                store.currentPackIndex = packAssignments;
-                store.selectedPlayers = [];
-                store.hasSelected = false;
-
-                // Check if the player now has an empty pack in the final round
-                const playerIndex = store.participants.indexOf(store.userId);
-                if (playerIndex !== -1 && store.currentRound === store.rounds.length - 1) {
-                    const currentPack = store.rounds[store.currentRound][store.currentPackIndex[playerIndex]];
-                    if (!currentPack || currentPack.length === 0) {
-                        // Player has an empty pack in the final round - they are finished
-                        store.playerFinished = true;
-                    }
-                }
-            }
-            break;
-
-        case 'grid-selection':
-            // Grid-specific event
-            if (store.draftMethod === 'grid') {
-                const { player, selectionType, index, isDraftFinished, completedPlayers } = payload;
-                const gridSize = store.numberOfPiles || 3;
-
-                // Get the selected cards based on the selection info
-                const selectedCards = [];
-
-                // Process the selection locally
-                if (selectionType === 'row') {
-                    // Get all cards from the selected row
-                    selectedCards.push(...store.grid[index].filter(card => card));
-
-                    // Clear the selected row
-                    for (let col = 0; col < gridSize; col++) {
-                        store.grid[index][col] = null;
-                    }
-                } else if (selectionType === 'column') {
-                    // Get all cards from the selected column
-                    for (let row = 0; row < gridSize; row++) {
-                        if (store.grid[row][index]) {
-                            selectedCards.push(store.grid[row][index]);
-                            store.grid[row][index] = null;
-                        }
-                    }
-                }
-
-                // Refill empty spots with cards from the deck
-                for (let row = 0; row < gridSize; row++) {
-                    for (let col = 0; col < gridSize; col++) {
-                        if (!store.grid[row][col] && store.deck.length > 0) {
-                            store.grid[row][col] = store.deck.shift();
-                        }
-                    }
-                }
-
-                // Update the current player
-                store.currentPlayer = player;
-
-                // Update completed players
-                if (completedPlayers) {
-                    store.completedPlayers = completedPlayers;
-                }
-
-                // Check if the draft is finished
-                if (isDraftFinished) {
-                    store.allFinished = true;
-                }
-            }
-            break;
-
-        case 'draft-finished':
-            store.allFinished = true;
-            break;
-    }
+	return false;
 }

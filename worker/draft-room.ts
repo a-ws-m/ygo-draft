@@ -255,6 +255,13 @@ export class DraftRoom extends DurableObject {
 			}
 
 			await this.ctx.storage.put('state', state);
+			// A finished draft must not stay `active` in D1: cleanup and reconnect
+			// honesty both read the status. `applyAction` rejects once finished, so
+			// this write happens exactly once per draft.
+			if (state.finished)
+				await this.env.DB.prepare(`UPDATE drafts SET status = 'finished' WHERE id = ?`)
+					.bind(state.draftId)
+					.run();
 			// Full authoritative state to everyone — this is what makes desync impossible.
 			this.sendToAll({ type: 'state', state });
 			for (const event of result.events) {

@@ -15,6 +15,13 @@
       "when": 1796941013561,
       "tag": "0001_steady_elektra",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796943772143,
+      "tag": "0002_mixed_shinobi_shaw",
+      "breakpoints": true
     }
   ]
 }

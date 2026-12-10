@@ -6,8 +6,8 @@ a better-auth session (`event.locals.user`) and enforce authorization in server 
 
 | Method | Path | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/api/cards?ids=1,2,3` | public | Populate+cache: returns rows, fetches missing ids from YGOProDeck and inserts them. |
-| POST | `/api/drafts` | session | Body `{ draft, cubes }`. Enforces daily-per-user limit (100), `pool_size ≤ 1000`, `number_of_players ≤ 10`, `cubes ≤ pool_size`. Sets `created_by` from the session. Returns `{ id }`. |
+| GET | `/api/cards?ids=1,2,3` | public | Populate+cache: returns rows, fetches missing ids from YGOProDeck and inserts them. Max 500 ids (`413` beyond); response is edge-cached (`public, max-age=360, stale-while-revalidate=60`); unknown ids are negative-cached for 24h so misses aren't re-fetched. |
+| POST | `/api/drafts` | session | Body `{ draft, cubes }`. Enforces daily-per-user limit (100), `draft_method` ∈ {winston,rochester,grid,asynchronous}, `pool_size ≤ 1000`, `number_of_players ≤ 10`, `pack_size`/`number_of_piles`/`drafted_deck_size` each 1..1000 (optional), `cubes ≤ pool_size`. Cube/card writes are chunked under D1's 100-param cap. Sets `created_by` from the session. Returns `{ id }`. |
 | GET | `/api/drafts/:id` | public | Returns `{ draft, cubes }`. |
 | POST | `/api/drafts/:id/start` | creator only | Participants come from the `DraftRoom` DO **presence** (no body). Sets `status='active'`, `participants`, `connected_users`, then pokes the DO to start. 403 for non-creators. |
 | POST | `/api/drafts/:id/join` | session | Async drafts only; appends caller to `participants`; flips to `active` when full. |
@@ -60,6 +60,18 @@ curl -s "$BASE/api/drafts/$ID"                                        # get it b
 curl -s -b /tmp/ygo2.cookies -X POST "$BASE/api/drafts/$ID/pick" -H 'content-type: application/json' -d '{"index":0}'
 # start is creator-only; for async drafts the join above already activated it.
 curl -s -b /tmp/ygo.cookies -X POST "$BASE/api/drafts/$ID/start" -H 'content-type: application/json' -d '{}'
+```
+
+### Large-cube smoke (D1 parameter cap)
+
+A 500-card cube must create successfully — each insert stays ≤ 25 rows so no
+statement exceeds D1's 100 bound parameters. Reuses the session + card from
+above; expect `201`.
+
+```sh
+BODY=$(node -e 'const cubes=Array.from({length:500},(_,i)=>({card_id:89631139,index:i}));const draft={draft_method:"asynchronous",pool_size:500,number_of_players:2,pack_size:20,drafted_deck_size:250,picks_per_pack:1};process.stdout.write(JSON.stringify({draft,cubes}))')
+curl -s -o /dev/null -w '%{http_code}\n' -b /tmp/ygo.cookies -X POST "$BASE/api/drafts" \
+  -H 'content-type: application/json' -d "$BODY"   # -> 201
 ```
 
 Inspect the rows:

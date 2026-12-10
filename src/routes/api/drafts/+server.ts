@@ -11,7 +11,18 @@ export const prerender = false;
 const MAX_DRAFTS_PER_DAY = 100; // was `check_user_draft_limit`
 const MAX_POOL_SIZE = 1000; // was `max_pool_size` CHECK + `enforce_max_cards_per_draft`
 const MAX_PLAYERS = 10; // was `max_players_limit` CHECK
-const CUBE_BATCH = 200; // rows per D1 batch insert
+const DRAFT_METHODS = new Set(['winston', 'rochester', 'grid', 'asynchronous']);
+// D1 caps a statement at 100 bound params. Drizzle binds 5 per cube row
+// (draft_id, card_id, index, picked, custom_rarity) → 20 rows per insert.
+const CUBE_BATCH = 20;
+
+/** Optional size field: absent is fine, otherwise a positive integer ≤ max. */
+const sizeError = (value: unknown, name: string): string | null =>
+	value === undefined || value === null
+		? null
+		: !Number.isInteger(value) || (value as number) < 1 || (value as number) > MAX_POOL_SIZE
+			? `${name} must be 1..${MAX_POOL_SIZE}`
+			: null;
 
 /** Create a draft then bulk-insert its cubes. Written only by the creator. */
 export const POST = async ({ request, locals }) => {
@@ -22,10 +33,20 @@ export const POST = async ({ request, locals }) => {
 	const cubeInput = body?.cubes;
 	if (!d || !Array.isArray(cubeInput)) return fail(400, 'Expected { draft, cubes }');
 	if (!d.draft_method) return fail(400, 'draft_method is required');
+	if (!DRAFT_METHODS.has(d.draft_method))
+		return fail(400, `draft_method must be one of ${[...DRAFT_METHODS].join(', ')}`);
 	if (!Number.isInteger(d.pool_size) || d.pool_size < 1 || d.pool_size > MAX_POOL_SIZE)
 		return fail(400, `pool_size must be 1..${MAX_POOL_SIZE}`);
 	if (!Number.isInteger(d.number_of_players) || d.number_of_players < 1 || d.number_of_players > MAX_PLAYERS)
 		return fail(400, `number_of_players must be 1..${MAX_PLAYERS}`);
+	for (const [name, value] of [
+		['pack_size', d.pack_size],
+		['number_of_piles', d.number_of_piles],
+		['drafted_deck_size', d.drafted_deck_size]
+	] as const) {
+		const err = sizeError(value, name);
+		if (err) return fail(400, err);
+	}
 	if (cubeInput.length === 0 || cubeInput.length > d.pool_size)
 		return fail(400, `cubes must contain 1..${d.pool_size} entries`);
 
@@ -67,7 +88,8 @@ export const POST = async ({ request, locals }) => {
 			}));
 			await db.insert(cubes).values(rows);
 		}
-	} catch {
+	} catch (e) {
+		console.error('Failed to create cubes', e);
 		await db.delete(drafts).where(eq(drafts.id, id));
 		return fail(500, 'Failed to create cubes');
 	}

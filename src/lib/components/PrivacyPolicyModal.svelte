@@ -25,7 +25,7 @@
 	}
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} />
 
 <div
 	class="modal modal-open modal-bottom sm:modal-middle"
@@ -55,7 +55,7 @@
 
 				<h3>Information We Collect</h3>
 				<p>
-					When you sign in to YGO Draft, we store your email address in our Supabase database. This
+					When you sign in to YGO Draft, we store your email address in our database. This
 					is used solely for authentication purposes and to associate your drafts with your account.
 				</p>
 
@@ -94,10 +94,10 @@
 
 				<h3>Third-Party Services</h3>
 				<p>
-					We use hCaptcha for verification during anonymous login. Their privacy policy applies to
-					their service and can be found
+					We use Cloudflare Turnstile for verification during anonymous login. Their privacy policy
+					applies to their service and can be found
 					<a
-						href="https://www.hcaptcha.com/privacy"
+						href="https://www.cloudflare.com/privacypolicy/"
 						target="_blank"
 						rel="noopener noreferrer"
 						class="link link-primary"

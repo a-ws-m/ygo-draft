@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { supabase } from '$lib/supabaseClient';
+	import * as api from '$lib/api';
 	import CardList from '$lib/components/CardList.svelte';
 	import RulesModal from '$lib/components/RulesModal.svelte';
 	import LoginPrompt from '$lib/components/LoginPrompt.svelte';
@@ -184,15 +184,7 @@
 		loadError = null;
 
 		try {
-			let { data: draft, error: draftError } = await supabase
-				.from('drafts')
-				.select('*')
-				.eq('id', draftId)
-				.single();
-
-			if (draftError) {
-				throw new Error('Failed to fetch draft data: ' + draftError.message);
-			}
+			const { draft } = await api.getDraft(draftId);
 
 			// Get async draft details
 			let draftDetails = await getAsyncDraftDetails(draftId);
@@ -217,7 +209,8 @@
 				packSize: draft.pack_size,
 				draftStarted: draft.status === 'active',
 				draftedDeckSize:
-					draft.drafted_deck_size || Math.floor(draft.pool_size / draft.number_of_players)
+					draft.drafted_deck_size ||
+					Math.floor((draft.pool_size ?? 0) / (draft.number_of_players ?? 1))
 			};
 
 			draftStore.initializeDraft(draftInfo);
