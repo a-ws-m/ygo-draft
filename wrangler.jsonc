@@ -10,13 +10,14 @@
 		"directory": ".svelte-kit/cloudflare",
 		"not_found_handling": "single-page-application"
 	},
-	// Neon Postgres via Hyperdrive (production). `localConnectionString` is dev-only
-	// and points at the local Docker Postgres from compose.yaml (host port 5433).
-	"hyperdrive": [
+	// Cloudflare D1 (SQLite). Migrations live in ./drizzle and are applied with
+	// `wrangler d1 migrations apply ygo-draft --local|--remote`.
+	"d1_databases": [
 		{
-			"binding": "HYPERDRIVE",
-			"id": "aa93381e4f8944619246eab804ddf005",
-			"localConnectionString": "postgres://root:mysecretpassword@localhost:5433/local"
+			"binding": "DB",
+			"database_name": "ygo-draft",
+			"database_id": "61f05c06-6bd6-4407-92a8-6b1a41117da9",
+			"migrations_dir": "drizzle"
 		}
 	],
 	"workers_dev": true,

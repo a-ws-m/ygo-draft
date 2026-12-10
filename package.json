@@ -12,10 +12,9 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"deploy": "wrangler deploy",
 		"gen": "wrangler types",
-		"db:start": "docker compose up",
-		"db:push": "drizzle-kit push",
 		"db:generate": "drizzle-kit generate",
-		"db:studio": "drizzle-kit studio",
+		"db:migrate:local": "wrangler d1 migrations apply ygo-draft --local",
+		"db:migrate:remote": "wrangler d1 migrations apply ygo-draft --remote",
 		"format": "prettier --write .",
 		"lint": "prettier --check . && eslint .",
 		"test:e2e": "playwright test",
@@ -60,7 +59,6 @@
 		"feather-icons": "^4.29.2",
 		"fuzzy-search": "^3.2.1",
 		"papaparse": "^5.5.3",
-		"postgres": "^3.4.9",
 		"swiper": "^12.1.2",
 		"tippy.js": "^6.3.7"
 	}
