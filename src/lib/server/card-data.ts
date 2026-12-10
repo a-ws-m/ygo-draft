@@ -8,8 +8,9 @@
  *   2. Changed → page through `cardinfo.php?misc=yes` with `num`/`offset`.
  *      One page is parsed, upserted, then discarded, so memory stays flat —
  *      parsing the whole ~25 MB dump at once risks OOM in a 128 MB isolate.
- *   3. Diff the fetched ids against the pre-existing `cards` ids and report the
- *      new ones (the image-delta enqueue is a later phase; this only logs them).
+ *   3. Diff the fetched ids against the pre-existing `cards` ids and enqueue the
+ *      new ones onto `CARD_IMAGES` (the image-delta consumer re-hosts their
+ *      images into R2).
  *   4. Persist the new version to `meta` only after the whole run succeeds.
  *
  * Insert-only: cards are upserted, never deleted — `cubes` FK old ids.
@@ -124,6 +125,12 @@ export async function refreshCardData(env: Env): Promise<RefreshResult> {
 	}
 
 	const { upserted, newIds } = await fetchAllPages(db);
+
+	// Enqueue one image-delta message per new card id; the `CARD_IMAGES` consumer
+	// re-hosts the passthrough JPEGs into R2. Chunked to the 100-message sendBatch cap.
+	for (const part of chunk(newIds, 100)) {
+		await env.CARD_IMAGES.sendBatch(part.map((id) => ({ body: { id } })));
+	}
 
 	// Only record the version once the whole run is done, so a mid-run failure
 	// retries next time instead of silently marking a partial refresh complete.

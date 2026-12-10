@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { cardImageUrl } from '../src/lib/card-image';
 import {
 	applyAction,
 	init,
@@ -315,10 +316,5 @@ function parseParticipants(raw: string | null): string[] {
 	}
 }
 
-// Image URLs are derived server-side with the client's committed defaults
-// (`src/lib/services/cardService.ts`), so broadcast cards render unchanged.
-const S3_REGION = 'us-east-1';
-const S3_BUCKET_AVIF = 'ygo-card-images-avif';
-function cardImageUrl(cardId: number, small: boolean): string {
-	return `https://${S3_BUCKET_AVIF}.s3.${S3_REGION}.amazonaws.com/${cardId}${small ? '_small' : ''}.avif`;
-}
+// Image URLs are derived server-side by the shared helper, so broadcast cards
+// render identically to the client (`src/lib/services/cardService.ts`).

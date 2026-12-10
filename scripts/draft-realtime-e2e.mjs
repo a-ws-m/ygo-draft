@@ -149,8 +149,8 @@ function measurePayload() {
 		custom_rarity: null,
 		owner: null,
 		pile: null,
-		imageUrl: `https://ygo-card-images-avif.s3.us-east-1.amazonaws.com/${100000 + index}.avif`,
-		smallImageUrl: `https://ygo-card-images-avif.s3.us-east-1.amazonaws.com/${100000 + index}_small.avif`
+		imageUrl: `https://img.ygo.moriarty-media.uk/cards/${100000 + index}`,
+		smallImageUrl: `https://img.ygo.moriarty-media.uk/cards/${100000 + index}_small`
 	});
 	const state = init(
 		{ draftId: 'measure', draftMethod: 'winston', participants: ['a', 'b'], numberOfPlayers: 2, numberOfPiles: 3, packSize: 15, draftedDeckSize: 240 },

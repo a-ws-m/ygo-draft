@@ -20,6 +20,24 @@
 			"migrations_dir": "drizzle"
 		}
 	],
+	// R2 bucket holding the passthrough JPEG card images (keys `cards/{id}` and
+	// `cards/{id}_small`), served publicly via the `img.ygo.moriarty-media.uk`
+	// custom domain (attached with `wrangler r2 bucket domain add`).
+	"r2_buckets": [{ "binding": "IMAGES", "bucket_name": "ygo-draft-images" }],
+	// Card-image delta: `refreshCardData` produces one message per new card id;
+	// the Worker's `queue` consumer re-hosts the images into R2.
+	"queues": {
+		"producers": [{ "binding": "CARD_IMAGES", "queue": "ygo-draft-card-images" }],
+		"consumers": [
+			{
+				"queue": "ygo-draft-card-images",
+				"max_batch_size": 10,
+				"max_batch_timeout": 10,
+				"max_retries": 5,
+				"retry_delay": 30
+			}
+		]
+	},
 	// Realtime: one DraftRoom per draft id (`getByName(draftId)`). The DO is only
 	// reachable through the Worker binding, which verifies the socket ticket first.
 	"durable_objects": {

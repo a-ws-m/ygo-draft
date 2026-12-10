@@ -19,6 +19,32 @@ const DRAFT_SOCKET = /^\/api\/drafts\/([^/]+)\/socket$/;
 const CARD_REFRESH_CRON = '0 3 * * *'; // daily 03:00 UTC
 const GDPR_SWEEP_CRON = '0 4 * * 0'; // weekly, Sunday 04:00 UTC
 
+// Card-image delta (CARD_IMAGES queue). Source images are passthrough JPEGs; R2
+// serves them immutably under the public custom domain.
+const YGO_IMAGES = 'https://images.ygoprodeck.com/images';
+const CARD_IMAGE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+const CARD_IMAGE_PACING_MS = 100; // polite pacing between upstream fetches
+
+type CardImageMessage = { id: number };
+
+/** Store one upstream JPEG in R2 under `key`, skipping objects that already exist. */
+async function storeCardImage(env: Env, key: string, url: string): Promise<void> {
+	if (await env.IMAGES.head(key)) return; // idempotent — re-delivery is a no-op
+	const res = await fetch(url);
+	if (!res.ok) throw new Error(`GET ${url} -> HTTP ${res.status}`);
+	await env.IMAGES.put(key, res.body, {
+		httpMetadata: { contentType: 'image/jpeg', cacheControl: CARD_IMAGE_CACHE_CONTROL }
+	});
+}
+
+/** Re-host both sizes of one card id (`cards/{id}` and `cards/{id}_small`). */
+async function ingestCardImages(env: Env, id: number): Promise<void> {
+	await Promise.all([
+		storeCardImage(env, `cards/${id}`, `${YGO_IMAGES}/cards/${id}.jpg`),
+		storeCardImage(env, `cards/${id}_small`, `${YGO_IMAGES}/cards_small/${id}.jpg`)
+	]);
+}
+
 export default {
 	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
 		const url = new URL(request.url);
@@ -49,5 +75,26 @@ export default {
 		} else if (controller.cron === GDPR_SWEEP_CRON) {
 			ctx.waitUntil(sweepAnonymousUsers(env).catch((err) => console.error(err)));
 		}
+	},
+
+	/**
+	 * Card-image delta consumer. One message per newly-seen card id (enqueued by
+	 * `refreshCardData`); each re-host is idempotent, and a failure retries only
+	 * that message. The runtime owns batch sizing/delivery.
+	 */
+	async queue(batch: MessageBatch<CardImageMessage>, env: Env): Promise<void> {
+		for (const message of batch.messages) {
+			try {
+				await ingestCardImages(env, message.body.id);
+				message.ack();
+			} catch (err) {
+				console.error(
+					JSON.stringify({ event: 'card-image', id: message.body.id, error: String(err) })
+				);
+				message.retry({ delaySeconds: 30 });
+			}
+			// Polite pacing: YGOProdeck is a free API; keep the request rate low.
+			await new Promise((r) => setTimeout(r, CARD_IMAGE_PACING_MS));
+		}
 	}
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<Env, CardImageMessage>;
