@@ -26,6 +26,13 @@
 		"bindings": [{ "name": "DRAFT_ROOM", "class_name": "DraftRoom" }]
 	},
 	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["DraftRoom"] }],
+	// Cron Triggers (replace the old Supabase pg_cron chain). The handler in
+	// worker/index.ts branches on these exact expressions:
+	//   daily  03:00 UTC → YGOProDeck card-data refresh
+	//   weekly Sun 04:00 UTC → GDPR sweep of stale anonymous users
+	"triggers": {
+		"crons": ["0 3 * * *", "0 4 * * 0"]
+	},
 	// Public runtime config, committed on purpose (no secrets here).
 	//  - BETTER_AUTH_URL must equal the request origin exactly or better-auth's
 	//    svelteKitHandler drops every auth request. `.dev.vars` overrides it to

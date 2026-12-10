@@ -23,6 +23,16 @@ export const cards = sqliteTable('cards', {
 	apiData: text('api_data', { mode: 'json' }).notNull()
 });
 
+/**
+ * Small key/value store for the scheduled jobs. Currently the only key is
+ * `database_version` — the last YGOProDeck `checkDBVer.php` version the refresh
+ * has fully applied. The refresh short-circuits while it is unchanged (one request).
+ */
+export const meta = sqliteTable('meta', {
+	key: text('key').primaryKey(),
+	value: text('value')
+});
+
 export const drafts = sqliteTable(
 	'drafts',
 	{

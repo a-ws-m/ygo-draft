@@ -7,10 +7,17 @@
 import svelteKitWorker from '@sveltekit-worker';
 import { DraftRoom } from './draft-room';
 import { verifyDraftTicket } from '../src/lib/draft-ticket';
+import { refreshCardData } from '../src/lib/server/card-data';
+import { sweepAnonymousUsers } from '../src/lib/server/gdpr';
 
 export { DraftRoom };
 
 const DRAFT_SOCKET = /^\/api\/drafts\/([^/]+)\/socket$/;
+
+// Cron triggers, mirrored in wrangler.jsonc `triggers.crons`. Kept as literals so
+// the handler branches on the exact expressions the platform dispatches.
+const CARD_REFRESH_CRON = '0 3 * * *'; // daily 03:00 UTC
+const GDPR_SWEEP_CRON = '0 4 * * 0'; // weekly, Sunday 04:00 UTC
 
 export default {
 	async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -29,5 +36,18 @@ export default {
 			return env.DRAFT_ROOM.getByName(draftId).fetch(new Request(request, { headers }));
 		}
 		return svelteKitWorker.fetch(request, env, ctx);
+	},
+
+	/**
+	 * Cron entry (replaces the old Supabase pg_cron → Edge Function chain). Work
+	 * rides `ctx.waitUntil` so it outlives the scheduled event; each job handles
+	 * its own errors (they surface in Workers Logs via console.error).
+	 */
+	scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): void {
+		if (controller.cron === CARD_REFRESH_CRON) {
+			ctx.waitUntil(refreshCardData(env).catch((err) => console.error(err)));
+		} else if (controller.cron === GDPR_SWEEP_CRON) {
+			ctx.waitUntil(sweepAnonymousUsers(env).catch((err) => console.error(err)));
+		}
 	}
 } satisfies ExportedHandler<Env>;

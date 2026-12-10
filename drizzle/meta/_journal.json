@@ -22,6 +22,13 @@
       "when": 1796943772143,
       "tag": "0002_mixed_shinobi_shaw",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796945515682,
+      "tag": "0003_awesome_spot",
+      "breakpoints": true
     }
   ]
 }
