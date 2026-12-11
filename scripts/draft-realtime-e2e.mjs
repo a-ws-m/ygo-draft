@@ -983,12 +983,32 @@ function seedLocalDb() {
 	if (seed.status !== 0) throw new Error('Failed to seed local D1');
 }
 
+// A run killed at the shell level leaves its detached `wrangler dev` holding the
+// port. The readiness poll would then "find" that stale server and drive the
+// suites against the wrong build/D1 state, which looks like a hang. Clear it first.
+function killPort(port) {
+	const out = spawnSync('bash', ['-c', `lsof -ti:${port} 2>/dev/null || true`], {
+		encoding: 'utf8'
+	}).stdout.trim();
+	for (const pid of out.split(/\s+/).filter(Boolean)) {
+		const n = Number(pid);
+		if (!Number.isFinite(n) || n === process.pid) continue;
+		try {
+			process.kill(n, 'SIGKILL');
+			console.log(`  (cleared stale listener on ${port}: pid ${n})`);
+		} catch {
+			/* already gone */
+		}
+	}
+}
+
 async function startServer() {
 	if (process.env.BASE_URL) {
 		console.log(`Using existing server at ${BASE}`);
 		return;
 	}
 	if (!existsSync('.svelte-kit/cloudflare/_worker.js')) throw new Error('Build first: pnpm build');
+	killPort(PORT);
 	seedLocalDb();
 	console.log(`Starting wrangler dev on ${BASE} ...`);
 	server = spawn(
@@ -1008,7 +1028,7 @@ async function startServer() {
 		],
 		{ stdio: 'ignore', detached: true }
 	);
-	for (let i = 0; i < 240; i++) {
+	for (let i = 0; i < 60; i++) {
 		try {
 			// Poll a Worker-handled route, not `/` (assets can serve before the worker boots).
 			const res = await fetch(`${BASE}/api/cards?ids=`);
@@ -1023,16 +1043,19 @@ async function startServer() {
 		}
 		await sleep(500);
 	}
-	throw new Error('wrangler dev did not become ready');
+	throw new Error(`wrangler dev did not become ready on ${BASE} within 30s`);
 }
 
 function stopServer() {
-	if (!server) return;
-	try {
-		process.kill(-server.pid, 'SIGTERM'); // kill the detached process group
-	} catch {
-		/* already gone */
+	if (server) {
+		try {
+			process.kill(-server.pid, 'SIGTERM'); // kill the detached process group
+		} catch {
+			/* already gone */
+		}
 	}
+	// Belt and braces: the group kill can miss if the group was re-parented.
+	killPort(PORT);
 }
 
 // A killed run must not orphan the detached `wrangler dev` group.
@@ -1043,18 +1066,24 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 	});
 }
 
+async function step(label, fn) {
+	const t = Date.now();
+	await fn();
+	console.log(`   [${((Date.now() - t) / 1000).toFixed(1)}s] ${label}`);
+}
+
 async function main() {
-	testEngine();
-	measurePayload();
-	await startServer();
-	await seedCard();
-	await runLargeCubeSmoke();
-	await runDraft('winston');
-	await runDraft('rochester');
-	await runDraft('grid');
-	await runGridIndivisible();
-	await runReconnect();
-	await runAdmission();
+	await step('engine rules', () => testEngine());
+	await step('payload probe', () => measurePayload());
+	await step('start server', () => startServer());
+	await step('seed card', () => seedCard());
+	await step('large-cube smoke', () => runLargeCubeSmoke());
+	for (const method of ['winston', 'rochester', 'grid']) {
+		await step(`draft: ${method}`, () => runDraft(method));
+	}
+	await step('grid indivisible', () => runGridIndivisible());
+	await step('reconnect', () => runReconnect());
+	await step('admission', () => runAdmission());
 	console.log('\nALL PASS');
 }
 
