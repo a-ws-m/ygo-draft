@@ -127,3 +127,17 @@ Cube Creator) remains spec-only in `DESIGN-SPEC.md`. The temporary
 - Give the landing **meaningful initial HTML** for crawlers (prerendered content, not an empty shell) and add `<title>` / meta description / Open Graph / `robots.txt` / `sitemap.xml`.
 
 **Acceptance:** the landing's prerendered HTML contains the hero + key copy with no captcha; anonymous sign-in is requested only on an action; SEO meta + robots/sitemap present; existing e2e stays green.
+
+### F6 findings (librarian consult, 2026-12-11)
+
+Verified against the build output — the blockers, in order:
+
+1. **Prerendered HTML has no `<title>` and no page content.** `+layout.svelte` gates `{@render children()}` on `!authStore.loading` (which starts `true`) → during prerender, children never render, so the page's `<svelte:head>` never executes. `index.html` is the spinner only. Nothing else matters until this is fixed.
+2. **The SPA fallback overwrites `index.html`.** `assets.not_found_handling: "single-page-application"` makes the adapter regenerate `index.html` after prerender — it would clobber the real landing HTML even once F6 lands. Switch to `"404-page"`.
+3. **Soft 404s**: every unknown URL currently returns `200` + landing HTML.
+4. **Stale OG/meta** in `app.html` (`og:url`/`og:image` → the dead `a-ws-m.github.io/ygo-draft/`), no `canonical` anywhere, plus `keywords` (ignored).
+5. **No `robots.txt` / `sitemap.xml`**; `/draft` and `/async-draft` are prerendered, 200 and indexable (need `noindex`).
+6. **Two live hosts** (custom domain + `workers.dev`) with identical content, no canonical.
+7. Zero internal `<a href>` links on the landing (header/footer only render when authenticated).
+
+**Plan (lanes):** A foundation (always render children; un-gate the landing so auth is needed only for actions; `paths.origin`; per-page title/description/canonical/OG; `404-page`), B hygiene (`robots.txt` + sitemap; `noindex` on private routes; `X-Robots-Tag` on `/api/*`; `workers_dev: false` or a `_headers` rule; canonical), C CWV (`preconnect` to the image origin; above-fold `fetchpriority`; verify R2 cache headers), D content (public cube pages + draft-method guides as crawlable routes — post-F5; the real ranking lever).
