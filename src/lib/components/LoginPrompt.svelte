@@ -3,7 +3,6 @@
 	import { signInAnonymous } from '#lib/stores/authStore.svelte.ts';
 	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
 	import PrivacyPolicyModal from '#lib/components/PrivacyPolicyModal.svelte';
-	import Card from '#lib/ui/Card.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
@@ -138,7 +137,7 @@
 	}
 </script>
 
-<Card class="mx-auto w-full max-w-md">
+<div class="mx-auto w-full max-w-md">
 	<div class="gap-gutter-md flex flex-col items-center text-center">
 		<h2 class="font-display text-title-lg text-on-surface">Login to Start Drafting</h2>
 		<p class="font-body text-body-md text-on-surface-variant">
@@ -218,7 +217,7 @@
 			</div>
 		{/if}
 	</div>
-</Card>
+</div>
 
 {#if showPrivacyPolicy}
 	<PrivacyPolicyModal onClose={togglePrivacyPolicy} />

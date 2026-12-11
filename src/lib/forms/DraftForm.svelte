@@ -4,6 +4,7 @@
 	import { createDraft } from '#lib/utils/draftCreator.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
+	import DraftMethodsModal from '#lib/components/DraftMethodsModal.svelte';
 	import RarityDistribution from '#lib/components/RarityDistribution.svelte';
 	import CardList from '#lib/components/CardList.svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -14,10 +15,10 @@
 	import FileInput from '#lib/ui/FileInput.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
-	import IconButton from '#lib/ui/IconButton.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Divider from '#lib/ui/Divider.svelte';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
+	import { focusRing, stateChange } from '#lib/ui/shared.ts';
 
 	// Define a callback prop for handling cube uploads
 	let { onCubeUploaded }: { onCubeUploaded: (cube: any[]) => void } = $props();
@@ -69,6 +70,7 @@
 	// New state for pre-made cube modal and selection
 	let showPremadeCubesModal = $state(false);
 	let selectedPremadeCube = $state('');
+	let showDraftMethodsModal = $state(false);
 
 	// Info about pre-made cubes
 	const premadeCubes = [
@@ -92,7 +94,7 @@
 	] as const;
 
 	// Constants for limits
-	const MAX_POOL_SIZE = 1000;
+	const MAX_POOL_SIZE = 15000;
 	const MAX_PLAYERS = 10;
 	const MAX_GRID_SIZE = 5; // Maximum grid size
 	const MIN_GRID_SIZE = 2; // Minimum grid size
@@ -122,14 +124,6 @@
 
 	// Derived value for player pool size in async drafts with overlap
 	let playerPoolSize = $derived(Math.floor(poolSize / numberOfPlayers));
-
-	// Draft method descriptions
-	const draftMethodDescriptions = {
-		winston: `In Winston Draft, players take turns choosing from a number of piles. If you accept a pile, you take all cards in it. If you decline, add another card to the pile from the deck and move to the next one. If you decline the final pile, you take the top card of the deck.`,
-		rochester: `In Rochester Draft, players pass a pack of cards in a circle, taking one card at a time, until no cards remain in the packs. Then, another pack is opened for each player, and the process continues until there are no cards left in the pool.`,
-		grid: `In Grid Draft, cards are laid out in a square grid (default 3x3). On your turn, you choose to take either a row or a column of cards from the grid. The selected cards are added to your deck, and the row/column is replaced with new cards from the pool.`,
-		asynchronous: `In Asynchronous Draft, each player opens "packs" with a set number of cards drawn from the cube. Players can pick a specified number of cards from each pack before moving to the next one. This draft can be completed at your own pace, with no real-time player interaction required.`
-	};
 
 	$effect(() => {
 		// When we change the draft method away from asynchronous, we need to make sure number of players > 1
@@ -523,6 +517,21 @@
 	}
 </script>
 
+{#snippet helpTrigger(label: string, onclick: (() => void) | undefined = undefined)}
+	<button
+		type="button"
+		aria-label={label}
+		{onclick}
+		class={[
+			'rounded-base font-body border-ink bg-surface-lowest text-on-surface hover:bg-surface-container text-label-lg inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center border font-semibold',
+			focusRing,
+			stateChange
+		]}
+	>
+		?
+	</button>
+{/snippet}
+
 <div class="space-y-6">
 	{#if isAuthenticated}
 		<!-- Cube File Upload with Pre-made Cube Option -->
@@ -531,7 +540,7 @@
 				<label for="cube-file" class={labelInlineClass}> Upload Cube File (.csv) </label>
 				<div class="ml-gutter-sm relative">
 					<Tooltip interactive>
-						<IconButton icon="help-circle" label="Cube file information" size="sm" />
+						{@render helpTrigger('Cube file information')}
 						<div class="tooltip-content hidden">
 							<div class="gap-gutter-sm flex flex-col">
 								<h4 class="font-body text-title-md text-on-surface">Cube File Format</h4>
@@ -602,30 +611,7 @@
 			<div class="mb-gutter-xs flex items-center">
 				<label for="draft-method" class={labelInlineClass}> Draft Method </label>
 				<div class="ml-gutter-sm relative">
-					<Tooltip>
-						<IconButton icon="help-circle" label="Draft method information" size="sm" />
-						<div class="tooltip-content hidden">
-							<div class="gap-gutter-sm flex flex-col">
-								<h4 class="font-body text-title-md text-on-surface">Draft Methods</h4>
-								<p class={mutedClass}>
-									<strong>Rochester Draft:</strong>
-									{draftMethodDescriptions.rochester}
-								</p>
-								<p class={mutedClass}>
-									<strong>Winston Draft:</strong>
-									{draftMethodDescriptions.winston}
-								</p>
-								<p class={mutedClass}>
-									<strong>Grid Draft:</strong>
-									{draftMethodDescriptions.grid}
-								</p>
-								<p class={mutedClass}>
-									<strong>Asynchronous Draft:</strong>
-									{draftMethodDescriptions.asynchronous}
-								</p>
-							</div>
-						</div>
-					</Tooltip>
+					{@render helpTrigger('Draft method rules', () => (showDraftMethodsModal = true))}
 				</div>
 			</div>
 			<Select id="draft-method" bind:value={draftMethod} onchange={validateOptions}>
@@ -802,7 +788,7 @@
 				>
 					<div class="ml-gutter-sm">
 						<Tooltip>
-							<IconButton icon="help-circle" label="Overlap option information" size="sm" />
+							{@render helpTrigger('Overlap option information')}
 							<div class="tooltip-content hidden">
 								<div class="gap-gutter-sm flex flex-col">
 									<h4 class="font-body text-title-md text-on-surface">Overlap Option</h4>
@@ -949,7 +935,7 @@
 
 	<div class="gap-gutter-md grid md:grid-cols-2">
 		{#each premadeCubes as cube (cube.id)}
-			<Card variant="tonal">
+			<Card variant="tonal" class="flex h-full flex-col">
 				<h2 class="font-display text-title-lg text-on-surface">{cube.name}</h2>
 				<p class="font-body text-body-md text-on-surface-variant mt-gutter-xs">
 					{cube.description}
@@ -958,7 +944,7 @@
 					<p>{cube.cardCount}</p>
 					<p class="mt-gutter-xs">{cube.credits}</p>
 				</div>
-				<div class="mt-gutter-md flex justify-end">
+				<div class="pt-gutter-md mt-auto flex justify-end">
 					<Button
 						variant="primary"
 						size="sm"
@@ -979,6 +965,9 @@
 		</Button>
 	{/snippet}
 </Modal>
+
+<!-- Draft Methods Modal -->
+<DraftMethodsModal bind:isOpen={showDraftMethodsModal} />
 
 <!-- Warning Modal for Cards Without Rarity -->
 {#if showRarityWarning && cardsWithoutRarity.length > 0}

@@ -12,10 +12,10 @@ import {
 	type WireCard
 } from './draft-engine';
 
-// Storage keys: `state` is the slim wire snapshot (rewritten per action); `cards`
-// is the id→card body map, written once at start so per-action writes stay ~KB.
+// Storage key: `state` is the slim wire snapshot (card ids + indexes), rewritten
+// per action so every write stays ~KB. Card bodies are never persisted or read
+// server-side — the engine keys only by cube `index`.
 const STATE_KEY = 'state';
-const CARDS_KEY = 'cards';
 // A finished draft keeps its state this long — the reconnect-see-your-deck window.
 const STATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -27,10 +27,10 @@ const STATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
  * authoritative state after each change.
  *
  * Presence is the socket tag list (`acceptWebSocket(ws, [userId])`), so it
- * survives hibernation with no extra storage. SQLite KV backs the *slim* wire
- * snapshot (card bodies live once in the `cards` id→body map), so storage matches
- * the ~KB the socket already sends; an evicted/restarted object reloads it lazily
- * from `this.currentState()`.
+ * survives hibernation with no extra storage. SQLite KV backs only the *slim*
+ * wire snapshot (card ids + indexes), so storage matches the ~KB the socket
+ * already sends; an evicted/restarted object reloads it lazily from
+ * `this.currentState()`.
  *
  * Protocol (JSON text frames) — servers send `state` to *every* socket; clients
  * MUST render from `state` and treat `event` as informational only:
@@ -101,8 +101,7 @@ export class DraftRoom extends DurableObject {
 		if (this.state) return this.state;
 		const wire = await this.ctx.storage.get<WireState>(STATE_KEY);
 		if (!wire) return null;
-		const cards = (await this.ctx.storage.get<Record<string, EngineCard>>(CARDS_KEY)) ?? {};
-		this.state = hydrateState(wire, cards);
+		this.state = hydrateState(wire);
 		return this.state;
 	}
 
@@ -156,61 +155,27 @@ export class DraftRoom extends DurableObject {
 			cards
 		);
 
-		// Persist before broadcasting (a broadcast must never outrun storage): the
-		// one-time card-body map, then the slim wire snapshot.
-		await this.ctx.storage.put(CARDS_KEY, cardMap(cards));
+		// Persist before broadcasting (a broadcast must never outrun storage).
 		await this.ctx.storage.put(STATE_KEY, toWireState(this.state));
 		this.sendToAll({ type: 'state', state: toWireState(this.state) });
 		this.sendToAll({ type: 'event', event: 'draft-started', payload: { draftId } });
 	}
 
-	/** Cube rows joined with their card data, in cube `index` order. */
+	/**
+	 * Cube rows for this draft, in cube `index` order. The engine keys only by
+	 * `index`; `owner` decides which cubes start on the deck. Card bodies are not
+	 * needed server-side, so there is no JOIN against `cards`.
+	 */
 	private async loadCards(draftId: string): Promise<EngineCard[]> {
 		const { results } = await this.env.DB.prepare(
-			`SELECT c."index" AS idx, c.card_id, c.owner, c.custom_rarity,
-			        k.name, k.type, k.api_data
-			   FROM cubes c JOIN cards k ON k.id = c.card_id
+			`SELECT c."index" AS idx, c.card_id, c.owner
+			   FROM cubes c
 			  WHERE c.draft_id = ? ORDER BY c."index"`
 		)
 			.bind(draftId)
-			.all<{
-				idx: number;
-				card_id: number;
-				owner: string | null;
-				custom_rarity: string | null;
-				name: string;
-				type: string;
-				api_data: string;
-			}>();
+			.all<{ idx: number; card_id: number; owner: string | null }>();
 
-		return results.map((row) => {
-			const api = JSON.parse(row.api_data ?? '{}') as Record<string, unknown> & {
-				misc_info?: Array<{ md_rarity?: string }>;
-			};
-			return {
-				index: row.idx,
-				id: row.card_id,
-				name: row.name,
-				type: row.type,
-				// Same projection the old client formatter used, so components render unchanged.
-				apiData: {
-					type: api.type,
-					desc: api.desc,
-					atk: api.atk,
-					def: api.def,
-					level: api.level,
-					race: api.race,
-					attribute: api.attribute,
-					archetype: api.archetype,
-					rarity: api.misc_info?.[0]?.md_rarity
-				},
-				quantity: 1,
-				custom_rarity: row.custom_rarity ?? null,
-				owner: row.owner,
-				imageUrl: cardImageUrl(row.card_id, false),
-				smallImageUrl: cardImageUrl(row.card_id, true)
-			};
-		});
+		return results.map((row) => ({ index: row.idx, id: row.card_id, owner: row.owner }));
 	}
 
 	// ── WebSocket surface ──────────────────────────────────────────────────────
@@ -322,23 +287,13 @@ interface AdmissionRow {
 	number_of_players: number | null;
 }
 
-/** One card body per distinct card id; the wire ref carries the per-copy `index`. */
-function cardMap(cards: EngineCard[]): Record<string, EngineCard> {
-	const map: Record<string, EngineCard> = {};
-	for (const card of cards) map[String(card.id)] = card;
-	return map;
-}
-
 /**
- * Rebuild the full-card `DraftState` from the slim wire snapshot, restoring bodies
- * from the one-time `cards` map (falling back to an `{ id, index }` ref if a body
- * is absent). The engine only keys by `index`, so this is behaviour-preserving.
+ * Rebuild the full-card `DraftState` from the slim wire snapshot. Card bodies are
+ * never persisted, so every entry hydrates to an `{ id, index }` ref — the engine
+ * only keys by `index`, so this is behaviour-preserving.
  */
-function hydrateState(wire: WireState, cards: Record<string, EngineCard>): DraftState {
-	const full = (w: WireCard): EngineCard => {
-		const body = cards[String(w.id)];
-		return body ? { ...body, index: w.index } : { id: w.id, index: w.index };
-	};
+function hydrateState(wire: WireState): DraftState {
+	const full = (w: WireCard): EngineCard => ({ id: w.id, index: w.index });
 	return {
 		...wire,
 		deck: wire.deck.map(full),

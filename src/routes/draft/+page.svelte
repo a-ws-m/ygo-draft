@@ -128,13 +128,12 @@
 			});
 
 			// The DO broadcasts card ids only; load the pool's cards so `applyState`
-			// can rebuild the full objects the views render. Chunk under the
-			// `/api/cards` per-request cap (500).
+			// can rebuild the full objects the views render. `api.getCards` chunks
+			// the ids under the `/api/cards` per-request cap internally.
 			const ids = [
 				...new Set(cubes.map((c) => c.card_id).filter((id): id is number => id != null))
 			];
-			for (let i = 0; i < ids.length; i += 500)
-				hydrateCards(await api.getCards(ids.slice(i, i + 500)));
+			hydrateCards(await api.getCards(ids));
 		} catch (error) {
 			console.error('Error loading draft:', error);
 			loadError = error instanceof Error ? error.message : String(error);

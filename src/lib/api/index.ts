@@ -62,8 +62,23 @@ export async function pickCard(id: string, index: number): Promise<void> {
 	});
 }
 
+/** `/api/cards` rejects >500 ids, so a cube fetch is split into ≤500-id GETs. */
+const CARD_ID_CHUNK = 500;
+const CARD_FETCH_CONCURRENCY = 4;
+
 export async function getCards(ids: number[]): Promise<CardRow[]> {
 	if (ids.length === 0) return [];
-	const { cards } = await request<{ cards: CardRow[] }>(`/api/cards?ids=${ids.join(',')}`);
+	const parts: number[][] = [];
+	for (let i = 0; i < ids.length; i += CARD_ID_CHUNK) parts.push(ids.slice(i, i + CARD_ID_CHUNK));
+
+	const cards: CardRow[] = [];
+	for (let i = 0; i < parts.length; i += CARD_FETCH_CONCURRENCY) {
+		const batch = await Promise.all(
+			parts
+				.slice(i, i + CARD_FETCH_CONCURRENCY)
+				.map((part) => request<{ cards: CardRow[] }>(`/api/cards?ids=${part.join(',')}`))
+		);
+		for (const { cards: rows } of batch) cards.push(...rows);
+	}
 	return cards;
 }

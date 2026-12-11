@@ -26,7 +26,7 @@
 <Modal bind:open={isOpen} title="{methodName} Draft Rules" size="lg">
 	<div class="prose prose-sm max-w-none">
 		{#if draftMethod === 'winston'}
-			<h4 class="font-medium">Winston Draft Rules</h4>
+			<h4 class="font-bold">Winston Draft Rules</h4>
 			<p>
 				Winston Draft is a two-player draft format where players take turns choosing from one of
 				several piles of cards.
@@ -71,7 +71,7 @@
 				attractive for later turns, but you risk your opponent taking valuable cards.
 			</p>
 		{:else if draftMethod === 'rochester'}
-			<h4 class="font-medium">Rochester Draft Rules</h4>
+			<h4 class="font-bold">Rochester Draft Rules</h4>
 			<p>
 				Rochester Draft is a draft format where players open packs, make picks, and pass the
 				remaining cards to adjacent players.
@@ -110,7 +110,7 @@
 				the same card types and maximize the quality of cards you receive.
 			</p>
 		{:else if draftMethod === 'grid'}
-			<h4 class="font-medium">Grid Draft Rules</h4>
+			<h4 class="font-bold">Grid Draft Rules</h4>
 			<p>
 				Grid Draft is a draft format where cards are laid out in a square grid, and players take
 				turns selecting either a row or column of cards.
@@ -139,7 +139,7 @@
 				your selection.
 			</p>
 		{:else}
-			<h4 class="font-medium">Asynchronous Draft Rules</h4>
+			<h4 class="font-bold">Asynchronous Draft Rules</h4>
 			<p>
 				Asynchronous Draft is a draft format where players open packs and pick cards at their own
 				pace, without needing to wait for other players to be online.
