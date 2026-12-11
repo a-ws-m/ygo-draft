@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
 	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
 	import { setContentColors } from '#lib/utils/setContentColor.svelte.ts';
 
@@ -7,24 +8,13 @@
 		themeStore.useDarkMode = !themeStore.useDarkMode;
 		window.localStorage.setItem('storedUseDark', String(themeStore.useDarkMode));
 		document.documentElement.classList.toggle('dark', themeStore.useDarkMode);
-	}
-
-	$effect(() => {
-		document.documentElement.setAttribute(
-			'data-theme',
-			themeStore.useDarkMode ? 'dracula' : 'fantasy'
-		);
 		setContentColors();
-	});
+	}
 </script>
 
-<label class="flex cursor-pointer items-center space-x-1 p-2">
+<!-- Sun/moon flank the track: the Switch has one leading adornment slot, so the
+     moon is ordered last to trail the track. -->
+<Switch checked={themeStore.useDarkMode} onchange={toggleTheme} class="p-gutter-sm">
 	<Icon name="sun" size="1rem" />
-	<input
-		type="checkbox"
-		class="toggle theme-controller"
-		checked={themeStore.useDarkMode}
-		onchange={toggleTheme}
-	/>
-	<Icon name="moon" size="1rem" />
-</label>
+	<Icon name="moon" size="1rem" class="order-last" />
+</Switch>

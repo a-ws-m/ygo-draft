@@ -5,6 +5,12 @@
 	import CardDetails from '#lib/components/CardDetails.svelte';
 	import CardList from '#lib/components/CardList.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Alert from '#lib/ui/Alert.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import Card from '#lib/ui/Card.svelte';
+	import Loading from '#lib/ui/Loading.svelte';
+	import Modal from '#lib/ui/Modal.svelte';
 	import type { DraftCard } from '#lib/types.ts';
 	import tippy from 'tippy.js';
 	import 'tippy.js/dist/tippy.css';
@@ -58,7 +64,7 @@
 				placement: 'auto',
 				duration: [200, 0],
 				animation: 'shift-away',
-				theme: 'daisy'
+				theme: 'ink'
 			});
 			return tooltipInstance.destroy;
 		};
@@ -137,36 +143,36 @@
 	}
 </script>
 
-<div class="flex flex-col gap-6 md:flex-row">
+<div class="gap-gutter-lg flex flex-col md:flex-row">
 	<!-- Grid and Selection Area -->
-	<div class="card bg-base-200 flex-1 shadow-xl">
-		<div class="card-body">
-			<h2 class="card-title flex justify-between">
-				<span>Grid Draft</span>
-				<div class="badge badge-lg {isMyTurn ? 'badge-success' : 'badge-info'}">
+	<Card class="flex-1">
+		<div class="gap-gutter-md flex flex-col">
+			<div class="flex items-center justify-between">
+				<h2 class="font-display text-title-lg text-on-surface">Grid Draft</h2>
+				<Badge variant={isMyTurn ? 'success' : 'neutral'} size="lg">
 					{isMyTurn ? 'Your Turn' : 'Waiting for other player'}
-				</div>
-			</h2>
+				</Badge>
+			</div>
 
 			{#if grid && grid.length > 0}
 				<div class="w-full overflow-hidden">
 					<div class="grid-container w-full">
 						<!-- Column selection buttons at top -->
-						<div class="column-buttons mb-2 flex w-full">
+						<div class="mb-gutter-sm flex w-full">
 							<div class="w-12"></div>
 							<!-- Spacer for alignment with grid -->
 							{#each Array(gridSize).fill(0) as _, colIndex (colIndex)}
-								<button
-									class="btn btn-sm mx-1 flex-1 {selectedCol === colIndex
-										? 'btn-primary'
-										: 'btn-outline'}"
+								<Button
+									size="sm"
+									variant={selectedCol === colIndex ? 'primary' : 'secondary'}
+									icon="arrow-down"
 									disabled={!isMyTurn}
 									onclick={() => selectColumn(colIndex)}
 									data-testid="grid-column-{colIndex}"
+									class="flex-1"
 								>
-									<span><Icon name="arrow-down" size="16" /></span>
 									<span class="sr-only">Select Column {colIndex + 1}</span>
-								</button>
+								</Button>
 							{/each}
 						</div>
 
@@ -175,39 +181,41 @@
 							{#each grid as row, rowIndex (rowIndex)}
 								<div class="grid-row flex w-full items-center">
 									<!-- Row selection button -->
-									<button
-										class="btn btn-sm mr-2 {selectedRow === rowIndex
-											? 'btn-primary'
-											: 'btn-outline'}"
+									<Button
+										size="sm"
+										variant={selectedRow === rowIndex ? 'primary' : 'secondary'}
+										icon="arrow-right"
 										disabled={!isMyTurn}
 										onclick={() => selectRow(rowIndex)}
 										data-testid="grid-row-{rowIndex}"
+										class="mr-gutter-sm"
 									>
-										<span><Icon name="arrow-right" size="16" /></span>
 										<span class="sr-only">Select Row {rowIndex + 1}</span>
-									</button>
+									</Button>
 
 									<!-- Row cards -->
 									<div class="flex w-full justify-between">
 										{#each row as card, colIndex (colIndex)}
 											<div
-												class="card-cell relative m-1 transition-all duration-200 {isCellHighlighted(
-													rowIndex,
-													colIndex
-												)
-													? 'ring-primary ring-2'
-													: ''}"
+												class={[
+													'card-cell m-gutter-xs relative',
+													isCellHighlighted(rowIndex, colIndex)
+														? 'rounded-base ring-2 ring-[var(--primary)]'
+														: ''
+												]}
 											>
 												{#if card}
 													<div
-														class="aspect-[813/1185] cursor-pointer overflow-hidden rounded shadow-md transition-transform hover:scale-105"
+														class="rounded-base border-ink shadow-ink-sm aspect-[813/1185] cursor-pointer overflow-hidden border-2 motion-safe:transition-transform motion-safe:duration-100 motion-safe:hover:scale-105"
 														{@attach tooltip(card)}
 														role="img"
 														aria-label={card.name}
 													>
 														<picture>
 															{#await getCardImage(card, true)}
-																<div class="skeleton h-full w-full"></div>
+																<div
+																	class="bg-surface-container h-full w-full motion-safe:animate-pulse"
+																></div>
 															{:then smallImageUrl}
 																<source media="(max-width: 296px)" srcset={smallImageUrl} />
 																{#await getCardImage(card) then imageUrl}
@@ -228,7 +236,7 @@
 																</div>
 															{:catch}
 																<div
-																	class="bg-base-200 flex h-full w-full items-center justify-center"
+																	class="bg-surface-container flex h-full w-full items-center justify-center"
 																>
 																	<span><Icon name="image-off" /></span>
 																</div>
@@ -237,7 +245,7 @@
 													</div>
 												{:else}
 													<div
-														class="bg-base-200 flex aspect-[813/1185] items-center justify-center rounded"
+														class="border-outline-variant bg-surface-low rounded-base flex aspect-[813/1185] items-center justify-center border border-dashed"
 													>
 														<span class="opacity-30"><Icon name="x" /></span>
 													</div>
@@ -252,64 +260,60 @@
 				</div>
 
 				{#if !isMyTurn}
-					<div class="alert alert-info mt-4">
-						<span><Icon name="info" /></span>
-						<span>Waiting for other player to make their selection...</span>
-					</div>
+					<Alert variant="info" icon="info">
+						Waiting for other player to make their selection…
+					</Alert>
 				{/if}
 			{:else}
 				<div class="flex h-64 items-center justify-center">
-					<span class="loading loading-spinner loading-lg text-primary"></span>
-					<p class="ml-3">Loading grid...</p>
+					<Loading size="lg" label="Loading grid…" />
 				</div>
 			{/if}
 		</div>
-	</div>
+	</Card>
 
 	<!-- Drafted Cards Area -->
-	<div class="card bg-base-200 w-full shadow-xl md:w-1/3">
-		<div class="card-body">
-			<h2 class="card-title">Your Drafted Cards</h2>
+	<Card class="w-full md:w-1/3">
+		<div class="gap-gutter-md flex flex-col">
+			<h2 class="font-display text-title-lg text-on-surface">Your Drafted Cards</h2>
 			<CardList cube={draftStore.store.draftedDeck} preferredViewMode="list" showChart={true} />
 		</div>
-	</div>
+	</Card>
 </div>
 
 <!-- Selection Confirmation Modal -->
 {#if showConfirmationModal && selectedCards.length > 0}
-	<div class="modal modal-open">
-		<div class="modal-box max-w-3xl">
-			<h3 class="mb-4 text-lg font-semibold">Confirm your selection</h3>
+	<Modal
+		bind:open={showConfirmationModal}
+		onclose={cancelSelection}
+		title="Confirm your selection"
+		size="lg"
+	>
+		<div class="gap-gutter-md flex flex-col">
+			<p>
+				You're selecting {selectionType === 'row' ? 'Row' : 'Column'}
+				{selectionType === 'row' ? selectedRow + 1 : selectedCol + 1}
+				({selectedCards.length} cards)
+			</p>
 
-			<div class="mb-4">
-				<p class="mb-3">
-					You're selecting {selectionType === 'row' ? 'Row' : 'Column'}
-					{selectionType === 'row' ? selectedRow + 1 : selectedCol + 1}
-					({selectedCards.length} cards)
-				</p>
-
-				<!-- Use CardList to display the selected cards -->
-				<div class="bg-base-200 rounded-lg p-4">
-					<CardList
-						cube={selectedCards}
-						border={false}
-						preferredViewMode="tile"
-						showDescription={false}
-					/>
-				</div>
-			</div>
-
-			<div class="modal-action">
-				<button class="btn" onclick={cancelSelection} data-testid="grid-cancel">Cancel</button>
-				<button class="btn btn-primary" onclick={confirmSelection} data-testid="grid-confirm">
-					Confirm Selection
-				</button>
+			<!-- Use CardList to display the selected cards -->
+			<div class="border-outline-variant bg-surface-low rounded-base p-gutter-md border">
+				<CardList
+					cube={selectedCards}
+					border={false}
+					preferredViewMode="tile"
+					showDescription={false}
+				/>
 			</div>
 		</div>
 
-		<!-- Backdrop -->
-		<div class="modal-backdrop" role="presentation" onclick={cancelSelection}></div>
-	</div>
+		{#snippet footer()}
+			<Button variant="ghost" onclick={cancelSelection} data-testid="grid-cancel">Cancel</Button>
+			<Button variant="primary" onclick={confirmSelection} data-testid="grid-confirm">
+				Confirm Selection
+			</Button>
+		{/snippet}
+	</Modal>
 {/if}
 
 <style>
@@ -326,18 +330,5 @@
 	.card-cell {
 		flex: 1;
 		min-width: 0; /* Allow shrinking below min-content */
-	}
-
-	/* Responsive adjustments */
-	@media (min-width: 640px) {
-		.card-cell {
-			min-width: 0;
-		}
-	}
-
-	@media (min-width: 768px) {
-		.card-cell {
-			min-width: 0;
-		}
 	}
 </style>

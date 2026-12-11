@@ -53,6 +53,7 @@ interface ExpandedCube {
  * @param drafted_deck_size - The target number of cards each player should draft.
  * @param picksPerPack - Optional parameter for asynchronous draft
  * @param allowOverlap - Whether to allow overlap in player packs for asynchronous draft
+ * @param sourceCubeId - Public cube this draft launches from, when opened from one
  * @returns A promise that resolves with the draft ID.
  */
 export async function createDraft(
@@ -75,7 +76,8 @@ export async function createDraft(
 	rarityDistribution: RarityDistribution | null = null,
 	drafted_deck_size?: number, // Parameter for draft deck size
 	picksPerPack?: number, // Optional parameter for asynchronous draft
-	allowOverlap: boolean = false // New parameter for allowing overlap in player packs
+	allowOverlap: boolean = false, // New parameter for allowing overlap in player packs
+	sourceCubeId?: string // Public cube this draft launches from, when opened from one
 ): Promise<string> {
 	try {
 		// Expand the cube into individual cards based on their quantity
@@ -156,7 +158,9 @@ export async function createDraft(
 			number_of_piles: numberOfPiles,
 			pack_size: packSize,
 			drafted_deck_size: drafted_deck_size ?? null,
-			picks_per_pack: draftMethod === 'asynchronous' ? picksPerPack : undefined
+			picks_per_pack: draftMethod === 'asynchronous' ? picksPerPack : undefined,
+			// `undefined` is dropped by JSON.stringify, so the body is unchanged when absent.
+			source_cube_id: sourceCubeId
 		};
 
 		const id = await api.createDraft(draft, cubes);

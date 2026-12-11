@@ -9,6 +9,8 @@ const YGO_API = 'https://db.ygoprodeck.com/api/v7/cardinfo.php';
 const FETCH_BATCH = 200; // YGOProDeck accepts at most ~200 ids per request.
 const ID_CHUNK = 100; // D1 caps each statement at 100 bound parameters.
 const ROW_CHUNK = 25; // cards has 4 cols → 4 × 25 = 100 bound params.
+const MISS_READ_CHUNK = ID_CHUNK - 1; // the fetched_at predicate adds one parameter.
+const MISS_WRITE_CHUNK = 50; // card_misses has 2 cols → 2 × 50 = 100 bound params.
 const MAX_IDS = 500; // reject oversized requests rather than scanning them.
 const PROBE_BUDGET = 20; // cap unknown-id bisection probes per request (self-DoS guard).
 const MISS_TTL = 24 * 60 * 60 * 1000; // unknown ids are re-checked after a day.
@@ -86,7 +88,7 @@ export const GET = async ({ url }) => {
 	// Ids known to be unknown from a recent request — skip the network for these.
 	const since = new Date(Date.now() - MISS_TTL);
 	const knownMissing = new Set<number>();
-	for (const part of chunk(ids, ID_CHUNK)) {
+	for (const part of chunk(ids, MISS_READ_CHUNK)) {
 		const rows = await db
 			.select({ id: cardMisses.id })
 			.from(cardMisses)
@@ -105,10 +107,11 @@ export const GET = async ({ url }) => {
 				.values(rows_chunk.map((c) => ({ id: c.id, name: c.name, type: c.type, apiData: c })))
 				.onConflictDoNothing();
 		if (misses.length)
-			await db
-				.insert(cardMisses)
-				.values(misses.map((id) => ({ id, fetchedAt: new Date() })))
-				.onConflictDoUpdate({ target: cardMisses.id, set: { fetchedAt: new Date() } });
+			for (const part of chunk(misses, MISS_WRITE_CHUNK))
+				await db
+					.insert(cardMisses)
+					.values(part.map((id) => ({ id, fetchedAt: new Date() })))
+					.onConflictDoUpdate({ target: cardMisses.id, set: { fetchedAt: new Date() } });
 	}
 
 	const all: CardSelect[] = [];

@@ -1,0 +1,279 @@
+# Redesign plan — "DraftTable" (Warm Parchment & Terracotta)
+
+**Status: PLAN ONLY.** This branch contains planning documents only; no code
+changes, no implementation. The app is unchanged.
+
+Source design: the Google Stitch export `stitch_yu_gi_oh_draft_room.zip`
+(8 screens × desktop+mobile, plus a design-system doc).
+
+## Locked decisions
+
+1. **Scope** — re-skin the screens that exist today; the screens the app lacks
+   (Popular Cubes, My Cubes / Draft History, standalone Deck Builder Analytics,
+   standalone Custom Cube Creator) are a later phase, specified but not built here.
+2. **Fidelity** — close look/feel (tokens, components, motion), **not** pixel-perfect;
+   keep our layout where the app's data/behaviour differs from the mock.
+3. **Dark mode** — kept, wired to the design system's light + dark token pairs via
+   `data-theme`.
+4. **daisyUI** — removed; its behaviours are ported from an audit-proposed list the
+   owner approves before implementation (including the 3D card hover).
+5. **Components** — derived from the screen HTML; the export's `components/*.html`
+   sticker sheet is **not** included in the zip.
+
+## Documents in this folder
+
+- `DESIGN-SYSTEM.md` — the Stitch design system (folded verbatim). Source of truth for
+  colour (light + dark), typography, spacing, shape, elevation, motion, and voice.
+- `STYLING-AUDIT.md` — the current app's styling and the full daisyUI usage inventory.
+- `DESIGN-SPEC.md` — the Tailwind `@theme` mapping, component recipes, the signature
+  visual language, the 3D-hover design, per-screen notes, migration order, and risks.
+- `PLAN.md` — this file: the summary, decisions, phasing, and open questions.
+
+## Audit headline (current state)
+
+- Global CSS is `src/app.css` (18 lines): `@import 'tailwindcss'`, the typography
+  plugin, and the daisyUI plugin (`fantasy` default / `dracula` prefers-dark). No
+  `@theme`, no `dark:` usage, no separate Tailwind config (Tailwind v4 is CSS-first via
+  `@tailwindcss/vite`).
+- **daisyUI footprint: 553 class tokens / 95 distinct names / 29 component families
+  across 19 files.** Top families: `btn` 136, `card` 72, form controls 59, `badge` 57,
+  `alert` 46, `loading` 32, `modal` 31, `join` 21. Five files hold ~65% of the tokens
+  (`DraftForm`, `draft/+page`, `async-draft/+page`, `CardList`, `RarityDistribution`).
+  **26 dead daisy-4 classes are free deletions.**
+- Theme colours: 138 tokens, dominated by `bg-base-200` and `text-base-content[/60,/70]`.
+- **No 3D card hover exists today** — only four shadow/ring hovers, one `hover:scale-105`,
+  and Swiper's `effect: 'cards'`. The Stitch export contains no 3D hover either, so the
+  effect is **designed from scratch** in plain Tailwind (v4.1 `perspective-*`,
+  `transform-3d`, `rotate-x/y`).
+- **19 `data-testid`s**; the Playwright suite selects on testids/text only (no
+  CSS-class selectors), so a restyle is test-safe.
+- Screens present: 5 of 8 (landing, lobby, in-draft card selection, cube creator
+  [embedded in the form], async draft); sign-in is partial (anonymous only);
+  deck-builder analytics exists only as widgets; **popular cubes and my cubes / draft
+  history are absent**.
+
+## Target
+
+- Tailwind 4 `@theme` tokens for the full light + dark palette, with
+  Fraunces / Commissioner / Azeret Mono typography; the signature "Card-Edge" language
+  (2px `#1C1C19` ink borders, flat `4px 4px 0` / `2px 2px 0` offset shadows, zero blur),
+  the 12 / 8 / 4 / pill radius set, and the 100ms depress motion (honouring
+  `prefers-reduced-motion`).
+- A **component-primitive layer replacing daisyUI**: Button, Card (incl. interactive and
+  the 3D hover), Badge, Chip/Tag, Input/Select/FileInput, Tabs, Modal, Alert/Toast,
+  Divider, Loading, Join/Group, Tooltip.
+- **3D card hover** designed from scratch: a static `group-hover` tilt + ink-shadow lift,
+  optionally pointer-tracked via CSS variables, gated behind `motion-safe:` and disabled
+  for coarse pointers.
+
+## Phasing
+
+- **F0 — Freeze & baseline.** On this branch, capture baseline screenshots of every
+  screen (light + dark) before touching CSS, so each later step can be diffed.
+- **F1 — Tokens + fonts (additive).** Add `@theme` / custom properties and the webfonts
+  while daisyUI is still in charge; expect **zero visual change**; verify.
+- **F2 — Remove daisyUI + build primitives.** Rewrite `app.css`; build the component
+  layer; **rewire `setContentColors()` off `--color-base-content`**; retire the
+  fantasy/dracula themes; delete the 26 dead classes. This is the big break — do it
+  screen-by-screen against the F0 baseline.
+- **F3 — Re-skin screens.** landing → lobby → in-draft selection (winston / rochester /
+  grid / pile selector) → results → async draft → create-draft / cube creator → auth.
+- **F4 — Behaviours.** Reimplement the required daisyUI behaviours (modal, dropdown,
+  tooltip, toast, drawer, join/group, collapse) plus the 3D hover.
+- **F5 — New screens (later).** Popular Cubes, My Cubes / Draft History, standalone Deck
+  Builder Analytics, standalone Custom Cube Creator.
+
+## Known gotchas / risks
+
+- **Radius scale collision** — Stitch's 8px DEFAULT does not exist in Tailwind v4's radius
+  scale (which jumps 4 → 6 → 8? no: 4 → 8 is not a step) → define explicit radius tokens.
+- **`setContentColor.svelte.ts`** reads `--color-base-content` / `--color-neutral-content`
+  (daisyUI) and converts them for Chart.js; when daisyUI goes these vanish → charts lose
+  their colours unless repointed to the new tokens.
+- **ThemeChanger mounts only inside the authenticated navbar**, so anonymous users cannot
+  toggle theme today; fix while re-skinning.
+- **tippy sources tooltip content by class** (`card-details-content`, `tooltip-content`) —
+  renaming those class names silently breaks tooltips.
+- **Fonts** — decide self-hosted vs CDN (perf / privacy / CSP).
+- **Test safety** — restyle against the `data-testid` contract; consider adding Playwright
+  visual snapshots (baseline captured in F0).
+- **CSS size** — watch bundle growth; removing daisyUI should shrink it.
+
+## Open questions before implementation
+
+1. The exact daisyUI behaviour/effect list to port (owner approves the audit-proposed list).
+2. Fonts hosting (self-host vs Google Fonts CDN).
+3. Whether to add visual-regression snapshots as part of the redesign.
+
+## Implementation status
+
+**F0–F4 complete** on the `redesign` branch — F0 diagnostic screenshot harness,
+F1 design tokens + self-hosted fonts (additive), F2 component primitives, F3
+screen-by-screen re-skin onto the primitives + daisyUI removal, F4 behaviours
+(amber/green/link buttons, Modal focus-trap/transitions, Tabs/Switch/Skeleton/
+Toast/Divider/Join, and the 3D card hover on the grid). The temporary
+`src/routes/dev/ui` preview route has been removed.
+
+**F5-1 … F5-7 complete** — the public cube library, its editor, search, friends
+and presence all shipped. The decisions that landed (all owner-reviewed on
+2026-12-11):
+
+- **Publishing, upvoting and friends are verified-only** (`!isAnonymous &&
+emailVerified`, `src/lib/server/cubes-guard.ts`). Anonymous guests keep drafting
+  but cannot publish, upvote, favourite or add friends.
+- **Launch counting** records one `cube_launches` row per **finished** draft
+  (never on create), and only for a real multi-account draft: **≥ 2 distinct
+  non-anonymous participants** and **< 3 counted launches per user per cube per
+  day**. Live drafts count in the `DraftRoom` DO finish path, async drafts in the
+  async pick completion path; both call `recordCubeLaunch`
+  (`src/lib/server/cube-launches.ts`).
+- **Duplicate warning is warn-and-allow** — an identical published public cube
+  returns `409 { existingCube }`, the UI links to it and offers "publish anyway"
+  (`allowDuplicate`), resolved over the earlier "warn vs hard-block" open
+  decision. Backed by a `cards_hash` content hash.
+- **Range filters shipped** via publish-time aggregates on `public_cubes`
+  (`card_id_min/max`, `tcg_date_min/max`); a cube with any card lacking
+  `tcg_date` stores `NULL` and is excluded from date-range filters.
+- **Heartbeat is non-anonymous only** — the client pings `/api/presence` every
+  60 s for signed-in non-anonymous users, and a friend is online within a 120 s
+  window.
+- **Sitemap is dynamic** (`/sitemap.xml`, `prerender = false`, DB-backed,
+  edge-cached 1 h) because published cubes are not known at build time.
+- **No `run_worker_first` is needed.** The `run_worker_first` vs asset-first
+  conflict is resolved: `assets.not_found_handling` is `"404-page"` (not
+  `single-page-application`), so SSR routes are not shadowed by the SPA fallback
+  and the Worker serves `/cubes`, `/cubes/[id]` and `/sitemap.xml` without a
+  `run_worker_first` allow-list.
+
+### Deliberately not built (deferred)
+
+- **Moderation UI** — better-auth's `admin()` role/ban fields and content-flag
+  columns are not wired to any UI yet.
+- **"My cubes" / draft-history list** — `/my` is the friends/account page; the
+  `mine=1` API exists but the browse page has no dedicated "my cubes" view.
+- **Cube templates** — no starter/template cubes.
+- **Notification emails beyond verification** — only account verification and
+  email-change confirmation are sent.
+- **The WAF rate-limit rule** on the public write endpoints — planned, not
+  configured; the per-account quota and Rate Limiting binding cover common
+  cases.
+
+## F6 — SEO: un-gate the landing page (shipped)
+
+**Shipped:** the landing renders its public content with no auth/captcha (the
+layout always renders children), Turnstile guards only the sign-in endpoints,
+per-page `<title>`/description/canonical/OG are in place, private routes carry
+`noindex`, and `robots.txt` + the dynamic `sitemap.xml` are live. The plan and
+findings below are kept as the historical record.
+
+**Problem:** the landing (`/`) renders `DraftForm`, which requires auth, so the first paint is the Turnstile sign-in prompt. That gates the public page behind a bot check — bad for SEO/crawlability — and puts a captcha between a visitor and the product.
+
+**Plan:**
+
+- Render the landing's public content (hero, cube preview, draft-method info) with **no auth and no captcha**. Trigger the Turnstile sign-in **only at the point of need** — when the visitor creates, joins, or starts a draft, or on any authenticated API call.
+- Keep Turnstile guarding `POST /api/auth/sign-in/anonymous` and the room create/join/start endpoints; the _page_ is not gated.
+- Give the landing **meaningful initial HTML** for crawlers (prerendered content, not an empty shell) and add `<title>` / meta description / Open Graph / `robots.txt` / `sitemap.xml`.
+
+**Acceptance:** the landing's prerendered HTML contains the hero + key copy with no captcha; anonymous sign-in is requested only on an action; SEO meta + robots/sitemap present; existing e2e stays green.
+
+### F6 findings (librarian consult, 2026-12-11)
+
+Verified against the build output — the blockers, in order:
+
+1. **Prerendered HTML has no `<title>` and no page content.** `+layout.svelte` gates `{@render children()}` on `!authStore.loading` (which starts `true`) → during prerender, children never render, so the page's `<svelte:head>` never executes. `index.html` is the spinner only. Nothing else matters until this is fixed.
+2. **The SPA fallback overwrites `index.html`.** `assets.not_found_handling: "single-page-application"` makes the adapter regenerate `index.html` after prerender — it would clobber the real landing HTML even once F6 lands. Switch to `"404-page"`.
+3. **Soft 404s**: every unknown URL currently returns `200` + landing HTML.
+4. **Stale OG/meta** in `app.html` (`og:url`/`og:image` → the dead `a-ws-m.github.io/ygo-draft/`), no `canonical` anywhere, plus `keywords` (ignored).
+5. **No `robots.txt` / `sitemap.xml`**; `/draft` and `/async-draft` are prerendered, 200 and indexable (need `noindex`).
+6. **Two live hosts** (custom domain + `workers.dev`) with identical content, no canonical.
+7. Zero internal `<a href>` links on the landing (header/footer only render when authenticated).
+
+**Plan (lanes):** A foundation (always render children; un-gate the landing so auth is needed only for actions; `paths.origin`; per-page title/description/canonical/OG; `404-page`), B hygiene (`robots.txt` + sitemap; `noindex` on private routes; `X-Robots-Tag` on `/api/*`; `workers_dev: false` or a `_headers` rule; canonical), C CWV (`preconnect` to the image origin; above-fold `fetchpriority`; verify R2 cache headers), D content (public cube pages + draft-method guides as crawlable routes — post-F5; the real ranking lever).
+
+## F7 — Accounts, social + public-cube community (owner requirements)
+
+Extends the F5 library plan (oracle consult in flight):
+
+- **Publishing requires a permanent, email-verified account** — anonymous users cannot publish; plus a **per-account cube quota**. This adds email auth + verification (better-auth email plugin) and an **email sender**; note **email is PII**, so the privacy policy and the deletion path must cover it (the app was previously anonymous-only).
+- **Upvotes only** (no downvotes), one per user per cube.
+- **Launch count per cube** ("rooms launched"), incremented when a draft actually starts from that cube.
+- **`/cubes` sorting**: most upvotes / most used / most recent, **plus a time window** (e.g. "most popular last week") → requires timestamped **event rows** (upvotes, launches), not just counters.
+- **Profile pictures**: pick a card from the DB, then choose a **circular crop region** (interactive pan/zoom); store `pfp_card_id` + crop params and render a circular CSS crop — **no extra image hosting**.
+- **Display-name obscenity check** (the `obscenity` dep, as used in `~/dev/f1-trader`); apply to cube names/descriptions too.
+- **Friends**: add/remove friends and see **which friends are online** — needs a presence mechanism beyond the per-draft Durable Object (e.g. a heartbeat table or a shared presence DO).
+
+### F5/F7 decisions (owner, 2026-12-11)
+
+- **Upvotes: verified accounts only** — an email-verified permanent account is required to upvote; anonymous sessions cannot.
+- **Friends: verified accounts only** — a change from the oracle's default of "any signed-in"; the friend graph and the online heartbeat are gated on the same verified check.
+- **"Uses / rooms launched" is counted when the draft FINISHES**, not when it starts or when the room is created — the `cube_launches` event is inserted on completion: the `DraftRoom` DO's finish path for live drafts (where it already writes `status='finished'`) and the async pick route's completion path for async drafts. Abandoned or stalled drafts don't count.
+- Sort default: `upvotes` with a `30d` window (owner-tunable constants, whitelisted server-side).
+- Publish gate: `!isAnonymous && emailVerified`, plus per-account quota (total published cap + daily publish rate).
+
+### F5 scoring integrity (owner, 2026-12-11)
+
+**Minimums (app-wide, enforced on draft creation):** `pool_size ≥ 24`, `drafted_deck_size ≥ 8`, `number_of_players ≥ 2` (non-async, already enforced), players ≤ 10 (existing).
+
+**A finished draft counts toward a cube's "uses" only if:** it has **≥ 2 distinct accounts** among its participants (single-account self-play never counts); the cube's author may be one of them but counts at most once; and at most **3 counted launches per user per cube per day** (blunts repeat farming with a second account).
+
+**Cost:** the Playwright/screens fixtures use 12-card 2-player micro-drafts → raise them to **≥ 24 cards / drafted deck ≥ 8** so the e2e suite still creates valid drafts.
+
+### F5/F7 package verdicts (librarian consult, 2026-12-11)
+
+| Feature                     | Pick                                                                        | Notes                                                                                                                                                                                         |
+| --------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Permanent accounts          | better-auth `emailAndPassword` + `emailVerification` (built-in)             | transport = **Cloudflare `send_email` binding** (port f1-trader's `email.ts`); optional `emailOTP`/`magicLink` (pick one, not both)                                                           |
+| Anon → permanent            | `anonymous({ onLinkAccount })`                                              | **the anon user row is DELETED after linking** — migrate `created_by`/`owner`/`participants`/votes/friends/avatar rows inside the callback, or set `disableDeleteAnonymousUser: true`         |
+| Display name                | better-auth `username()` (unique handle)                                    | profanity via **`obscenity@0.4.6`** (f1-trader's `profanity.ts`)                                                                                                                              |
+| Publish quota               | D1 counter row (`INSERT … ON CONFLICT … RETURNING`) for per-day             | bursts = **Rate Limiting binding** (period **only 10s/60s**, per-colo); IP abuse = WAF. better-auth's `rateLimit` is auth-endpoint-only and `storage:'memory'` is wrong on Workers            |
+| Upvotes + windowed sort     | plain D1 SQL (event rows + `FILTER`/window aggregates)                      | no package; Drizzle has no window helper → raw `sql`; **verify `FILTER`/window support on local D1 first**                                                                                    |
+| Avatar crop                 | **`svelte-easy-crop@5.0.1`** (`cropShape:'round'`, Svelte 5 native)         | store normalized `{x,y,zoom}`; render via CSS `background-size/position` on the R2 card image — no image hosting                                                                              |
+| Friends                     | plain SQL (`friendships`, `CHECK(user_a < user_b)` + `UNIQUE`)              | presence = D1 `last_seen` heartbeat (cheapest) or a shared presence DO (hibernation tag pattern); **`partykit` is dead** (platform shut down 2026-10-23) → `partyserver@0.5.10` or our own DO |
+| Moderation                  | better-auth `admin()` (`role`/`banned`/`banReason`/`banExpires`) for people | content = flag columns + the existing weekly cron                                                                                                                                             |
+| Public cube pages + sitemap | official SvelteKit patterns                                                 | DB-backed pages are dynamic (`prerender = false`) → the **sitemap must also become dynamic** (`prerender = false`, query D1, `Cache-Control: max-age=3600`)                                   |
+
+**Avoid:** `partykit`; `sveltekit-sitemap` (2023, SK-incompatible); `@better-auth/infra` `sendEmail` (hosted SaaS); better-auth `rateLimit` with `memory` storage; the Rate Limiting binding for per-day quotas; `bad-words` (ownership unclear); `cropperjs` wrappers.
+
+**Resolved (F5-4):** `run_worker_first` stays **unset**. The librarian was right — with `assets.not_found_handling: "404-page"` (not `single-page-application`) the SPA fallback no longer shadows SSR routes, so the Worker serves `/cubes`, `/cubes/[id]` and `/sitemap.xml` without a `run_worker_first` allow-list.
+
+**Ops prerequisites:** Email Sending needs the domain onboarded (Compute → Email Service → Email Sending → Onboard Domain) creating `cf-bounce` MX/SPF/DKIM + `_dmarc`; **any-recipient sending needs Workers Paid** (free = verified destinations only); new accounts start on a conservative daily quota (`E_DAILY_LIMIT_EXCEEDED`); `wrangler dev` writes mail to a temp file unless `remote: true`.
+
+### F5-6 — Cube Builder / Editor UI (owner, 2026-12-11)
+
+Requirements:
+
+- **Create a cube by card search**: a search box with an **autocomplete dropdown** (`GET /api/cards/search`); clicking a result **adds** the card to the working cube. (The Stitch export's `custom_cube_creator` screen is the visual reference.)
+- **Reuse the existing graphs/sidebars** (the `CardChart` analytics + `CardList`/rarity views already in the repo) to show the working cube's composition live.
+- **Import button** — import cards from a **YDK or CSV** file, **additive** (never replaces the current list).
+- **Import from the public library** — copy another public cube's card list into your own working cube (a fork).
+- **Edit an existing cube from the cube list page** — a per-item Edit button (author-only) that opens the same builder; also reachable from the cube detail page.
+
+Server implications (new work beyond F5-3):
+
+- F5-3's `PATCH /api/cubes/[id]` only edits `name`/`description`/`visibility`. The builder needs an endpoint to **update the card list** (e.g. extend `PATCH` to accept `cards`, re-validated exactly like publish: ids exist in `cards`, indexes unique, within the pool cap; recompute `card_count`).
+- `GET /api/cubes/[id]` must expose the `cards` blob so the builder and the detail-page analytics can render it (confirm).
+- Forking a public cube needs no new endpoint if the detail returns `cards` (client-side prefill → publish as a new cube, subject to the verified gate + author quota).
+- Publishing a fork/import still counts against the author quota.
+
+UI notes: the builder is a **client-side working set** (search-add, import, remove) that publishes via `POST /api/cubes`; editing loads the existing blob into the same UI and saves via the card-list endpoint. Styling per the design system + `src/lib/ui` primitives.
+
+### F5-7 — Public library: duplicates, favourites, search (owner, 2026-12-11)
+
+**Duplicate prevention.** On publish (and on card-list update), if an **identical** cube already exists on the public library, do not silently create a second one: **warn the user and link to the existing cube**. Implementation: store a deterministic **content hash** of the card list (e.g. sha-256 over the sorted card ids + custom rarities) in a `cards_hash` column on `public_cubes` (indexed); on publish, look up a `published + public` cube with the same hash and return a warning payload carrying the existing cube's id/name so the UI can link to it. Open decision: warn-and-allow (with the link) vs hard-block — the owner asked for a warning, so default to warn + link with an explicit override.
+
+**Favourites.** A `cube_favourites` table mirroring `cube_upvotes` (PK `(cube_id, user_id)`, toggle = insert/delete, index `(cube_id, created_at)`); `POST /api/cubes/[id]/favourite` toggle (session — recommend the same verified gate as upvotes); a favourite control on cube cards/detail; `GET /api/cubes?favourites=1` for the user's list. Default: favourites are **private** to the user (no public count) unless the owner wants one.
+
+**Public search** on the `/cubes` page, by:
+
+- **name** and **description** (LIKE; FTS5 only if the corpus grows);
+- **cards** — one or more cards → cubes **containing** them;
+- **archetype** (from the card data's `archetype` field).
+
+Implementation note: the `cards` **JSON blob stays the source of truth** for a cube's contents, but searching _by card_ against a blob is an unindexed `LIKE` scan. The clean answer is a derived **`public_cube_cards(cube_id, card_id)`** (plus optional archetype) index table written from the blob at publish/update — it powers card/archetype search while the blob stays authoritative. Decide at build time; a blob `LIKE` is also fine at a few thousand cubes.
+
+**Range filters (owner, added 2026-12-11).** The public search must also support:
+
+- **card-number (card id) ranges** — cubes whose cards fall within a given id range;
+- **card release-date ranges** — cubes containing cards released only between two dates (from the card data's `tcg_date`).
+
+Implementation: compute per-cube aggregates at publish/update and store them on `public_cubes` — `card_id_min`, `card_id_max`, `tcg_date_min`, `tcg_date_max` — so range filters are indexed comparisons and never scan the blob. Cards with no `tcg_date` (OCG-only/unreleased) need an explicit, documented rule. The derived `public_cube_cards(cube_id, card_id)` table (if built) also answers membership; the blob stays the source of truth.

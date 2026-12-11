@@ -1,5 +1,8 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
+	import IconButton from '#lib/ui/IconButton.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
+	import Divider from '#lib/ui/Divider.svelte';
 
 	// Props using $props rune
 	const {
@@ -47,22 +50,24 @@
 		return card.apiData.race;
 	}
 
-	// Helper function to get the color class for the rarity
-	function getRarityColorClass(rarity: string | null | undefined) {
-		if (!rarity) return '';
+	// Rarity → Badge variant, per the design's rarity colours:
+	// UR amber (secondary) · SR teal (success) · R terracotta (primary) · C muted.
+	type RarityVariant = 'neutral' | 'primary' | 'secondary' | 'success' | 'outline';
+	function getRarityVariant(rarity: string | null | undefined): RarityVariant {
+		if (!rarity) return 'neutral';
 
 		const lowerRarity = rarity.toLowerCase();
-		if (lowerRarity.includes('common')) return 'badge-ghost';
+		if (lowerRarity.includes('common')) return 'outline';
 		if (
 			lowerRarity.includes('rare') &&
 			!lowerRarity.includes('super') &&
 			!lowerRarity.includes('ultra')
 		)
-			return 'badge-primary';
-		if (lowerRarity.includes('super')) return 'badge-warning';
-		if (lowerRarity.includes('ultra')) return 'badge-secondary';
+			return 'primary';
+		if (lowerRarity.includes('super')) return 'success';
+		if (lowerRarity.includes('ultra')) return 'secondary';
 
-		return 'badge-ghost'; // Default
+		return 'neutral';
 	}
 
 	function handleSelect(event: MouseEvent) {
@@ -73,85 +78,90 @@
 	// Check for custom rarity first, then fall back to API rarity
 	const displayRarity = $derived(card.custom_rarity || card.apiData.rarity);
 	const raritySource = $derived(card.custom_rarity ? 'Custom Rarity' : 'Master Duel Rarity');
-	const rarityColorClass = $derived(getRarityColorClass(displayRarity));
+	const rarityVariant = $derived(getRarityVariant(displayRarity));
 </script>
 
-<div class="p2">
-	<div class={compact ? '' : 'card-body p-4'}>
+<div class="w-full">
+	<div class={compact ? '' : 'p-gutter-md'}>
 		{#if !compact && card.name}
-			<div class="flex w-full items-center justify-between">
-				<h3 class="card-title break-words">{card.name}</h3>
+			<div class="gap-gutter-md flex w-full items-center justify-between">
+				<h3 class="font-display text-title-lg text-on-surface break-words">{card.name}</h3>
 				{#if clickable}
-					<button
-						class={['btn btn-circle btn-xs ml-2', isSelected ? 'btn-error' : 'btn-success']}
-						aria-label="Select card"
+					<IconButton
+						icon={isSelected ? 'x' : 'check'}
+						label="Select card"
+						variant={isSelected ? 'danger' : 'tertiary'}
+						size="sm"
 						onclick={handleSelect}
-					>
-						<span
-							>{#if isSelected}<Icon name="x" size="14" />{:else}<Icon
-									name="check"
-									size="14"
-								/>{/if}</span
-						>
-					</button>
+					/>
 				{/if}
 			</div>
 		{/if}
 
-		<div class={`flex w-full flex-col space-y-2 ${useMaxWidth && !compact ? 'max-w-xl' : ''}`}>
-			<div class="flex w-full flex-wrap items-stretch justify-between">
-				<div class="flex flex-1 flex-col justify-between space-y-2">
-					<div class="flex items-center gap-2">
-						<span class="text-opacity-70" title={isMonsterCard ? 'Type' : 'Card Type'}>
+		<div class={`gap-gutter-sm flex w-full flex-col ${useMaxWidth && !compact ? 'max-w-xl' : ''}`}>
+			<div class="gap-gutter-md flex w-full flex-wrap items-stretch justify-between">
+				<div class="gap-gutter-sm flex flex-1 flex-col justify-between">
+					<div class="gap-gutter-sm flex items-center">
+						<span class="text-on-surface-variant" title={isMonsterCard ? 'Type' : 'Card Type'}>
 							<Icon name="tag" size="16" />
 						</span>
-						<span class="badge badge-sm"
-							>{isMonsterCard ? card.type : `${formatSpellTrapRace()}`}</span
+						<Badge variant="neutral" size="sm"
+							>{isMonsterCard ? card.type : formatSpellTrapRace()}</Badge
 						>
 					</div>
 
 					{#if card.apiData.archetype}
-						<div class="flex items-center gap-2">
-							<span class="text-opacity-70" title="Archetype">
+						<div class="gap-gutter-sm flex items-center">
+							<span class="text-on-surface-variant" title="Archetype">
 								<Icon name="package" size="16" />
 							</span>
-							<span class="badge badge-sm badge-outline">{card.apiData.archetype}</span>
+							<Badge variant="outline" size="sm">{card.apiData.archetype}</Badge>
 						</div>
 					{/if}
 
 					{#if displayRarity}
-						<div class="flex items-center gap-2">
-							<span class="text-xs opacity-70">{raritySource}:</span>
-							<span class={`badge badge-sm ${rarityColorClass}`}>{displayRarity}</span>
+						<div class="gap-gutter-sm flex items-center">
+							<span class="font-body text-label-sm text-on-surface-variant">{raritySource}:</span>
+							<Badge variant={rarityVariant} size="sm">{displayRarity}</Badge>
 						</div>
 					{/if}
 				</div>
 
 				{#if isMonsterCard}
-					<div class="ml-auto flex flex-col items-end justify-start gap-1 text-xs">
-						<!-- ATK/DEF stats with join component -->
-						<div class="join join-vertical lg:join-horizontal gap-1">
-							<span class="join-item flex items-center gap-1">
+					<div class="gap-gutter-xs text-label-sm ml-auto flex flex-col items-end">
+						<!-- ATK / DEF -->
+						<div class="gap-gutter-xs flex flex-wrap justify-end">
+							<span
+								class="gap-gutter-xs px-gutter-sm rounded-base border-outline-variant bg-surface-low flex items-center border py-px"
+							>
 								<Icon name="crosshair" size="16" />
 								<span class="font-semibold">{card.apiData.atk}</span> ATK
 							</span>
-							<span class="join-item flex items-center gap-1">
+							<span
+								class="gap-gutter-xs px-gutter-sm rounded-base border-outline-variant bg-surface-low flex items-center border py-px"
+							>
 								<Icon name="shield" size="16" />
 								<span class="font-semibold">{card.apiData.def}</span> DEF
 							</span>
 						</div>
-						<!-- Level, Attribute and Race with join component -->
-						<div class="join join-vertical lg:join-horizontal mt-1 gap-1">
-							<span class="join-item flex items-center gap-1">
+						<!-- Level / Attribute / Race -->
+						<div class="gap-gutter-xs mt-gutter-xs flex flex-wrap justify-end">
+							<span
+								class="gap-gutter-xs px-gutter-sm rounded-base border-outline-variant bg-surface-low flex items-center border py-px"
+							>
 								<Icon name="star" size="16" />
 								LVL <span class="font-semibold">{card.apiData.level}</span>
 							</span>
-							<span class="join-item flex items-center gap-1">
+							<span
+								class="gap-gutter-xs px-gutter-sm rounded-base border-outline-variant bg-surface-low flex items-center border py-px"
+							>
 								<Icon name="droplet" size="16" />
 								<span class="font-semibold">{card.apiData.attribute}</span>
 							</span>
-							<span class="join-item flex items-center gap-1">
-								<Icon name="users" size="16" class="ml-0.5" />
+							<span
+								class="gap-gutter-xs px-gutter-sm rounded-base border-outline-variant bg-surface-low flex items-center border py-px"
+							>
+								<Icon name="users" size="16" />
 								<span class="font-semibold">{card.apiData.race}</span>
 							</span>
 						</div>
@@ -159,26 +169,19 @@
 				{/if}
 			</div>
 
-			<div class="divider my-1"></div>
+			<Divider class="my-gutter-xs" />
 
-			<div class="prose prose-sm relative max-w-none">
-				<p class="pr-6 text-sm">{card.apiData.desc}</p>
+			<div class="text-on-surface-variant relative">
+				<p class="pr-gutter-lg font-body text-body-md">{card.apiData.desc}</p>
 				{#if clickable}
-					<button
-						class={[
-							'btn  btn-circle btn-xs absolute right-0 bottom-0',
-							isSelected ? 'btn-error' : 'btn-success'
-						]}
-						aria-label="Select card"
+					<IconButton
+						icon={isSelected ? 'x' : 'check'}
+						label="Select card"
+						variant={isSelected ? 'danger' : 'tertiary'}
+						size="sm"
+						class="absolute right-0 bottom-0"
 						onclick={handleSelect}
-					>
-						<span
-							>{#if isSelected}<Icon name="x" size="14" />{:else}<Icon
-									name="check"
-									size="14"
-								/>{/if}</span
-						>
-					</button>
+					/>
 				{/if}
 			</div>
 		</div>

@@ -3,10 +3,16 @@
  * when it is provably stale and safe:
  *   - `is_anonymous = 1`, and
  *   - every session is expired by ≥ 30 days (no session still active), and
- *   - no draft references it (`created_by` or inside the `participants` JSON).
+ *   - no draft references it (`created_by` or inside the `participants` JSON),
+ *     and
+ *   - no friendship or presence row references it (F5-5), so a stale anonymous
+ *     user that somehow holds either is retained rather than swept (the
+ *     `friendships`/`presence` FKs cascade on delete, but the guard keeps the
+ *     decision explicit and never removes another account's friend edge).
  *
- * Deletion cascades to `session` and `account` via their `ON DELETE CASCADE`
- * FKs. Batched because D1 caps a statement at 100 bound params (100 ids/delete).
+ * Deletion cascades to `session`, `account`, `friendships` and `presence` via
+ * their `ON DELETE CASCADE` FKs. Batched because D1 caps a statement at 100
+ * bound params (100 ids/delete).
  *
  * Plain TS: takes the D1 binding directly, no runtime-only imports.
  */
@@ -30,6 +36,13 @@ export async function sweepAnonymousUsers(env: Env): Promise<number> {
 			      SELECT 1 FROM drafts d
 			       WHERE d.created_by = u.id
 			          OR d.participants LIKE '%"' || u.id || '"%'
+			    )
+			    AND NOT EXISTS (
+			      SELECT 1 FROM friendships f
+			       WHERE f.requester_id = u.id OR f.addressee_id = u.id
+			    )
+			    AND NOT EXISTS (
+			      SELECT 1 FROM presence p WHERE p.user_id = u.id
 			    )`
 		)
 		.bind(cutoff)

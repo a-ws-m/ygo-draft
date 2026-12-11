@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import type { DraftInit, DraftState, EngineCard } from './draft-engine.ts';
+import { applyAction, init } from './draft-engine.ts';
+
+function cards(count: number, from = 0): EngineCard[] {
+	return Array.from({ length: count }, (_, i) => ({ id: 1000 + from + i, index: from + i }));
+}
+
+const base: Omit<DraftInit, 'draftMethod'> = {
+	draftId: 'd1',
+	participants: ['a', 'b'],
+	numberOfPlayers: 2,
+	numberOfPiles: 3,
+	packSize: 2,
+	draftedDeckSize: 5
+};
+
+const snapshot = (s: DraftState) => JSON.stringify(s);
+
+describe('winston', () => {
+	it('advances on a legal pick and rejects a wrong player without mutating', () => {
+		const s = init({ ...base, draftMethod: 'winston' }, cards(3));
+		expect(s.piles.map((p) => p.length)).toEqual([1, 1, 1]);
+		expect(s.deck).toHaveLength(0);
+
+		const before = snapshot(s);
+		expect(applyAction(s, { action: 'pick' }, 'b')).toEqual({ ok: false, error: 'Not your turn' });
+		expect(snapshot(s)).toBe(before);
+
+		const res = applyAction(s, { action: 'pick' }, 'a');
+		expect(res.ok).toBe(true);
+		expect(s.draftedDecks[0]).toHaveLength(1);
+		expect(s.currentPlayer).toBe(1);
+	});
+
+	it('reaches finished when the last pile is taken', () => {
+		const s = init({ ...base, draftMethod: 'winston' }, cards(3));
+		applyAction(s, { action: 'pick' }, 'a');
+		applyAction(s, { action: 'pick' }, 'b');
+		expect(s.finished).toBe(false);
+
+		const res = applyAction(s, { action: 'pick' }, 'a');
+		expect(res.ok).toBe(true);
+		expect(s.finished).toBe(true);
+		expect(res.ok && res.events.some((e) => e.event === 'draft-finished')).toBe(true);
+	});
+});
+
+describe('rochester', () => {
+	it('advances, rejects a repeat pick and a bad index, and reaches finished', () => {
+		const s = init({ ...base, draftMethod: 'rochester' }, cards(8));
+		expect(s.rounds).toHaveLength(2);
+		expect(s.rounds[0].map((p) => p.length)).toEqual([2, 2]);
+
+		const card0 = s.rounds[0][0][0].index;
+		const res = applyAction(s, { action: 'pick', cardIndex: card0 }, 'a');
+		expect(res.ok).toBe(true);
+		expect(s.draftedDecks[0]).toHaveLength(1);
+
+		const before = snapshot(s);
+		expect(applyAction(s, { action: 'pick', cardIndex: card0 }, 'a')).toEqual({
+			ok: false,
+			error: 'You have already selected this turn'
+		});
+		expect(applyAction(s, { action: 'pick', cardIndex: 9999 }, 'b')).toEqual({
+			ok: false,
+			error: 'Card is not in your current pack'
+		});
+		expect(snapshot(s)).toBe(before);
+
+		let guard = 0;
+		while (!s.finished && guard++ < 100) {
+			for (const p of [0, 1]) {
+				if (s.finished) break;
+				const pack = s.rounds[s.currentRound][s.currentPackIndex[p]];
+				if (pack.length > 0)
+					applyAction(s, { action: 'pick', cardIndex: pack[0].index }, base.participants[p]);
+			}
+		}
+		expect(s.finished).toBe(true);
+		expect(s.draftedDecks[0]).toHaveLength(4);
+		expect(s.draftedDecks[1]).toHaveLength(4);
+	});
+});
+
+describe('grid', () => {
+	it('advances, rejects illegal selections without mutating, and reaches finished', () => {
+		const s = init({ ...base, draftMethod: 'grid', draftedDeckSize: 20 }, cards(9));
+		expect(s.grid).toHaveLength(3);
+		expect(s.grid.flat().filter(Boolean)).toHaveLength(9);
+		expect(s.deck).toHaveLength(0);
+
+		const before = snapshot(s);
+		expect(applyAction(s, { action: 'grid-select', selectionType: 'row', index: 0 }, 'b')).toEqual({
+			ok: false,
+			error: 'Not your turn'
+		});
+		expect(applyAction(s, { action: 'grid-select', selectionType: 'row', index: 9 }, 'a')).toEqual({
+			ok: false,
+			error: 'Selection out of range'
+		});
+		expect(applyAction(s, { action: 'grid-select', selectionType: 'row' }, 'a')).toEqual({
+			ok: false,
+			error: 'Invalid grid selection'
+		});
+		expect(snapshot(s)).toBe(before);
+
+		const res = applyAction(s, { action: 'grid-select', selectionType: 'row', index: 0 }, 'a');
+		expect(res.ok).toBe(true);
+		expect(s.draftedDecks[0]).toHaveLength(3);
+		expect(s.currentPlayer).toBe(1);
+
+		applyAction(s, { action: 'grid-select', selectionType: 'row', index: 1 }, 'b');
+		const last = applyAction(s, { action: 'grid-select', selectionType: 'row', index: 2 }, 'a');
+		expect(last.ok).toBe(true);
+		expect(s.finished).toBe(true);
+		expect(s.draftedDecks[0]).toHaveLength(6);
+	});
+});

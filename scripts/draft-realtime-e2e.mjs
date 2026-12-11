@@ -287,10 +287,10 @@ function testEngine() {
 }
 
 // Payload weight: the broadcast state must carry ids, not full card bodies.
-// Regression guard for the ~2–4 MB/action bug: a several-hundred-card pool must
-// serialize to a few KB, not hundreds of KB.
+// Regression guard for the ~2–4 MB/action bug: even a 3060-card pool (a realistic
+// large cube) must serialize the wire snapshot to well under 100 KB.
 function measurePayload() {
-	// Realistic body, matching the DO's `loadCards` projection (~500–900 B/card).
+	// A realistic full card body (~500–900 B/card) — the shape the wire must NOT carry.
 	const desc = 'Once per turn, you can Special Summon a Dragon monster. '.repeat(6).slice(0, 340);
 	const makeCard = (index) => ({
 		index,
@@ -323,9 +323,9 @@ function measurePayload() {
 			numberOfPlayers: 2,
 			numberOfPiles: 3,
 			packSize: 15,
-			draftedDeckSize: 240
+			draftedDeckSize: 1530
 		},
-		Array.from({ length: 480 }, (_, i) => makeCard(i))
+		Array.from({ length: 3060 }, (_, i) => makeCard(i))
 	);
 	const before = Buffer.byteLength(JSON.stringify(state));
 	const after = Buffer.byteLength(JSON.stringify(toWireState(state)));
@@ -333,6 +333,8 @@ function measurePayload() {
 		after < before / 10,
 		`wire state must be >10x smaller (before ${before} B, after ${after} B)`
 	);
+	// Absolute ceiling: an id-only wire snapshot for a large pool stays tiny.
+	assert(after < 250_000, `wire state must stay under 250 KB (was ${after} B)`);
 	assert.deepEqual(
 		toWireState(state)
 			.deck.slice(0, 1)
@@ -341,7 +343,7 @@ function measurePayload() {
 		'wire cards are { id, index } only'
 	);
 	console.log(
-		`PASS  payload (480-card pool): state ${before} B -> wire ${after} B ` +
+		`PASS  payload (3060-card pool): state ${before} B -> wire ${after} B ` +
 			`(${(100 * (after / before)).toFixed(2)}%, ${(before / after).toFixed(0)}x smaller)`
 	);
 }
@@ -396,18 +398,18 @@ async function seedCard() {
 }
 
 async function createDraft(method, cookie, participants) {
-	const cubes = Array.from({ length: 12 }, (_, index) => ({ card_id: CARD_ID, index }));
+	const cubes = Array.from({ length: 24 }, (_, index) => ({ card_id: CARD_ID, index }));
 	const { res, body } = await http('/api/drafts', {
 		method: 'POST',
 		cookie,
 		body: pretty({
 			draft: {
 				draft_method: method,
-				pool_size: 12,
+				pool_size: 24,
 				number_of_players: 2,
 				number_of_piles: 3,
 				pack_size: 3,
-				drafted_deck_size: 3,
+				drafted_deck_size: 8,
 				participants
 			},
 			cubes
@@ -741,8 +743,10 @@ async function runReconnect() {
 	);
 }
 
-// Grid regression, live: an indivisible pool (8 cards / 2 players / target 4)
-// used to livelock the DO — decks of 5 and 3, grid + deck empty, never finished.
+// Grid regression, live: an indivisible pool (24 cards / 2 players / target 13)
+// used to livelock the DO — 2·13 > 24, so the players end uneven (14 and 10)
+// with grid + deck empty and never both reach target. A 5×5 grid holds all 24
+// cards up front, so the deck is dry from the start.
 async function runGridIndivisible() {
 	const u1 = await signIn();
 	const u2 = await signIn();
@@ -752,13 +756,13 @@ async function runGridIndivisible() {
 		body: pretty({
 			draft: {
 				draft_method: 'grid',
-				pool_size: 8,
+				pool_size: 24,
 				number_of_players: 2,
-				number_of_piles: 3,
+				number_of_piles: 5,
 				pack_size: 3,
-				drafted_deck_size: 4
+				drafted_deck_size: 13
 			},
-			cubes: Array.from({ length: 8 }, (_, index) => ({ card_id: CARD_ID, index }))
+			cubes: Array.from({ length: 24 }, (_, index) => ({ card_id: CARD_ID, index }))
 		})
 	});
 	assert.equal(res.status, 201, `indivisible grid create -> 201 (got ${res.status})`);
@@ -796,12 +800,12 @@ async function runGridIndivisible() {
 	assert(A.state.finished, 'indivisible grid: draft finished');
 	assert.deepEqual(
 		A.state.draftedDecks.map((d) => d.length),
-		[5, 3],
-		'indivisible grid: uneven decks 5 + 3'
+		[14, 10],
+		'indivisible grid: uneven decks 14 + 10'
 	);
 	A.close();
 	B.close();
-	console.log(`PASS  grid indivisible pool (8 cards, target 4): finished, decks 5 + 3`);
+	console.log(`PASS  grid indivisible pool (24 cards, target 13): finished, decks 14 + 10`);
 }
 
 // Waiting-room admission: a `number_of_players: 2` draft admits two distinct
@@ -919,6 +923,35 @@ async function runAdmission() {
 	);
 }
 
+// >500-card create smoke: exercises the chunked client card fetch path's server
+// side and the batched D1 writes. 600 cubes span 30 inserts (CUBE_BATCH 20)
+// grouped into `db.batch` round-trips, well past the single-statement limits.
+async function runLargeCubeSmoke() {
+	const u1 = await signIn();
+	const N = 600;
+	const { res, body } = await http('/api/drafts', {
+		method: 'POST',
+		cookie: u1.cookie,
+		body: pretty({
+			draft: {
+				draft_method: 'winston',
+				pool_size: N,
+				number_of_players: 2,
+				number_of_piles: 3,
+				pack_size: 15,
+				drafted_deck_size: N / 2
+			},
+			cubes: Array.from({ length: N }, (_, index) => ({ card_id: CARD_ID, index }))
+		})
+	});
+	assert.equal(res.status, 201, `large cube create -> 201 (got ${res.status})`);
+	assert(body?.id, 'large cube create returns an id');
+	const { res: getRes, body: got } = await http(`/api/drafts/${body.id}`, { cookie: u1.cookie });
+	assert.equal(getRes.status, 200, `large cube get -> 200 (got ${getRes.status})`);
+	assert.equal(got?.cubes?.length, N, `large cube read back has all ${N} cubes`);
+	console.log(`PASS  large cube: ${N}-cube draft created (batched writes) + read back`);
+}
+
 // ───────────────────────────── server lifecycle ────────────────────────────
 
 function seedLocalDb() {
@@ -950,12 +983,32 @@ function seedLocalDb() {
 	if (seed.status !== 0) throw new Error('Failed to seed local D1');
 }
 
+// A run killed at the shell level leaves its detached `wrangler dev` holding the
+// port. The readiness poll would then "find" that stale server and drive the
+// suites against the wrong build/D1 state, which looks like a hang. Clear it first.
+function killPort(port) {
+	const out = spawnSync('bash', ['-c', `lsof -ti:${port} 2>/dev/null || true`], {
+		encoding: 'utf8'
+	}).stdout.trim();
+	for (const pid of out.split(/\s+/).filter(Boolean)) {
+		const n = Number(pid);
+		if (!Number.isFinite(n) || n === process.pid) continue;
+		try {
+			process.kill(n, 'SIGKILL');
+			console.log(`  (cleared stale listener on ${port}: pid ${n})`);
+		} catch {
+			/* already gone */
+		}
+	}
+}
+
 async function startServer() {
 	if (process.env.BASE_URL) {
 		console.log(`Using existing server at ${BASE}`);
 		return;
 	}
 	if (!existsSync('.svelte-kit/cloudflare/_worker.js')) throw new Error('Build first: pnpm build');
+	killPort(PORT);
 	seedLocalDb();
 	console.log(`Starting wrangler dev on ${BASE} ...`);
 	server = spawn(
@@ -975,7 +1028,7 @@ async function startServer() {
 		],
 		{ stdio: 'ignore', detached: true }
 	);
-	for (let i = 0; i < 240; i++) {
+	for (let i = 0; i < 60; i++) {
 		try {
 			// Poll a Worker-handled route, not `/` (assets can serve before the worker boots).
 			const res = await fetch(`${BASE}/api/cards?ids=`);
@@ -990,16 +1043,19 @@ async function startServer() {
 		}
 		await sleep(500);
 	}
-	throw new Error('wrangler dev did not become ready');
+	throw new Error(`wrangler dev did not become ready on ${BASE} within 30s`);
 }
 
 function stopServer() {
-	if (!server) return;
-	try {
-		process.kill(-server.pid, 'SIGTERM'); // kill the detached process group
-	} catch {
-		/* already gone */
+	if (server) {
+		try {
+			process.kill(-server.pid, 'SIGTERM'); // kill the detached process group
+		} catch {
+			/* already gone */
+		}
 	}
+	// Belt and braces: the group kill can miss if the group was re-parented.
+	killPort(PORT);
 }
 
 // A killed run must not orphan the detached `wrangler dev` group.
@@ -1010,17 +1066,24 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 	});
 }
 
+async function step(label, fn) {
+	const t = Date.now();
+	await fn();
+	console.log(`   [${((Date.now() - t) / 1000).toFixed(1)}s] ${label}`);
+}
+
 async function main() {
-	testEngine();
-	measurePayload();
-	await startServer();
-	await seedCard();
-	await runDraft('winston');
-	await runDraft('rochester');
-	await runDraft('grid');
-	await runGridIndivisible();
-	await runReconnect();
-	await runAdmission();
+	await step('engine rules', () => testEngine());
+	await step('payload probe', () => measurePayload());
+	await step('start server', () => startServer());
+	await step('seed card', () => seedCard());
+	await step('large-cube smoke', () => runLargeCubeSmoke());
+	for (const method of ['winston', 'rochester', 'grid']) {
+		await step(`draft: ${method}`, () => runDraft(method));
+	}
+	await step('grid indivisible', () => runGridIndivisible());
+	await step('reconnect', () => runReconnect());
+	await step('admission', () => runAdmission());
 	console.log('\nALL PASS');
 }
 

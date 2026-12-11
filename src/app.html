@@ -4,29 +4,34 @@
 		<meta charset="utf-8" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<meta name="author" content="Alex Moriarty" />
-		<meta
-			name="description"
-			content="Create and participate in custom Yu-Gi-Oh! card drafts with your friends. Upload your cube, configure draft settings, and draft in real-time."
-		/>
-		<meta
-			name="keywords"
-			content="Yu-Gi-Oh!, YGO, card game, draft, custom cube, online draft, multiplayer, real-time drafting"
-		/>
 
-		<!-- OpenGraph Metadata -->
-		<meta property="og:title" content="YGO Draft - Custom Yu-Gi-Oh! Draft Experience" />
-		<meta
-			property="og:description"
-			content="Create and participate in custom Yu-Gi-Oh! card drafts with your friends. Upload your cube, configure draft settings, and draft in real-time."
+		<!-- F6: warm the card-image origin (R2 custom domain) so the LCP tile
+		     images don't pay TLS/DNS setup. -->
+		<link rel="preconnect" href="https://img.ygo.moriarty-media.uk" crossorigin />
+		<link rel="dns-prefetch" href="https://img.ygo.moriarty-media.uk" />
+
+		<!-- F1: preload the self-hosted display faces. Defined now, applied in F2. -->
+		<link
+			rel="preload"
+			href="%sveltekit.assets%/fonts/fraunces-latin.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin="anonymous"
 		/>
-		<meta property="og:url" content="https://a-ws-m.github.io/ygo-draft/" />
-		<meta property="og:type" content="website" />
-		<meta property="og:image" content="https://a-ws-m.github.io/ygo-draft/ygo-draft-banner.png" />
-		<meta property="og:image:width" content="1024" />
-		<meta property="og:image:height" content="1024" />
-		<meta property="og:image:type" content="image/png" />
-		<meta property="og:image:alt" content="A deck of cards with a question mark on the back" />
+		<link
+			rel="preload"
+			href="%sveltekit.assets%/fonts/commissioner-latin.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin="anonymous"
+		/>
+		<link
+			rel="preload"
+			href="%sveltekit.assets%/fonts/azeret-mono-500-latin.woff2"
+			as="font"
+			type="font/woff2"
+			crossorigin="anonymous"
+		/>
 
 		%sveltekit.head%
 	</head>

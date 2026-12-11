@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import * as api from '#lib/api/index.ts';
 	import {
 		applyState,
@@ -17,6 +17,15 @@
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import Icon from '#lib/components/Icon.svelte';
+	import Alert from '#lib/ui/Alert.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import Card from '#lib/ui/Card.svelte';
+	import Input from '#lib/ui/Input.svelte';
+	import Join from '#lib/ui/Join.svelte';
+	import Loading from '#lib/ui/Loading.svelte';
+	import Modal from '#lib/ui/Modal.svelte';
+	import SeatBadge from '#lib/ui/SeatBadge.svelte';
 
 	let draftId = $state('');
 	let isLoading = $state(true);
@@ -119,13 +128,12 @@
 			});
 
 			// The DO broadcasts card ids only; load the pool's cards so `applyState`
-			// can rebuild the full objects the views render. Chunk under the
-			// `/api/cards` per-request cap (500).
+			// can rebuild the full objects the views render. `api.getCards` chunks
+			// the ids under the `/api/cards` per-request cap internally.
 			const ids = [
 				...new Set(cubes.map((c) => c.card_id).filter((id): id is number => id != null))
 			];
-			for (let i = 0; i < ids.length; i += 500)
-				hydrateCards(await api.getCards(ids.slice(i, i + 500)));
+			hydrateCards(await api.getCards(ids));
 		} catch (error) {
 			console.error('Error loading draft:', error);
 			loadError = error instanceof Error ? error.message : String(error);
@@ -256,12 +264,14 @@
 		await connectSocket();
 	}
 
-	onMount(async () => {
-		if (authStore.session) {
-			await setupDraft();
-		} else {
-			isLoading = false;
-		}
+	// Children render before auth resolves now (the layout no longer gates on
+	// auth), so wire the draft up once the session is known.
+	let initialized = false;
+	$effect(() => {
+		if (authStore.loading || initialized) return;
+		initialized = true;
+		if (authStore.session) setupDraft();
+		else isLoading = false;
 	});
 
 	function closeSocket() {
@@ -306,250 +316,260 @@
 <svelte:head>
 	<title>YGO Draft Room {draftId}</title>
 	<meta name="description" content="Create your custom Yu-Gi-Oh! draft experience." />
+	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <svelte:window onbeforeunload={handleBeforeUnload} onunload={handleUnload} />
 
 <RulesModal bind:isOpen={showRulesModal} draftMethod={draftStore.store.draftMethod || 'winston'} />
 
-{#if showStartAnyway}
-	<div class="modal modal-open">
-		<div class="modal-box">
-			<h3 class="text-lg font-semibold">
-				Start with {draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers} players?
-			</h3>
-			<p class="py-4">
-				Only the {draftStore.store.connectedUsers} players in the room will draft. Anyone who joins later
-				will watch.
-			</p>
-			<div class="modal-action">
-				<button class="btn" onclick={() => (showStartAnyway = false)}>Cancel</button>
-				<button class="btn btn-warning" onclick={startDraft} data-testid="start-anyway-confirm">
-					Start Draft
-				</button>
-			</div>
-		</div>
-		<div class="modal-backdrop" role="presentation" onclick={() => (showStartAnyway = false)}></div>
-	</div>
-{/if}
+<Modal
+	bind:open={showStartAnyway}
+	title="Start with {draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers} players?"
+>
+	<p>
+		Only the {draftStore.store.connectedUsers} players in the room will draft. Anyone who joins later
+		will watch.
+	</p>
+	{#snippet footer()}
+		<Button variant="ghost" onclick={() => (showStartAnyway = false)}>Cancel</Button>
+		<Button variant="warning" onclick={startDraft} data-testid="start-anyway-confirm">
+			Start Draft
+		</Button>
+	{/snippet}
+</Modal>
 
 {#if authStore.session && !isLoading && import.meta.env.VITE_E2E}
 	<span hidden data-testid="wire-state">{wireState}</span>
 {/if}
 
 {#if socketDown}
-	<div class="alert alert-warning m-4 py-2 text-sm shadow" data-testid="reconnecting" role="status">
-		<span class="loading loading-spinner loading-xs"></span>
-		<span class="ml-2">Reconnecting…</span>
-	</div>
+	<Alert
+		variant="warning"
+		icon="loader"
+		class="m-gutter-md"
+		data-testid="reconnecting"
+		role="status"
+	>
+		Reconnecting…
+	</Alert>
 {/if}
 
-<div class="bg-base-200 min-h-screen">
+<div class="bg-surface min-h-screen">
 	{#if isLoading}
-		<div class="flex items-center justify-center p-8">
-			<span class="loading loading-spinner loading-lg text-primary"></span>
-			<p class="ml-3">Loading draft data...</p>
+		<div class="p-gutter-xl flex items-center justify-center">
+			<Loading size="lg" label="Loading draft data…" />
 		</div>
 	{:else if loadError && loadError !== 'You must be logged in to participate in a draft.'}
-		<div class="alert alert-error m-4 shadow-lg" role="alert">
-			<div class="flex-none">
-				<Icon name="x-circle" class="h-6 w-6 shrink-0 stroke-current" />
-			</div>
-			<div>
-				<span class="font-bold">Error:</span>
-				<span>{loadError}</span>
-			</div>
-			<button class="btn btn-error btn-sm" onclick={loadDraftData}> Retry </button>
+		<div class="p-gutter-md">
+			<Alert variant="error" icon="x-circle" class="mx-auto max-w-2xl">
+				<div class="gap-gutter-md flex flex-wrap items-center">
+					<span><strong class="font-semibold">Error:</strong> {loadError}</span>
+					<Button variant="danger" size="sm" onclick={loadDraftData}>Retry</Button>
+				</div>
+			</Alert>
 		</div>
 	{:else if !authStore.session}
-		<div class="card bg-base-200 m-6 shadow-xl">
-			<div class="card-body">
-				<h1 class="card-title text-3xl">Draft Room: {draftId}</h1>
-				<p class="text-xl">Please login to join this draft</p>
+		<Card class="m-gutter-lg mx-auto max-w-lg">
+			<div class="gap-gutter-md flex flex-col">
+				<h1 class="font-display text-headline-md text-on-surface">Draft Room: {draftId}</h1>
+				<p class="font-body text-body-lg text-on-surface-variant">
+					Please login to join this draft
+				</p>
 				<LoginPrompt onLogin={handleLogin} />
 			</div>
-		</div>
+		</Card>
 	{:else if !draftStore.store.draftStarted}
-		<div class="hero">
-			<div class="hero-content text-center">
-				<div class="max-w-3xl">
-					<h1 class="text-primary mb-4 text-5xl font-bold">Draft Waiting Room</h1>
-					<span hidden data-testid="draft-ready"
-						>{draftStore.store.draftReady ? 'ready' : 'waiting'}</span
-					>
-					<p class="text-base-content mb-8 text-xl">Waiting for draft to start...</p>
+		<div class="px-page-margin py-section mx-auto flex max-w-3xl flex-col items-center text-center">
+			<h1 class="font-display text-headline-lg text-on-surface mb-gutter-sm">Draft Waiting Room</h1>
+			<span hidden data-testid="draft-ready"
+				>{draftStore.store.draftReady ? 'ready' : 'waiting'}</span
+			>
+			<p class="font-body text-body-lg text-on-surface-variant mb-section">
+				Waiting for draft to start…
+			</p>
 
-					<div class="alert alert-info mx-auto mb-8 max-w-xl">
-						<div class="flex-none">
-							<Icon name="info" />
+			<Alert
+				variant="info"
+				title="Share this link to invite other players"
+				class="mb-section w-full max-w-xl text-left"
+			>
+				<Join class="mt-gutter-xs w-full">
+					<Input
+						readonly
+						value={shareableUrl}
+						class="font-brand-mono text-mono-sm min-w-0 flex-1"
+					/>
+					<Button variant="primary" icon="clipboard" onclick={copyShareableLink}>
+						{linkCopied ? 'Copied!' : 'Copy'}
+					</Button>
+				</Join>
+			</Alert>
+
+			<div class="gap-gutter-md flex w-full max-w-xl flex-col items-center">
+				<Card class="w-full">
+					<div class="gap-gutter-md flex flex-col">
+						<div class="flex items-center justify-between">
+							<span
+								class="gap-gutter-sm font-display text-title-lg text-on-surface flex items-center"
+							>
+								<Icon name="users" size="20" />
+								Players
+							</span>
+							<Badge variant="secondary" data-testid="presence-count">
+								{draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers}
+							</Badge>
 						</div>
-						<div class="w-full flex-col">
-							<span class="font-medium">Share this link to invite other players:</span>
-							<div class="mt-2 flex w-full items-center">
-								<div class="join w-full">
-									<input
-										readonly
-										type="text"
-										value={shareableUrl}
-										class="join-item w-full flex-1 truncate px-4 py-2 font-mono text-sm"
+
+						<ul class="gap-gutter-sm flex flex-col">
+							{#each Array(draftStore.store.numberOfPlayers) as _, seat (seat)}
+								{@const user = draftStore.store.presenceUsers[seat]}
+								<li
+									class={[
+										'rounded-base gap-gutter-sm px-gutter-sm py-gutter-xs flex items-center border',
+										user
+											? 'border-outline-variant bg-surface-low'
+											: 'border-outline bg-surface-low border-dashed'
+									]}
+								>
+									<SeatBadge
+										n={seat + 1}
+										variant={user?.id === authStore.session?.user?.id
+											? 'you'
+											: user?.id === creatorId
+												? 'secondary'
+												: 'primary'}
+										label="Seat {seat + 1}"
 									/>
-									<button
-										class="btn join-item btn-primary whitespace-nowrap"
-										onclick={copyShareableLink}
-									>
-										{linkCopied ? 'Copied!' : 'Copy'}
-										<span class="ml-1">
-											<Icon name="clipboard" size="16" />
-										</span>
-									</button>
-								</div>
-							</div>
-						</div>
+									<span class="gap-gutter-sm text-body-md flex flex-1 items-center text-left">
+										<span
+											class={[
+												'h-2.5 w-2.5 shrink-0 rounded-full',
+												user ? 'bg-secondary' : 'bg-surface-highest'
+											]}
+										></span>
+										{#if user}
+											<span class="font-body text-on-surface">{user.name}</span>
+										{:else}
+											<span class="font-body text-on-surface-variant">Waiting for a player…</span>
+										{/if}
+									</span>
+									{#if user?.id === authStore.session?.user?.id}
+										<Badge variant="primary" size="sm">You</Badge>
+									{/if}
+									{#if user?.id === creatorId}
+										<Badge variant="neutral" size="sm">Host</Badge>
+									{/if}
+								</li>
+							{/each}
+						</ul>
 					</div>
+				</Card>
 
-					<div class="flex w-full flex-col items-center justify-center gap-4">
-						<div class="card bg-base-200 mx-auto w-full max-w-xl shadow-lg">
-							<div class="card-body">
-								<h2 class="card-title flex items-center justify-between">
-									<span class="flex items-center">
-										<span class="mr-2"><Icon name="users" size="20" /></span>
-										Players
-									</span>
-									<span class="badge badge-secondary" data-testid="presence-count">
-										{draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers}
-									</span>
-								</h2>
-
-								<ul class="mt-2 flex flex-col gap-2">
-									{#each Array(draftStore.store.numberOfPlayers) as _, seat (seat)}
-										{@const user = draftStore.store.presenceUsers[seat]}
-										<li class="bg-base-100 rounded-box flex items-center gap-3 px-3 py-2">
-											<span
-												class="h-2.5 w-2.5 shrink-0 rounded-full {user
-													? 'bg-success'
-													: 'bg-base-300'}"
-											></span>
-											{#if user}
-												<span class="flex-1 text-left">{user.name}</span>
-												{#if user.id === authStore.session?.user?.id}
-													<span class="badge badge-primary badge-sm">You</span>
-												{/if}
-												{#if user.id === creatorId}
-													<span class="badge badge-ghost badge-sm">Host</span>
-												{/if}
-											{:else}
-												<span class="text-base-content/60 flex-1 text-left"
-													>Waiting for a player…</span
-												>
-											{/if}
-										</li>
-									{/each}
-								</ul>
-							</div>
-						</div>
-
-						{#if draftStore.store.draftReady && isCreator}
-							<button
-								class="btn btn-primary btn-lg mt-2 w-64"
-								onclick={startDraft}
-								data-testid="start-draft"
-							>
-								<span class="flex items-center justify-center">
-									Start Draft
-									<span class="ml-2">
-										<Icon name="play-circle" size="20" />
-									</span>
-								</span>
-							</button>
-						{:else if draftStore.store.draftReady}
-							<div class="alert alert-success w-full max-w-xl text-center">
-								<div class="flex-none">
-									<Icon name="check-circle" />
-								</div>
-								<span>All players have joined! Waiting for host to start the draft...</span>
-							</div>
-						{:else if isCreator && draftStore.store.connectedUsers >= 2}
-							<button
-								class="btn btn-warning mt-2 w-72"
-								onclick={() => (showStartAnyway = true)}
-								data-testid="start-anyway"
-							>
-								Start now with {draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers} players
-							</button>
-						{:else}
-							<div class="alert alert-warning w-full max-w-xl text-center">
-								<div class="flex-none">
-									<Icon name="alert-circle" />
-								</div>
-								<span>Waiting for more players to join...</span>
-							</div>
-						{/if}
-					</div>
-				</div>
+				{#if draftStore.store.draftReady && isCreator}
+					<Button
+						variant="primary"
+						size="lg"
+						icon="play-circle"
+						onclick={startDraft}
+						data-testid="start-draft"
+						class="w-64"
+					>
+						Start Draft
+					</Button>
+				{:else if draftStore.store.draftReady}
+					<Alert variant="success" class="w-full text-left">
+						All players have joined! Waiting for host to start the draft…
+					</Alert>
+				{:else if isCreator && draftStore.store.connectedUsers >= 2}
+					<Button
+						variant="warning"
+						onclick={() => (showStartAnyway = true)}
+						data-testid="start-anyway"
+						class="w-full"
+					>
+						Start now with {draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers} players
+					</Button>
+				{:else}
+					<Alert variant="warning" class="w-full text-left">Waiting for more players to join…</Alert
+					>
+				{/if}
 			</div>
 		</div>
 	{:else}
-		<div class="navbar bg-base-200 shadow-md">
-			<div class="navbar-start">
-				<p class="text-lg">Draft ID: {draftId}</p>
-			</div>
-			<div class="navbar-end">
+		<header
+			class="border-ink bg-surface gap-gutter-md px-gutter-md py-gutter-sm flex items-center justify-between border-b-2"
+		>
+			<p class="font-body text-body-md text-on-surface">Draft ID: {draftId}</p>
+			<div class="gap-gutter-sm flex items-center">
 				{#if isSpectator}
-					<div class="badge badge-warning badge-lg mr-2 gap-1" data-testid="spectating">
+					<Badge variant="warning" size="lg" data-testid="spectating">
 						<Icon name="users" size="14" />
 						Spectating
-					</div>
+					</Badge>
 				{/if}
-				<button class="btn btn-ghost btn-sm" onclick={toggleRulesModal}>
+				<Button
+					variant="ghost"
+					size="sm"
+					icon="help-circle"
+					iconPosition="trailing"
+					onclick={toggleRulesModal}
+				>
 					Rules
-					<span class="ml-1">
-						<Icon name="help-circle" size="16" />
-					</span>
-				</button>
-				<div class="badge badge-lg badge-neutral ml-2" data-testid="presence-count">
+				</Button>
+				<Badge variant="neutral" size="lg" data-testid="presence-count">
 					{draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers} Connected
-				</div>
+				</Badge>
 			</div>
-		</div>
+		</header>
 
 		{#if draftStore.store.draftStarted && !draftStore.store.allFinished}
 			{#if isSpectator}
 				<div
-					class="bg-base-200 rounded-box mx-4 mt-4 flex items-center gap-3 px-4 py-3"
+					class="border-outline-variant bg-surface-low rounded-base mx-gutter-md mt-gutter-md gap-gutter-sm px-gutter-md py-gutter-sm flex items-center border"
 					data-testid="turn-banner"
 				>
 					<Icon name="users" size="18" />
-					<span class="font-medium">You're watching this draft. Controls are disabled.</span>
+					<span class="font-body text-body-md font-medium">
+						You're watching this draft. Controls are disabled.
+					</span>
 				</div>
 			{:else if draftStore.store.draftMethod === 'rochester'}
 				<div
-					class="rounded-box mx-4 mt-4 flex items-center gap-3 px-4 py-3 {waitingPlayers.length ===
-						0 ||
-					(myIndex >= 0 && draftStore.store.selectedPlayers.includes(myIndex))
-						? 'bg-base-200'
-						: 'bg-success/15 text-success'}"
+					class={[
+						'rounded-base mx-gutter-md mt-gutter-md gap-gutter-sm px-gutter-md py-gutter-sm flex items-center border',
+						waitingPlayers.length === 0 ||
+						(myIndex >= 0 && draftStore.store.selectedPlayers.includes(myIndex))
+							? 'border-outline-variant bg-surface-low text-on-surface'
+							: 'border-ink bg-secondary-container text-on-secondary-container'
+					]}
 					data-testid="turn-banner"
 				>
 					{#if waitingPlayers.length === 0}
 						<Icon name="clock" size="18" />
-						<span class="font-medium">Waiting for packs to rotate…</span>
+						<span class="font-body text-body-md font-medium">Waiting for packs to rotate…</span>
 					{:else if myIndex >= 0 && !draftStore.store.selectedPlayers.includes(myIndex)}
 						<Icon name="play-circle" size="18" />
-						<span class="font-medium">Your turn — pick a card</span>
+						<span class="font-body text-body-md font-medium">Your turn — pick a card</span>
 					{:else}
 						<Icon name="clock" size="18" />
-						<span class="font-medium">Waiting for {waitingPlayers.join(', ')}…</span>
+						<span class="font-body text-body-md font-medium"
+							>Waiting for {waitingPlayers.join(', ')}…</span
+						>
 					{/if}
 				</div>
 			{:else}
 				<div
-					class="rounded-box mx-4 mt-4 flex items-center gap-3 px-4 py-3 {myTurn
-						? 'bg-success/15 text-success'
-						: 'bg-base-200'}"
+					class={[
+						'rounded-base mx-gutter-md mt-gutter-md gap-gutter-sm px-gutter-md py-gutter-sm flex items-center border',
+						myTurn
+							? 'border-ink bg-secondary-container text-on-secondary-container'
+							: 'border-outline-variant bg-surface-low text-on-surface'
+					]}
 					data-testid="turn-banner"
 				>
 					<Icon name={myTurn ? 'play-circle' : 'clock'} size="18" />
-					<span class="font-medium">
+					<span class="font-body text-body-md font-medium">
 						{myTurn ? 'Your turn' : `Waiting for ${draftStore.playerName(currentPlayerId)}…`}
 					</span>
 				</div>
@@ -561,58 +581,62 @@
 		{#if !draftStore.store.draftStarted}
 			<!-- The "Waiting for Draft to Start" card has been removed -->
 		{:else if draftStore.store.allFinished || (draftStore.store.draftMethod === 'rochester' && draftStore.store.playerFinished)}
-			<div class="flex w-full flex-col items-center gap-6 p-6" data-testid="results">
-				<div class="alert alert-success w-full max-w-2xl">
-					<div class="flex-none">
-						<Icon name="check-circle" />
-					</div>
-					<span>Draft finished — here are everyone's decks.</span>
-				</div>
+			<div
+				class="gap-gutter-lg p-gutter-lg flex w-full flex-col items-center"
+				data-testid="results"
+			>
+				<Alert variant="success" class="w-full max-w-2xl">
+					Draft finished — here are everyone's decks.
+				</Alert>
 
 				{#each draftStore.store.participants as playerId, index (playerId)}
-					<div class="card bg-base-200 w-full shadow-xl md:w-2/3" data-testid="result-deck-{index}">
-						<div class="card-body">
-							<h2 class="card-title flex items-center justify-between">
-								<span class="flex items-center gap-2">
+					<Card class="w-full md:w-2/3" data-testid="result-deck-{index}">
+						<div class="gap-gutter-md flex flex-col">
+							<div class="flex items-center justify-between">
+								<span
+									class="gap-gutter-sm font-display text-title-lg text-on-surface flex items-center"
+								>
 									{draftStore.playerName(playerId)}
 									{#if playerId === draftStore.store.userId}
-										<span class="badge badge-primary badge-sm">You</span>
+										<Badge variant="primary" size="sm">You</Badge>
 									{/if}
 									{#if playerId === creatorId}
-										<span class="badge badge-ghost badge-sm">Host</span>
+										<Badge variant="neutral" size="sm">Host</Badge>
 									{/if}
 								</span>
-								<span class="badge badge-neutral">
+								<Badge variant="neutral">
 									{draftStore.store.draftedDecks[index]?.length ?? 0} cards
-								</span>
-							</h2>
+								</Badge>
+							</div>
 							<CardList
 								cube={draftStore.store.draftedDecks[index] ?? []}
 								showYdkDownload={true}
 								showChart={true}
 							/>
 						</div>
-					</div>
+					</Card>
 				{/each}
 			</div>
 		{:else if draftStore.store.draftMethod === 'winston'}
 			<WinstonDraftView />
 		{:else if draftStore.store.draftMethod === 'rochester'}
-			<div class="flex-1 p-6">
+			<div class="p-gutter-lg">
 				<RochesterDraftView />
 			</div>
 		{:else if draftStore.store.draftMethod === 'grid'}
-			<div class="flex-1 p-6">
+			<div class="p-gutter-lg">
 				<GridDraftView />
 			</div>
 		{:else}
-			<div class="flex w-full flex-row p-4">
-				<div class="card bg-base-200 flex-1 shadow-xl">
-					<div class="card-body">
-						<h2 class="card-title">Unsupported Draft Type</h2>
-						<p>The draft type "{draftStore.store.draftMethod}" is not currently supported.</p>
+			<div class="gap-gutter-md p-gutter-lg flex w-full flex-col md:flex-row">
+				<Card class="flex-1">
+					<div class="gap-gutter-sm flex flex-col">
+						<h2 class="font-display text-title-lg text-on-surface">Unsupported Draft Type</h2>
+						<p class="font-body text-body-md text-on-surface-variant">
+							The draft type "{draftStore.store.draftMethod}" is not currently supported.
+						</p>
 					</div>
-				</div>
+				</Card>
 
 				<CardList cube={draftStore.store.draftedDeck} />
 			</div>

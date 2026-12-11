@@ -63,6 +63,34 @@ export async function signInAnonymous(captchaToken: string) {
 	}
 }
 
+// Sign in with email + password (endpoint isn't bot-guarded, so no captcha).
+export async function signInWithEmail(email: string, password: string) {
+	const { data, error } = await authClient.signIn.email({ email, password });
+	if (error) return { success: false, error };
+	await initializeAuth();
+	return { success: true, data };
+}
+
+// Create a permanent account. This links the current anonymous session (the
+// server migrates its drafts before the anon row is deleted) and triggers the
+// verification email. The Turnstile token rides the `x-captcha-response` header
+// the server's captcha plugin checks on `/sign-up/email`.
+export async function signUpWithEmail(email: string, password: string, captchaToken: string) {
+	const { data, error } = await authClient.signUp.email(
+		{ email, password, name: email },
+		{ headers: { 'x-captcha-response': captchaToken } }
+	);
+	if (error) return { success: false, error };
+	await initializeAuth();
+	return { success: true, data };
+}
+
+// Re-send the verification email for an account that hasn't verified yet.
+export async function resendVerificationEmail(email: string) {
+	const { error } = await authClient.sendVerificationEmail({ email });
+	return { success: !error, error };
+}
+
 // Sign out a user
 export async function signOut() {
 	try {
