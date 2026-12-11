@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import * as api from '$lib/api';
-	import CardList from '$lib/components/CardList.svelte';
-	import RulesModal from '$lib/components/RulesModal.svelte';
-	import LoginPrompt from '$lib/components/LoginPrompt.svelte';
-	import * as draftStore from '$lib/stores/draftStore.svelte';
-	import { store as authStore } from '$lib/stores/authStore.svelte';
+	import * as api from '#lib/api/index.ts';
+	import CardList from '#lib/components/CardList.svelte';
+	import RulesModal from '#lib/components/RulesModal.svelte';
+	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
+	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
+	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import {
 		loadAsyncDraftPack,
 		pickCardInAsyncDraft,
@@ -13,7 +13,7 @@
 		getAsyncDraftDetails,
 		isAsyncDraftCompleted,
 		joinAsyncDraft
-	} from '$lib/utils/asyncDraftManager';
+	} from '#lib/utils/asyncDraftManager.ts';
 	import feather from 'feather-icons';
 
 	// Draft state

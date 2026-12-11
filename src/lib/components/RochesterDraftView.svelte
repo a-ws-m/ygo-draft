@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import * as draftStore from '$lib/stores/draftStore.svelte';
+	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import CardList from './CardList.svelte';
 	import RulesModal from './RulesModal.svelte';
-	import { handleCardSelection } from '$lib/utils/draftManager.svelte';
+	import { handleCardSelection } from '#lib/utils/draftManager.svelte.ts';
 	import FeatherIcon from 'feather-icons';
 
 	// Rules modal state

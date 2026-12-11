@@ -1,7 +1,7 @@
-import { authClient } from '$lib/auth-client';
+import { authClient } from '#lib/auth-client.ts';
 import { goto } from '$app/navigation';
-import { browser } from '$app/environment';
-import { base } from '$app/paths';
+import { browser } from '$app/env';
+import { resolve } from '$app/paths';
 
 // Create a store object instead of individual exported states
 type AuthSession = typeof authClient.$Infer.Session;
@@ -36,11 +36,11 @@ export function savePreviousPath(path: string) {
 // Get the saved path and clear it
 export function getPreviousPath() {
 	if (browser) {
-		const path = localStorage.getItem('previousPath') || base;
+		const path = localStorage.getItem('previousPath') || resolve('');
 		localStorage.removeItem('previousPath');
 		return path;
 	}
-	return base;
+	return resolve('');
 }
 
 // Sign in anonymously with captcha verification. The Turnstile token rides the
@@ -97,7 +97,7 @@ export async function deleteAccount() {
 		store.session = null;
 
 		// Redirect to home page
-		goto(base);
+		goto(resolve(''));
 
 		return { success: true };
 	} catch (error) {

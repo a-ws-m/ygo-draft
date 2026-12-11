@@ -1,5 +1,5 @@
 import { drizzle, type DrizzleD1Database } from 'drizzle-orm/d1';
-import { getRequestEvent } from '$app/server';
+import { env } from 'cloudflare:workers';
 import * as schema from './schema';
 
 export type Db = DrizzleD1Database<typeof schema>;
@@ -10,13 +10,13 @@ export function createDb(d1: D1Database): Db {
 }
 
 /**
- * Resolve the `DB` D1 binding for the current request. Read it from the SvelteKit
- * event, or pass an explicit `platform` (e.g. from a Worker handler). Unlike a TCP
- * connection, the binding is a per-request handle the runtime owns, so it can be used
- * directly for the whole request with no pool to manage.
+ * Resolve the `DB` D1 binding. SvelteKit 3's Cloudflare adapter no longer exposes
+ * Cloudflare bindings on `event.platform`, so read the binding from the
+ * `cloudflare:workers` module instead. Unlike a TCP connection, the binding is a
+ * per-request handle the runtime owns, so it can be used directly for the whole
+ * request with no pool to manage.
  */
-export function getDb(platform?: App.Platform): Db {
-	const d1 = platform?.env?.DB ?? getRequestEvent().platform?.env?.DB;
+export function getDb(d1: D1Database = env.DB): Db {
 	if (!d1) throw new Error('D1 binding "DB" is not available');
 	return createDb(d1);
 }

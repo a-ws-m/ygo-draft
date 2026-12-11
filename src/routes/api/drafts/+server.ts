@@ -1,9 +1,8 @@
-import { json } from '@sveltejs/kit';
 import { and, eq, gte, sql } from 'drizzle-orm';
-import { getDb } from '$lib/server/db';
-import { cubes, drafts } from '$lib/server/db/schema';
-import { fail, toDraft } from '$lib/server/api';
-import type { CreateDraftRequest } from '$lib/api/types';
+import { getDb } from '#lib/server/db/index.ts';
+import { cubes, drafts } from '#lib/server/db/schema.ts';
+import { fail, toDraft } from '#lib/server/api.ts';
+import type { CreateDraftRequest } from '#lib/api/types.ts';
 
 export const prerender = false;
 
@@ -98,5 +97,5 @@ export const POST = async ({ request, locals }) => {
 		return fail(500, 'Failed to create cubes');
 	}
 
-	return json({ id }, { status: 201 });
+	return Response.json({ id }, { status: 201 });
 };

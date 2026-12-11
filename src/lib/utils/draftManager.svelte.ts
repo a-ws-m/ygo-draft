@@ -1,8 +1,8 @@
-import * as draftStore from '$lib/stores/draftStore.svelte';
-import * as api from '$lib/api';
-import type { CardRow } from '$lib/api';
-import { formatCardsFromDatabase } from '$lib/services/cardService';
-import type { DraftAction, DraftCard, DraftState, PresenceUser, WireCard } from '$lib/types';
+import * as draftStore from '#lib/stores/draftStore.svelte.ts';
+import * as api from '#lib/api/index.ts';
+import type { CardRow } from '#lib/api/index.ts';
+import { formatCardsFromDatabase } from '#lib/services/cardService.ts';
+import type { DraftAction, DraftCard, DraftState, PresenceUser, WireCard } from '#lib/types.ts';
 
 /**
  * The `DraftRoom` Durable Object is the single source of truth. This module is

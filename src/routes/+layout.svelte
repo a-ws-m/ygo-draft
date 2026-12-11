@@ -7,14 +7,14 @@
 		subscribeToAuthChanges,
 		signOut,
 		deleteAccount
-	} from '$lib/stores/authStore.svelte';
-	import { base } from '$app/paths';
-	import PrivacyPolicyModal from '$lib/components/PrivacyPolicyModal.svelte';
+	} from '#lib/stores/authStore.svelte.ts';
+	import { resolve } from '$app/paths';
+	import PrivacyPolicyModal from '#lib/components/PrivacyPolicyModal.svelte';
 	import feather from 'feather-icons';
 	import 'tippy.js/animations/shift-away.css';
-	import ThemeChanger from '$lib/components/ThemeChanger.svelte';
-	import { store as themeStore } from '$lib/stores/themeStore.svelte';
-	import { setContentColors } from '$lib/utils/setContentColor.svelte';
+	import ThemeChanger from '#lib/components/ThemeChanger.svelte';
+	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
+	import { setContentColors } from '#lib/utils/setContentColor.svelte.ts';
 
 	let { children } = $props();
 	let showPrivacyPolicy = $state(false);
@@ -56,7 +56,7 @@
 		{#if authStore.session}
 			<header class="navbar bg-base-200 flex items-center shadow">
 				<div class="navbar-start">
-					<a href={`${base}/`} class="btn btn-ghost text-primary font-bold">
+					<a href={resolve(`/`.slice(1))} class="btn btn-ghost text-primary font-bold">
 						<!-- Show home icon on mobile, text on larger screens -->
 						<span class="md:hidden">
 							{@html feather.icons.home.toSvg({ width: '1rem', height: '1rem' })}
@@ -115,9 +115,8 @@
 							class="menu menu-sm dropdown-content bg-base-200 rounded-box z-[1] mt-3 w-52 p-2 shadow"
 							role="menu"
 						>
-							<li role="menuitem">
-								<ThemeChanger />
-							</li>
+							<li role="menuitem"><ThemeChanger /></li>
+
 							<li role="menuitem">
 								<a href="https://github.com/a-ws-m/ygo-draft/issues" target="_blank">
 									<div class="flex items-center">

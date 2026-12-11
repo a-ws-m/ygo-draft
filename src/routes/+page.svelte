@@ -1,7 +1,7 @@
 <script lang="ts">
-	import DraftForm from '$lib/forms/DraftForm.svelte';
-	import CardList from '$lib/components/CardList.svelte';
-	import { store as authStore } from '$lib/stores/authStore.svelte';
+	import DraftForm from '#lib/forms/DraftForm.svelte';
+	import CardList from '#lib/components/CardList.svelte';
+	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 
 	let cube = $state<any[]>([]); // Store the cube data from the form
 	let isAuthenticated = $derived(!!authStore.session);

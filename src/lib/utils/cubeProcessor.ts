@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import { fetchCardData, formatCardsFromDatabase } from '$lib/services/cardService';
+import { fetchCardData, formatCardsFromDatabase } from '#lib/services/cardService.ts';
 
 export async function processCubeFile(file: File): Promise<any[]> {
 	const text = await file.text();

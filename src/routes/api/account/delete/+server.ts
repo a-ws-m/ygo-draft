@@ -1,5 +1,4 @@
-import { json } from '@sveltejs/kit';
-import { auth } from '$lib/server/auth';
+import { auth } from '#lib/server/auth.ts';
 
 /**
  * Self-serve account deletion (GDPR). Anonymous users can also use better-auth's
@@ -11,5 +10,5 @@ export const POST = async ({ request }) => {
 	if (!session) return new Response('Unauthorized', { status: 401 });
 
 	await auth.api.deleteUser({ headers: request.headers, body: {} });
-	return json({ success: true });
+	return Response.json({ success: true });
 };

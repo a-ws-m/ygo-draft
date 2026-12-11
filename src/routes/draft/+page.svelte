@@ -1,21 +1,21 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import * as api from '$lib/api';
+	import * as api from '#lib/api/index.ts';
 	import {
 		applyState,
 		applyPresence,
 		applyEvent,
 		hydrateCards,
 		setActionSender
-	} from '$lib/utils/draftManager.svelte';
-	import CardList from '$lib/components/CardList.svelte';
-	import RochesterDraftView from '$lib/components/RochesterDraftView.svelte';
-	import WinstonDraftView from '$lib/components/WinstonDraftView.svelte';
-	import GridDraftView from '$lib/components/GridDraftView.svelte';
-	import RulesModal from '$lib/components/RulesModal.svelte';
-	import LoginPrompt from '$lib/components/LoginPrompt.svelte';
-	import * as draftStore from '$lib/stores/draftStore.svelte';
-	import { store as authStore } from '$lib/stores/authStore.svelte';
+	} from '#lib/utils/draftManager.svelte.ts';
+	import CardList from '#lib/components/CardList.svelte';
+	import RochesterDraftView from '#lib/components/RochesterDraftView.svelte';
+	import WinstonDraftView from '#lib/components/WinstonDraftView.svelte';
+	import GridDraftView from '#lib/components/GridDraftView.svelte';
+	import RulesModal from '#lib/components/RulesModal.svelte';
+	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
+	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
+	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import feather from 'feather-icons';
 
 	let draftId = $state('');

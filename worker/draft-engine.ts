@@ -1,7 +1,7 @@
 /**
  * Server-side draft engine — the winston/rochester/grid rules from
  * `src/lib/utils/draftStrategies.ts` + `winstonDraftLogic.ts`, decoupled from
- * Svelte `$state`/`$lib/stores/draftStore` into plain TS over a plain state
+ * Svelte `$state`/`#lib/stores/draftStore` into plain TS over a plain state
  * object. It has no runtime imports, so the `DraftRoom` Durable Object (and a
  * Node test) can load it directly.
  *

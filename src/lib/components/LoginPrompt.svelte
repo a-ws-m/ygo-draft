@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { signInAnonymous } from '$lib/stores/authStore.svelte';
-	import { store as themeStore } from '$lib/stores/themeStore.svelte';
-	import PrivacyPolicyModal from '$lib/components/PrivacyPolicyModal.svelte';
+	import { signInAnonymous } from '#lib/stores/authStore.svelte.ts';
+	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
+	import PrivacyPolicyModal from '#lib/components/PrivacyPolicyModal.svelte';
 	import feather from 'feather-icons';
 
 	let { onLogin = undefined }: { onLogin?: () => void } = $props();

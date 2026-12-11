@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { base } from '$app/paths';
-	import { createDraft } from '$lib/utils/draftCreator';
-	import { store as authStore } from '$lib/stores/authStore.svelte';
-	import LoginPrompt from '$lib/components/LoginPrompt.svelte';
-	import RarityDistribution from '$lib/components/RarityDistribution.svelte';
+	import { resolve } from '$app/paths';
+	import { createDraft } from '#lib/utils/draftCreator.ts';
+	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
+	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
+	import RarityDistribution from '#lib/components/RarityDistribution.svelte';
 	import feather from 'feather-icons';
 	import tippy from 'tippy.js';
-	import CardList from '$lib/components/CardList.svelte';
+	import CardList from '#lib/components/CardList.svelte';
 
 	// Define a callback prop for handling cube uploads
 	let { onCubeUploaded }: { onCubeUploaded: (cube: any[]) => void } = $props();
@@ -161,7 +161,7 @@
 		if (cubeFile) {
 			isProcessing = true;
 			errorMessage = '';
-			import('$lib/utils/cubeProcessor').then(({ processCubeFile }) => {
+			import('#lib/utils/cubeProcessor.ts').then(({ processCubeFile }) => {
 				processCubeFile(cubeFile)
 					.then((uploadedCube) => {
 						console.log('Cube file processed successfully.');
@@ -205,7 +205,7 @@
 			if (!selectedCube) throw new Error('Selected cube not found');
 
 			// Fetch the cube file from the static directory
-			const response = await fetch(`${base}/${selectedCube.filename}`);
+			const response = await fetch(resolve(`/${selectedCube.filename}`.slice(1)));
 			if (!response.ok) throw new Error('Failed to fetch the selected cube file');
 
 			// Convert to a File object that our existing processor can handle
@@ -213,7 +213,7 @@
 			const cubeFile = new File([csvText], selectedCube.filename, { type: 'text/csv' });
 
 			// Use the existing processCubeFile function
-			const { processCubeFile } = await import('$lib/utils/cubeProcessor');
+			const { processCubeFile } = await import('#lib/utils/cubeProcessor.ts');
 			const uploadedCube = await processCubeFile(cubeFile);
 
 			console.log('Pre-made cube processed successfully.');
@@ -280,13 +280,11 @@
 			// For Rochester, calculate pool size from drafted deck size
 			if (draftMethod === 'rochester') {
 				poolSize = draftedDeckSize * numberOfPlayers;
-			}
-			// For Grid, calculate pool size based on rounds needed
-			else if (draftMethod === 'grid') {
+			} else if (draftMethod === 'grid') {
+				// For Grid, calculate pool size based on rounds needed
 				poolSize = gridTotalPoolSize;
-			}
-			// For Asynchronous, calculate from deck size and picks per pack
-			else if (draftMethod === 'asynchronous') {
+			} else if (draftMethod === 'asynchronous') {
+				// For Asynchronous, calculate from deck size and picks per pack
 				poolSize = asyncTotalPoolSize;
 			}
 		}
@@ -521,9 +519,9 @@
 
 			// Navigate to the appropriate page based on draft method
 			if (draftMethod === 'asynchronous') {
-				goto(`${base}/async-draft?id=${draftId}`);
+				goto(resolve(`async-draft?id=${draftId}`));
 			} else {
-				goto(`${base}/draft?id=${draftId}`);
+				goto(resolve(`draft?id=${draftId}`));
 			}
 		} catch (error) {
 			console.error('Error starting draft:', error);

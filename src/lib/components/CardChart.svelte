@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import feather from 'feather-icons';
-	import { store as themeStore } from '$lib/stores/themeStore.svelte';
+	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
 	import {
 		Chart,
 		ArcElement,

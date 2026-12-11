@@ -1,5 +1,5 @@
-import * as api from '$lib/api';
-import type { CubeInput, DraftInput } from '$lib/api';
+import * as api from '#lib/api/index.ts';
+import type { CubeInput, DraftInput } from '#lib/api/index.ts';
 
 /**
  * Shuffles an array in place using the Fisher-Yates algorithm.

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import * as draftStore from '$lib/stores/draftStore.svelte';
+	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import CardList from './CardList.svelte';
 	import WinstonPileSelector from './WinstonPileSelector.svelte';
 	import feather from 'feather-icons';
@@ -7,7 +7,7 @@
 		handleAcceptPile,
 		handleDeclineCurrentPile,
 		canPlayerDeclineCurrentOption
-	} from '$lib/utils/draftManager.svelte';
+	} from '#lib/utils/draftManager.svelte.ts';
 
 	// Determine if current user is the active player
 	const isActivePlayer = $derived(

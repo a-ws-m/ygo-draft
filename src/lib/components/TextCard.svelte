@@ -1,5 +1,5 @@
 <script lang="ts">
-	import CardDetails from '$lib/components/CardDetails.svelte';
+	import CardDetails from '#lib/components/CardDetails.svelte';
 	import feather from 'feather-icons';
 
 	// Props using $props rune

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import feather from 'feather-icons';
-	import { store as themeStore } from '$lib/stores/themeStore.svelte';
-	import { setContentColors } from '$lib/utils/setContentColor.svelte';
+	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
+	import { setContentColors } from '#lib/utils/setContentColor.svelte.ts';
 
 	function toggleTheme() {
 		themeStore.useDarkMode = !themeStore.useDarkMode;

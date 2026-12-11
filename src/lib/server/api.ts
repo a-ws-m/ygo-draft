@@ -1,13 +1,13 @@
-import { json } from '@sveltejs/kit';
-import { cards, cubes, drafts } from '$lib/server/db/schema';
-import type { CardRow, CubeRow, DraftRow } from '$lib/api/types';
+import { cards, cubes, drafts } from '#lib/server/db/schema.ts';
+import type { CardRow, CubeRow, DraftRow } from '#lib/api/types.ts';
 
 type DraftSelect = typeof drafts.$inferSelect;
 type CubeSelect = typeof cubes.$inferSelect;
 type CardSelect = typeof cards.$inferSelect;
 
 /** Consistent JSON error shape for every `/api` route. */
-export const fail = (status: number, message: string) => json({ error: message }, { status });
+export const fail = (status: number, message: string) =>
+	Response.json({ error: message }, { status });
 
 /** Drizzle columns are camelCase; the wire DTOs keep the old Supabase snake_case row shape. */
 export const toDraft = (d: DraftSelect): DraftRow => ({

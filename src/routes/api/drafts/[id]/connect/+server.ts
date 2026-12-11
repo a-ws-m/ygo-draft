@@ -1,10 +1,10 @@
-import { env } from '$env/dynamic/private';
-import { json } from '@sveltejs/kit';
+import { LIVE_TICKET_SECRET } from '$app/env/private';
 import { eq } from 'drizzle-orm';
-import { getDb } from '$lib/server/db';
-import { drafts } from '$lib/server/db/schema';
-import { fail } from '$lib/server/api';
-import { signDraftTicket } from '$lib/draft-ticket';
+import { env } from 'cloudflare:workers';
+import { getDb } from '#lib/server/db/index.ts';
+import { drafts } from '#lib/server/db/schema.ts';
+import { fail } from '#lib/server/api.ts';
+import { signDraftTicket } from '#lib/draft-ticket.ts';
 
 export const prerender = false;
 
@@ -20,12 +20,12 @@ export const prerender = false;
  * best-effort mirror of the DO's rule, which re-checks atomically on upgrade and
  * stays authoritative.
  */
-export const GET = async ({ params, locals, platform }) => {
+export const GET = async ({ params, locals }) => {
 	if (!locals.user) return fail(401, 'Unauthorized');
-	const secret = env.LIVE_TICKET_SECRET;
+	const secret = LIVE_TICKET_SECRET;
 	if (!secret) return fail(503, 'Realtime unavailable');
 
-	const db = getDb(platform);
+	const db = getDb();
 	const [draft] = await db.select().from(drafts).where(eq(drafts.id, params.id));
 	if (!draft) return fail(404, 'Draft not found');
 
@@ -33,7 +33,7 @@ export const GET = async ({ params, locals, platform }) => {
 		draft.createdBy === locals.user.id || (draft.participants ?? []).includes(locals.user.id);
 
 	if (draft.status === 'waiting') {
-		const room = platform?.env?.DRAFT_ROOM;
+		const room = env.DRAFT_ROOM;
 		if (!room) return fail(503, 'Realtime unavailable');
 		const connected = await room.getByName(params.id).getPresence();
 		if (!connected.includes(locals.user.id) && connected.length >= (draft.numberOfPlayers ?? 0))
@@ -46,5 +46,5 @@ export const GET = async ({ params, locals, platform }) => {
 		{ draftId: params.id, userId: locals.user.id, expiresAt: Date.now() + 60_000 },
 		secret
 	);
-	return json({ ticket }, { headers: { 'cache-control': 'no-store' } });
+	return Response.json({ ticket }, { headers: { 'cache-control': 'no-store' } });
 };

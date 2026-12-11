@@ -1,8 +1,7 @@
-import { json } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
-import { getDb } from '$lib/server/db';
-import { cubes, drafts } from '$lib/server/db/schema';
-import { fail } from '$lib/server/api';
+import { getDb } from '#lib/server/db/index.ts';
+import { cubes, drafts } from '#lib/server/db/schema.ts';
+import { fail } from '#lib/server/api.ts';
 
 export const prerender = false;
 
@@ -29,5 +28,5 @@ export const POST = async ({ params, request, locals }) => {
 		.returning({ id: cubes.id });
 	if (claimed.length === 0) return fail(409, 'Card already picked');
 
-	return json({ ok: true });
+	return Response.json({ ok: true });
 };

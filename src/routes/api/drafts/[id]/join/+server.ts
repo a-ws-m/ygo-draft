@@ -1,8 +1,7 @@
-import { json } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
-import { getDb } from '$lib/server/db';
-import { drafts } from '$lib/server/db/schema';
-import { fail, toDraft } from '$lib/server/api';
+import { getDb } from '#lib/server/db/index.ts';
+import { drafts } from '#lib/server/db/schema.ts';
+import { fail, toDraft } from '#lib/server/api.ts';
 
 export const prerender = false;
 
@@ -33,5 +32,5 @@ export const POST = async ({ params, locals }) => {
 		.where(eq(drafts.id, params.id));
 
 	const [updated] = await db.select().from(drafts).where(eq(drafts.id, params.id));
-	return json({ draft: toDraft(updated) });
+	return Response.json({ draft: toDraft(updated) });
 };

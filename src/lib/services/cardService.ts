@@ -1,5 +1,5 @@
-import * as api from '$lib/api';
-import { cardImageUrl } from '$lib/card-image';
+import * as api from '#lib/api/index.ts';
+import { cardImageUrl } from '#lib/card-image.ts';
 
 /**
  * Fetches card data through the `/api` boundary (server populates + caches

@@ -1,8 +1,7 @@
-import { json } from '@sveltejs/kit';
 import { asc, eq } from 'drizzle-orm';
-import { getDb } from '$lib/server/db';
-import { cubes, drafts } from '$lib/server/db/schema';
-import { fail, toCube, toDraft } from '$lib/server/api';
+import { getDb } from '#lib/server/db/index.ts';
+import { cubes, drafts } from '#lib/server/db/schema.ts';
+import { fail, toCube, toDraft } from '#lib/server/api.ts';
 
 export const prerender = false;
 
@@ -18,5 +17,5 @@ export const GET = async ({ params }) => {
 		.where(eq(cubes.draftId, params.id))
 		.orderBy(asc(cubes.index));
 
-	return json({ draft: toDraft(draft), cubes: cubeRows.map(toCube) });
+	return Response.json({ draft: toDraft(draft), cubes: cubeRows.map(toCube) });
 };

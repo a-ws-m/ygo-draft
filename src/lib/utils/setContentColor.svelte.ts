@@ -1,4 +1,4 @@
-import { store as themeStore } from '$lib/stores/themeStore.svelte';
+import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
 import chroma from 'chroma-js';
 
 function getCSSVariable(variableName: string): string {

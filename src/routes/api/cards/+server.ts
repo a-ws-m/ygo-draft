@@ -1,8 +1,7 @@
-import { json } from '@sveltejs/kit';
 import { and, gt, inArray } from 'drizzle-orm';
-import { getDb } from '$lib/server/db';
-import { cardMisses, cards } from '$lib/server/db/schema';
-import { fail, toCard } from '$lib/server/api';
+import { getDb } from '#lib/server/db/index.ts';
+import { cardMisses, cards } from '#lib/server/db/schema.ts';
+import { fail, toCard } from '#lib/server/api.ts';
 
 export const prerender = false;
 
@@ -60,7 +59,8 @@ export const GET = async ({ url }) => {
 				.filter((n) => Number.isInteger(n) && n > 0)
 		)
 	];
-	if (ids.length === 0) return json({ cards: [] }, { headers: { 'cache-control': CACHE_HEADER } });
+	if (ids.length === 0)
+		return Response.json({ cards: [] }, { headers: { 'cache-control': CACHE_HEADER } });
 	if (ids.length > MAX_IDS) return fail(413, `Too many ids (max ${MAX_IDS})`);
 
 	const db = getDb();
@@ -101,5 +101,5 @@ export const GET = async ({ url }) => {
 	for (const part of chunk(ids, ID_CHUNK))
 		all.push(...(await db.select().from(cards).where(inArray(cards.id, part))));
 
-	return json({ cards: all.map(toCard) }, { headers: { 'cache-control': CACHE_HEADER } });
+	return Response.json({ cards: all.map(toCard) }, { headers: { 'cache-control': CACHE_HEADER } });
 };

@@ -1,6 +1,6 @@
-import * as api from '$lib/api';
-import { authClient } from '$lib/auth-client';
-import { fetchCardData, formatCardsFromDatabase } from '$lib/services/cardService';
+import * as api from '#lib/api/index.ts';
+import { authClient } from '#lib/auth-client.ts';
+import { fetchCardData, formatCardsFromDatabase } from '#lib/services/cardService.ts';
 
 /** Join a cube entry (from `/api`) with its formatted card data. */
 function joinCubeWithCards(entries: api.CubeRow[], cards: any[]): any[] {

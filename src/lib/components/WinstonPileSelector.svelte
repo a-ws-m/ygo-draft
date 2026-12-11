@@ -1,5 +1,5 @@
 <script lang="ts">
-	import * as draftStore from '$lib/stores/draftStore.svelte';
+	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 
 	// Function to get display text for last accepted pile
 	function getLastAcceptedPileText(pileIndex: number): string {

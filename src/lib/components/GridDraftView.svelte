@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { handleCardSelection } from '$lib/utils/draftManager.svelte';
-	import * as draftStore from '$lib/stores/draftStore.svelte';
-	import CardDetails from '$lib/components/CardDetails.svelte';
-	import CardList from '$lib/components/CardList.svelte';
+	import { handleCardSelection } from '#lib/utils/draftManager.svelte.ts';
+	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
+	import CardDetails from '#lib/components/CardDetails.svelte';
+	import CardList from '#lib/components/CardList.svelte';
 	import feather from 'feather-icons';
-	import { store } from '$lib/stores/authStore.svelte';
+	import { store } from '#lib/stores/authStore.svelte.ts';
 	import tippy from 'tippy.js';
 	import 'tippy.js/dist/tippy.css';
 

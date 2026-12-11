@@ -1,7 +1,7 @@
 <script lang="ts">
-	import TextCard from '$lib/components/TextCard.svelte';
-	import CardDetails from '$lib/components/CardDetails.svelte';
-	import { convertToYdk, downloadYdkFile } from '$lib/utils/ydkExporter';
+	import TextCard from '#lib/components/TextCard.svelte';
+	import CardDetails from '#lib/components/CardDetails.svelte';
+	import { convertToYdk, downloadYdkFile } from '#lib/utils/ydkExporter.ts';
 	import { onMount } from 'svelte';
 	import FuzzySearch from 'fuzzy-search';
 	import feather from 'feather-icons';
@@ -481,7 +481,7 @@
 					</div>
 				</div>
 			{:else if viewMode === 'carousel'}
-				{#await import('$lib/components/CardCarousel.svelte') then { default: CardCarousel }}
+				{#await import('#lib/components/CardCarousel.svelte') then { default: CardCarousel }}
 					<CardCarousel
 						filteredCube={isFiltered ? filteredIndices.map((index) => cube[index]) : cube}
 						clickable={selectMultiple > 0 || clickable}
