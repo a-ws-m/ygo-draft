@@ -13,6 +13,8 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import 'tippy.js/animations/shift-away.css';
 	import ThemeChanger from '#lib/components/ThemeChanger.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import ProfileEditor from '#lib/components/ProfileEditor.svelte';
 	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
 	import { setContentColors } from '#lib/utils/setContentColor.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -21,6 +23,20 @@
 
 	let { children } = $props();
 	let showPrivacyPolicy = $state(false);
+	let showProfileEditor = $state(false);
+
+	// The session user carries the profile fields at runtime; the client type
+	// doesn't know the server's `additionalFields`, so read them through a shape.
+	type ProfileUser = {
+		name?: string | null;
+		handle?: string | null;
+		pfp_card_id?: number | null;
+		pfp_crop?: unknown;
+	};
+	const profileUser = $derived(authStore.session?.user as ProfileUser | undefined);
+	const profileLabel = $derived(
+		profileUser?.handle ? `@${profileUser.handle}` : profileUser?.name || 'Account'
+	);
 
 	function confirmDeleteAccount() {
 		if (confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
@@ -45,6 +61,9 @@
 		'gap-gutter-xs rounded-base text-on-surface hover:bg-surface-container focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none inline-flex h-8 shrink-0 items-center px-gutter-sm font-body text-label-sm font-semibold transition-colors duration-100 ease-state-change';
 	const ghostIconLink =
 		'rounded-base text-on-surface hover:bg-surface-container focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none inline-flex h-8 w-8 shrink-0 items-center justify-center transition-colors duration-100 ease-state-change';
+	// The profile chip: avatar + handle/name, opens the profile editor.
+	const profileChip =
+		'gap-gutter-xs rounded-base border-ink bg-surface-lowest text-on-surface hover:bg-surface-container shadow-ink-sm focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none motion-safe:active:translate-x-px motion-safe:active:translate-y-px inline-flex h-8 max-w-44 cursor-pointer items-center border-2 pl-gutter-xs pr-gutter-sm font-body text-label-sm font-semibold transition-[color,background-color,border-color,transform] duration-100 ease-state-change';
 
 	onMount(() => {
 		// Initialize auth and subscribe to better-auth's reactive session atom
@@ -90,6 +109,21 @@
 					<span class="hidden md:block">YGO Draft</span>
 				</a>
 				<div class="gap-gutter-sm flex items-center">
+					<!-- Profile chip: avatar + handle/name → opens the profile editor -->
+					<button
+						onclick={() => (showProfileEditor = true)}
+						class={profileChip}
+						aria-label="Edit profile"
+					>
+						<Avatar
+							cardId={profileUser?.pfp_card_id ?? null}
+							crop={profileUser?.pfp_crop}
+							name={profileUser?.handle ?? profileUser?.name}
+							size={22}
+						/>
+						<span class="truncate">{profileLabel}</span>
+					</button>
+
 					<!-- Account dropdown using details/summary -->
 					<details class="relative">
 						<summary class={summaryPrimary}>
@@ -203,5 +237,10 @@
 	<!-- Privacy Policy Modal -->
 	{#if showPrivacyPolicy}
 		<PrivacyPolicyModal onClose={togglePrivacyPolicy} />
+	{/if}
+
+	<!-- Profile editor Modal -->
+	{#if showProfileEditor}
+		<ProfileEditor onClose={() => (showProfileEditor = false)} />
 	{/if}
 </div>

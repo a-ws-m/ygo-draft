@@ -2,7 +2,16 @@
  * Typed client for the `/api` boundary. This is the single seam the app will call
  * after the Supabase→D1 flip; it mirrors the old call sites' shapes (see `./types`).
  */
-import type { CardRow, CubeInput, DraftInput, DraftRow, GetDraftResponse } from './types';
+import type {
+	CardRow,
+	CardSearchResult,
+	CubeInput,
+	DraftInput,
+	DraftRow,
+	GetDraftResponse,
+	ProfilePatch,
+	ProfileResponse
+} from './types';
 
 export * from './types';
 
@@ -80,5 +89,21 @@ export async function getCards(ids: number[]): Promise<CardRow[]> {
 		);
 		for (const { cards: rows } of batch) cards.push(...rows);
 	}
+	return cards;
+}
+
+/** Patch the caller's own profile (name/handle/avatar). `null` clears a field. */
+export async function patchProfile(payload: ProfilePatch): Promise<ProfileResponse> {
+	return request<ProfileResponse>('/api/profile', {
+		method: 'PATCH',
+		body: JSON.stringify(payload)
+	});
+}
+
+/** Public card-name search for the avatar picker (`≤20` results). */
+export async function searchCards(q: string): Promise<CardSearchResult[]> {
+	const { cards } = await request<{ cards: CardSearchResult[] }>(
+		`/api/cards/search?q=${encodeURIComponent(q)}`
+	);
 	return cards;
 }

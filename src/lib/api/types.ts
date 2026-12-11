@@ -69,3 +69,40 @@ export interface GetDraftResponse {
 export interface GetCardsResponse {
 	cards: CardRow[];
 }
+
+/**
+ * Profile-picture crop. `x` / `y` are CSS `background-position` percentages
+ * (the image point centred in the circular crop), `scale` is a zoom multiplier.
+ * The server stores exactly this shape under `pfp_crop` (`zoom` is only an
+ * accepted input alias). See `components/Avatar.svelte` for the render mapping.
+ */
+export interface ProfileCrop {
+	x: number;
+	y: number;
+	scale: number;
+}
+
+/** Partial `PATCH /api/profile` body — send only the fields being changed. `null` clears. */
+export interface ProfilePatch {
+	name?: string;
+	handle?: string | null;
+	pfp_card_id?: number | null;
+	pfp_crop?: ProfileCrop | null;
+}
+
+/** `PATCH /api/profile` response: the caller's updated profile row. */
+export interface ProfileResponse {
+	id: string;
+	name: string;
+	email: string;
+	handle: string | null;
+	pfp_card_id: number | null;
+	pfp_crop: ProfileCrop | null;
+}
+
+/** One row of `GET /api/cards/search?q=` (≤20). */
+export interface CardSearchResult {
+	id: number;
+	name: string;
+	type: string;
+}
