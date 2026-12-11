@@ -236,6 +236,51 @@ export const cubeLaunches = sqliteTable(
 );
 
 /**
+ * One row per friend request / friendship (F5-5). The directed pair is unique
+ * (`UNIQUE (requester_id, addressee_id)`) so a request can't be duplicated; the
+ * reverse direction is a distinct row and is checked in server code (`POST
+ * /api/friends` rejects any existing pair either way). `status` is `'pending'`
+ * until the addressee accepts. Both FKs cascade, so deleting an account removes
+ * its edges. The two `(id, status)` indexes serve the "my accepted friends" and
+ * "my pending incoming/outgoing" lookups in both directions.
+ */
+export const friendships = sqliteTable(
+	'friendships',
+	{
+		requesterId: text('requester_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		addresseeId: text('addressee_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		status: text('status').default('pending').notNull(), // 'pending' | 'accepted'
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.default(sql`(unixepoch())`)
+			.notNull()
+	},
+	(t) => [
+		uniqueIndex('friendships_pair_unique').on(t.requesterId, t.addresseeId),
+		index('friendships_addressee_idx').on(t.addresseeId, t.status),
+		index('friendships_requester_idx').on(t.requesterId, t.status)
+	]
+);
+
+/**
+ * Last-seen heartbeat for the friends "online" indicator (F5-5). One row per
+ * signed-in user (PK `user_id`), upserted ~once a minute by `POST /api/presence`;
+ * a user counts as **online** when `last_seen_at` is within 120 s. Cascades on
+ * account delete.
+ */
+export const presence = sqliteTable('presence', {
+	userId: text('user_id')
+		.primaryKey()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	lastSeenAt: integer('last_seen_at', { mode: 'timestamp' })
+		.default(sql`(unixepoch())`)
+		.notNull()
+});
+
+/**
  * better-auth tables (`user`, `session`, `account`, `verification`), generated
  * to match the auth config. Re-exported so the one drizzle schema passed to
  * `drizzleAdapter` and `drizzle-kit` carries both the domain and auth tables.

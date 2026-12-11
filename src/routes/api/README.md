@@ -70,6 +70,24 @@ the draft creator for that cube in the last 24 h. The guard lives in
 launch is **not** written by `POST /api/drafts`. `POST /api/drafts` accepts an optional
 `source_cube_id` (validated: exists + `status='published'`).
 
+## Friends + presence (F5-5, server half)
+
+Friends and the friend graph require a **verified** account (`!isAnonymous &&
+emailVerified`, via `requireVerified`). The presence **heartbeat** is only
+session-gated — the client pings it ~once a minute for any signed-in user.
+
+| Method | Path                       | Auth     | Notes                                                                                                                                                                                                                                                                              |
+| ------ | -------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/presence`            | session  | Heartbeat, no body. One idempotent upsert of `(user_id, unixepoch())` into `presence` (`ON CONFLICT (user_id) DO UPDATE`). Returns `{ ok: true }`.                                                                                                                                 |
+| GET    | `/api/friends`             | verified | Returns `{ friends, incoming, outgoing }`. `friends` = accepted edges in either direction, each `{ id, name, handle, online }` where `online` = `presence.last_seen_at` within **120 s**. `incoming`/`outgoing` = pending requests, each `{ id, name, handle }` (the other party). |
+| POST   | `/api/friends`             | verified | Body `{ handle }` → creates a `pending` row (requester = caller). `400` for a missing handle or yourself; `404` for an unknown handle; `409` if a pair already exists in **either** direction. Returns `{ ok: true }` (`201`).                                                     |
+| POST   | `/api/friends/:id/respond` | verified | `:id` = the **requester's user id**. Body `{ accept }`. Addressee-only. `accept: true` → `status='accepted'`; `false` deletes the row. `404` if no pending request matches the caller. Returns `{ ok: true, accepted }`.                                                           |
+
+`friendships` is a directed pair, `UNIQUE (requester_id, addressee_id)`, status
+`'pending'` until accepted; `presence` is one row per user (PK `user_id`). Both
+FKs cascade on account delete, and the anonymous GDPR sweep skips users that
+still hold either row.
+
 ### Realtime draft room (`/api/drafts/:id/socket?ticket=…`)
 
 Handled by the `DraftRoom` Durable Object, one instance per draft id. The DO is the

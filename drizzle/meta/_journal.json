@@ -57,6 +57,13 @@
 			"when": 1797005502852,
 			"tag": "0007_public_cube_search_favourites",
 			"breakpoints": true
+		},
+		{
+			"idx": 8,
+			"version": "6",
+			"when": 1797009941690,
+			"tag": "0008_great_sway",
+			"breakpoints": true
 		}
 	]
 }
