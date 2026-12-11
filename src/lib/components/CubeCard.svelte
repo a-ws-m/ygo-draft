@@ -2,6 +2,7 @@
 	import type { PublicCubeRow } from '#lib/api/types.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import Pill from '#lib/ui/Pill.svelte';
+	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { focusRing, stateChange } from '#lib/ui/shared.ts';
 
@@ -11,9 +12,16 @@
 		favourited?: boolean;
 		/** When set, the star toggle renders; omit it for visitors who cannot favourite. */
 		onToggleFavourite?: (id: string) => void;
+		/** When set, an Edit button renders (the viewer authored this cube). */
+		onEdit?: (id: string) => void;
 	}
 
-	let { cube, favourited = false, onToggleFavourite = undefined }: Props = $props();
+	let {
+		cube,
+		favourited = false,
+		onToggleFavourite = undefined,
+		onEdit = undefined
+	}: Props = $props();
 
 	const author = $derived(
 		cube.author_handle ? `@${cube.author_handle}` : (cube.author_name ?? 'Unknown author')
@@ -40,20 +48,35 @@
 				{cube.name}
 			</a>
 		</h3>
-		{#if onToggleFavourite}
-			<button
-				type="button"
-				class="rounded-base border-outline-variant text-on-surface-variant relative z-10 inline-flex h-8 w-8 shrink-0 items-center justify-center border hover:text-[var(--primary)] {stateChange} {focusRing}"
-				aria-pressed={favourited}
-				aria-label={favourited
-					? `Remove ${cube.name} from favourites`
-					: `Add ${cube.name} to favourites`}
-				data-testid="cube-favourite"
-				data-cube-id={cube.id}
-				onclick={() => onToggleFavourite(cube.id)}
-			>
-				<Icon name="star" size="1em" class={favourited ? 'fill-current' : ''} />
-			</button>
+		{#if onEdit || onToggleFavourite}
+			<div class="gap-gutter-xs relative z-10 flex shrink-0 items-center">
+				{#if onEdit}
+					<Button
+						variant="secondary"
+						size="sm"
+						onclick={() => onEdit(cube.id)}
+						data-testid="cube-edit"
+						data-cube-id={cube.id}
+					>
+						Edit
+					</Button>
+				{/if}
+				{#if onToggleFavourite}
+					<button
+						type="button"
+						class="rounded-base border-outline-variant text-on-surface-variant inline-flex h-8 w-8 shrink-0 items-center justify-center border hover:text-[var(--primary)] {stateChange} {focusRing}"
+						aria-pressed={favourited}
+						aria-label={favourited
+							? `Remove ${cube.name} from favourites`
+							: `Add ${cube.name} to favourites`}
+						data-testid="cube-favourite"
+						data-cube-id={cube.id}
+						onclick={() => onToggleFavourite(cube.id)}
+					>
+						<Icon name="star" size="1em" class={favourited ? 'fill-current' : ''} />
+					</button>
+				{/if}
+			</div>
 		{/if}
 	</div>
 

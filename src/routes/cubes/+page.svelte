@@ -1,9 +1,16 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
-	import { ApiError, favouriteCube, listCubes } from '#lib/api/index.ts';
-	import type { CubeSort, CubeWindow, ListCubesParams, PublicCubeRow } from '#lib/api/types.ts';
+	import { ApiError, deleteCube, favouriteCube, getCube, listCubes } from '#lib/api/index.ts';
+	import type {
+		CubeSort,
+		CubeWindow,
+		ListCubesParams,
+		PublicCubeDetail,
+		PublicCubeRow
+	} from '#lib/api/types.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import CubeCard from '#lib/components/CubeCard.svelte';
+	import CubeForm from '#lib/components/CubeForm.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -13,6 +20,7 @@
 	import Alert from '#lib/ui/Alert.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Pill from '#lib/ui/Pill.svelte';
+	import Modal from '#lib/ui/Modal.svelte';
 
 	// Fixed canonical origin — the site is also served on workers.dev, so crawlers
 	// must be pointed at the custom domain (never `window.location`).
@@ -125,6 +133,66 @@
 		} catch {
 			setFavourite(id, wasFavourited);
 		}
+	}
+
+	// ── Author-only edit / delete (F5-6) ─────────────────────────────────────
+	const userId = $derived((authStore.session?.user as { id?: string } | undefined)?.id);
+	const isMine = (cube: PublicCubeRow) => !!userId && cube.author_id === userId;
+
+	let editingId = $state<string | null>(null);
+	let editCube = $state<PublicCubeDetail | null>(null);
+	let editLoading = $state(false);
+	let editError = $state<string | null>(null);
+	let deleteTarget = $state<{ id: string; name: string } | null>(null);
+	let deleting = $state(false);
+	let deleteError = $state<string | null>(null);
+
+	async function openEdit(id: string) {
+		editingId = id;
+		editCube = null;
+		editError = null;
+		editLoading = true;
+		try {
+			editCube = await getCube(id);
+		} catch (e) {
+			editError = e instanceof ApiError ? e.message : 'Could not load this cube.';
+		} finally {
+			editLoading = false;
+		}
+	}
+
+	function closeEdit() {
+		editingId = null;
+		editCube = null;
+		editError = null;
+	}
+
+	// Delete lives in the edit form; opening the confirm closes the form so only
+	// one dialog is ever open (the Modal traps focus).
+	function requestDelete() {
+		if (!editCube) return;
+		deleteTarget = { id: editCube.id, name: editCube.name };
+		closeEdit();
+	}
+
+	async function confirmDelete() {
+		if (!deleteTarget) return;
+		deleting = true;
+		deleteError = null;
+		try {
+			await deleteCube(deleteTarget.id);
+			deleteTarget = null;
+			reload();
+		} catch (e) {
+			deleteError = e instanceof ApiError ? e.message : 'Could not delete this cube.';
+		} finally {
+			deleting = false;
+		}
+	}
+
+	function onEditSaved() {
+		closeEdit();
+		reload();
 	}
 </script>
 
@@ -333,10 +401,60 @@
 							{cube}
 							favourited={favouritedIds.includes(cube.id)}
 							onToggleFavourite={verified ? toggleFavourite : undefined}
+							onEdit={isMine(cube) ? openEdit : undefined}
 						/>
 					</li>
 				{/each}
 			</ul>
 		{/if}
+
+		<!-- Author-only edit: prefilled via getCube, saved through CubeForm (PATCH). -->
+		<Modal open={editingId !== null} onclose={closeEdit} title="Edit cube" size="lg">
+			{#if editLoading}
+				<div class="py-gutter-lg flex justify-center"><Loading label="Loading cube…" /></div>
+			{:else if editError}
+				<Alert variant="error" title="Couldn't load this cube">{editError}</Alert>
+			{:else if editCube}
+				<CubeForm
+					cubeId={editCube.id}
+					name={editCube.name}
+					description={editCube.description}
+					visibility={editCube.visibility === 'unlisted' ? 'unlisted' : 'public'}
+					cards={editCube.cards}
+					onSaved={onEditSaved}
+					onCancel={closeEdit}
+					onDelete={requestDelete}
+				/>
+			{/if}
+		</Modal>
+
+		<!-- Soft-delete confirmation. -->
+		<Modal
+			open={deleteTarget !== null}
+			onclose={() => (deleteTarget = null)}
+			title="Delete this cube?"
+			size="sm"
+		>
+			<p class="font-body text-body-md text-on-surface-variant">
+				“{deleteTarget?.name}” will be removed from the library. You can publish it again later.
+			</p>
+			{#if deleteError}
+				<Alert variant="error" class="mt-gutter-md">{deleteError}</Alert>
+			{/if}
+			{#snippet footer()}
+				<Button variant="ghost" onclick={() => (deleteTarget = null)} disabled={deleting}>
+					Cancel
+				</Button>
+				<Button
+					variant="danger"
+					icon="trash"
+					loading={deleting}
+					onclick={confirmDelete}
+					data-testid="cube-delete-confirm"
+				>
+					Delete cube
+				</Button>
+			{/snippet}
+		</Modal>
 	</div>
 </div>

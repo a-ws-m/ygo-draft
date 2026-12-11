@@ -1,7 +1,11 @@
 <script lang="ts">
 	import DraftForm from '#lib/forms/DraftForm.svelte';
+	import CubeForm, { processedToCubeInput } from '#lib/components/CubeForm.svelte';
+	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import Pill from '#lib/ui/Pill.svelte';
+	import Alert from '#lib/ui/Alert.svelte';
+	import Button from '#lib/ui/Button.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { focusRing, stateChange } from '#lib/ui/shared.ts';
 	import { resolve } from '$app/paths';
@@ -12,6 +16,18 @@
 	// `url.searchParams` throws during prerender, so read it client-side only.
 	const sourceCubeId = $derived(
 		browser ? (page.url.searchParams.get('cube') ?? undefined) : undefined
+	);
+
+	// The cube the visitor loaded into the draft form, then optionally publishes.
+	let loadedCube = $state<any[] | null>(null);
+	let showPublish = $state(false);
+	let publishedId = $state<string | null>(null);
+
+	// Publishing needs a permanent, email-verified account (server `canPublish`).
+	type SessionUser = { isAnonymous?: boolean; emailVerified?: boolean };
+	const sessionUser = $derived(authStore.session?.user as SessionUser | undefined);
+	const canPublish = $derived(
+		!!sessionUser && !sessionUser.isAnonymous && !!sessionUser.emailVerified
 	);
 
 	// Canonical origin is fixed (never window.location): the site is also served
@@ -96,8 +112,62 @@
 			<p class="font-body text-body-md text-on-surface-variant">Drafting from a published cube.</p>
 		{/if}
 		<Card class="w-full max-w-xl">
-			<DraftForm {sourceCubeId} />
+			<DraftForm {sourceCubeId} onCubeUploaded={(cube) => (loadedCube = cube)} />
 		</Card>
+
+		<!-- Publish entry: appears once a cube is loaded. Anonymous/unverified
+		     visitors see why they can't publish instead of a failing request. -->
+		{#if !authStore.loading}
+			<Card class="w-full max-w-xl">
+				<div class="gap-gutter-md flex flex-col">
+					<div class="gap-gutter-xs flex flex-col">
+						<h2 class="font-display text-title-lg text-on-surface">Publish to the library</h2>
+						<p class="font-body text-body-md text-on-surface-variant">
+							Share your cube so other players can browse it and draft from it.
+						</p>
+					</div>
+
+					{#if !loadedCube}
+						<p class="font-body text-body-md text-on-surface-variant">
+							Upload a cube above to publish it to the library.
+						</p>
+					{:else if publishedId}
+						<Alert variant="success">
+							Published! <a href="/cubes/{publishedId}" class={linkClass}>View it in the library</a
+							>.
+						</Alert>
+					{:else if canPublish}
+						{#if showPublish}
+							<CubeForm
+								cards={processedToCubeInput(loadedCube)}
+								onSaved={(id) => {
+									publishedId = id;
+									showPublish = false;
+								}}
+								onCancel={() => (showPublish = false)}
+							/>
+						{:else}
+							<Button
+								variant="secondary"
+								icon="package"
+								onclick={() => (showPublish = true)}
+								data-testid="cube-publish"
+							>
+								Publish this cube to the library
+							</Button>
+						{/if}
+					{:else if sessionUser?.isAnonymous}
+						<Alert variant="info">
+							Sign in with a free account to publish this cube to the public library.
+						</Alert>
+					{:else}
+						<Alert variant="info">
+							Verify your email address to publish this cube to the public library.
+						</Alert>
+					{/if}
+				</div>
+			</Card>
+		{/if}
 
 		<!-- Cross-links -->
 		<nav

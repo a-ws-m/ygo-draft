@@ -6,11 +6,13 @@
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import CardList from '#lib/components/CardList.svelte';
 	import CardChart from '#lib/components/CardChart.svelte';
+	import CubeForm from '#lib/components/CubeForm.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Pill from '#lib/ui/Pill.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
+	import Modal from '#lib/ui/Modal.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { focusRing, stateChange } from '#lib/ui/shared.ts';
 
@@ -51,6 +53,11 @@
 	let upvoting = $state(false);
 	let favouriting = $state(false);
 	let copied = $state(false);
+
+	// Import: open the shared form prefilled with this cube's cards, then publish
+	// it as a new cube authored by the viewer (duplicate warning still applies).
+	let showImport = $state(false);
+	let importedId = $state<string | null>(null);
 
 	// Deterministic ISO date (no locale/ICU drift across SSR + hydration).
 	const created = $derived(new Date(cube.created_at * 1000).toISOString().slice(0, 10));
@@ -162,6 +169,11 @@
 		stateChange,
 		'rounded-base border-outline-variant text-on-surface-variant inline-flex h-10 w-10 shrink-0 items-center justify-center border hover:text-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50'
 	].join(' ');
+
+	const linkClass = [
+		focusRing,
+		'text-[var(--primary)] hover:text-primary-container rounded-sm font-semibold underline underline-offset-2'
+	].join(' ');
 </script>
 
 <svelte:head>
@@ -272,10 +284,26 @@
 						>
 							{copied ? 'Copied!' : 'Copy link'}
 						</Button>
+
+						<Button
+							variant="secondary"
+							size="sm"
+							icon="download"
+							onclick={() => (showImport = true)}
+							data-testid="cube-import"
+						>
+							Import / copy to my cubes
+						</Button>
 					</div>
 				</div>
 			</div>
 		</header>
+
+		{#if importedId}
+			<Alert variant="success" class="mt-gutter-lg">
+				Copied to your cubes. <a href="/cubes/{importedId}" class={linkClass}>View your copy</a>.
+			</Alert>
+		{/if}
 
 		<section class="mt-section flex flex-col">
 			{#if cardsError}
@@ -293,5 +321,21 @@
 				</Card>
 			{/if}
 		</section>
+
+		<!-- Import: publish this cube's cards as a new cube of your own. -->
+		<Modal bind:open={showImport} title="Import this cube" size="lg">
+			{#if showImport}
+				<CubeForm
+					name={cube.name}
+					description={cube.description}
+					cards={cube.cards}
+					onSaved={(id) => {
+						importedId = id;
+						showImport = false;
+					}}
+					onCancel={() => (showImport = false)}
+				/>
+			{/if}
+		</Modal>
 	</div>
 </div>
