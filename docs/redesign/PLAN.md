@@ -158,6 +158,6 @@ Extends the F5 library plan (oracle consult in flight):
 
 - **Upvotes: verified accounts only** — an email-verified permanent account is required to upvote; anonymous sessions cannot.
 - **Friends: verified accounts only** — a change from the oracle's default of "any signed-in"; the friend graph and the online heartbeat are gated on the same verified check.
-- **"Uses / rooms launched" is counted when the draft actually STARTS**, not when the room is created — the `POST /api/drafts/[id]/start` route inserts the `cube_launches` event, so abandoned lobbies don't inflate the count.
+- **"Uses / rooms launched" is counted when the draft FINISHES**, not when it starts or when the room is created — the `cube_launches` event is inserted on completion: the `DraftRoom` DO's finish path for live drafts (where it already writes `status='finished'`) and the async pick route's completion path for async drafts. Abandoned or stalled drafts don't count.
 - Sort default: `upvotes` with a `30d` window (owner-tunable constants, whitelisted server-side).
 - Publish gate: `!isAnonymous && emailVerified`, plus per-account quota (total published cap + daily publish rate).
