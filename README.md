@@ -12,7 +12,7 @@ Built with SvelteKit 5 as a single-page app and deployed as a **single Cloudflar
 
 ## Features
 
-- **Custom Cubes**: Upload your Yu-Gi-Oh! cube in CSV format
+- **Custom Cubes**: Upload your Yu-Gi-Oh! cube in CSV format, or build one card-by-card with search
 - **Multiple Draft Formats**: Support for Winston Draft and Rochester Draft
 - **Pack Rarity Customisation**: Choose how many cards of each rarity are in a pack
 - **Custom Card Rarities**: You choose how rare each card should be, or just use the Master Duel rarities.
@@ -20,24 +20,27 @@ Built with SvelteKit 5 as a single-page app and deployed as a **single Cloudflar
 - **Card Visualisation**: View your drafted deck with card images and statistics
 - **YDK Export**: Download your drafted deck in YDK format for use in simulators
 - **Draft Statistics**: Analyse your draft with built-in charts and analytics
+- **Public Cube Library**: Browse, search and draft cubes the community has shared, and publish your own
+- **Accounts & Friends**: Draft anonymously, then upgrade to a free account to publish, upvote, favourite and add friends
 
 ## Architecture
 
 Everything runs in one Cloudflare Worker (`worker/index.ts`), which fronts the SvelteKit build and owns the realtime and scheduled surfaces:
 
-- **D1** (SQLite, via [Drizzle ORM](https://orm.drizzle.team/)) holds `cards`, `drafts`, `cubes`, the better-auth tables (`user`/`session`/`account`/`verification`) and the `meta` key/value store. Schema in `src/lib/server/db/schema.ts`, migrations in `drizzle/`.
+- **D1** (SQLite, via [Drizzle ORM](https://orm.drizzle.team/)) holds `cards`, `drafts`, `cubes` (a draft's card list), the better-auth tables (`user`/`session`/`account`/`verification`), the public-library tables (`public_cubes`, `cube_upvotes`, `cube_launches`, `cube_favourites`), the social tables (`friendships`, `presence`) and the `meta` key/value store. Schema in `src/lib/server/db/schema.ts`, migrations in `drizzle/`.
 - **`DraftRoom` Durable Object**, one instance per draft (`getByName(draftId)`), is the authoritative engine for every live draft (winston / rochester / grid plus asynchronous). It holds presence, applies each action server-side (`worker/draft-engine.ts`) and broadcasts the full state after every change. It is reached only through the Worker, which verifies a short-lived signed WebSocket ticket (HMAC, `LIVE_TICKET_SECRET`) before forwarding the socket.
 - **R2** bucket `ygo-draft-images` serves the card art as passthrough JPEGs (`cards/{id}` and `cards/{id}_small`) under the public custom domain `img.ygo.moriarty-media.uk`.
 - **`CARD_IMAGES` Queue** carries the image deltas produced by the card-data refresh; the Worker's `queue` consumer re-hosts each new card's images into R2 (idempotent, per-message retries).
+- **Email Sending** (`send_email` binding, `EMAIL`): transactional mail for account verification and email-change confirmation. `EMAIL_FROM` is a committed `var`; the sending domain must be onboarded (see [Deploy](#deploy)).
 - **Cron Triggers** drive three scheduled jobs: a daily YGOProDeck card-data refresh, a weekly GDPR sweep of stale anonymous users, and a weekly draft-retention sweep (90 days).
-- **better-auth** (anonymous plugin) with **Cloudflare Turnstile** captcha on the sign-in endpoint.
+- **better-auth** with the `anonymous` plugin (default drafting), `emailAndPassword` + `emailVerification` for permanent accounts, and **Cloudflare Turnstile** captcha on the anonymous sign-in and email sign-up endpoints.
 
 ## Prerequisites
 
 - Node.js 26
 - [pnpm](https://pnpm.io/) package manager
 - [Wrangler](https://developers.cloudflare.com/workers/wrangler/) (installed as a dev dependency — use `pnpm exec wrangler`)
-- A Cloudflare account with a D1 database, an R2 bucket, a Queue and Durable Objects enabled
+- A Cloudflare account with a D1 database, an R2 bucket, a Queue, Durable Objects and Email Sending enabled
 
 ## Local development
 
@@ -63,6 +66,8 @@ pnpm install
 
 For local work use Cloudflare's Turnstile test keys — the always-pass test secret and the always-pass test sitekey — so the widget and the server both accept the dummy token.
 
+`EMAIL_FROM` is **not** a secret: it is a committed `var` in `wrangler.jsonc` (the `from` address for outbound mail). In local dev the `send_email` binding writes mail to a temp file instead of sending it — verification links can be read from the log.
+
 ### 3. Build, migrate and run
 
 ```bash
@@ -71,7 +76,7 @@ pnpm db:migrate:local  # apply the drizzle migrations to the local D1
 pnpm preview           # wrangler dev on http://localhost:4173
 ```
 
-`pnpm preview` runs the real Worker (D1, the `DraftRoom` Durable Object, R2 and the queue), so it serves the build output — run `pnpm build` again after front-end changes. (`pnpm dev` is a plain Vite dev server; Cloudflare bindings are not available there.)
+`pnpm preview` runs the real Worker (D1, the `DraftRoom` Durable Object, R2, the queue and the `send_email` binding), so it serves the build output — run `pnpm build` again after front-end changes. It binds **localhost only** (`--port 4173`), so it is not reachable from the LAN. (`pnpm dev` is a plain Vite dev server; Cloudflare bindings are not available there.)
 
 ### 4. Seed a couple of cards
 
@@ -88,7 +93,7 @@ curl -s -c /tmp/ygo.cookies -X POST "$BASE/api/auth/sign-in/anonymous" \
 curl -s "$BASE/api/cards?ids=89631139"
 ```
 
-`src/routes/api/README.md` has the full seed/smoke test (creating and driving a draft).
+`src/routes/api/README.md` has the full seed/smoke test (creating and driving a draft, the public cube library, and friends).
 
 ### Card image scripts (optional)
 
@@ -97,34 +102,80 @@ The app reads card art from the public R2 domain, so without uploaded images it 
 - `scripts/seed-images.mjs` — resumable, rate-limited download of card images into `data/card-images/`. Env: `OUT_DIR`, `RATE` (15 req/s), `CONCURRENCY` (4), `LIMIT`.
 - `scripts/upload-images.mjs` — resumable bulk upload of those images to R2 via the S3-compatible API. Env: `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT`, `R2_BUCKET` (= `ygo-draft-images`), plus `OUT_DIR`, `CONCURRENCY`, `PREFIX`, `DRY_RUN`.
 
+## Accounts & social
+
+- **Anonymous by default.** A first visit mints an anonymous better-auth `user` row (`isAnonymous: true`) and a session, so anyone can draft immediately with no sign-up.
+- **Permanent accounts** are email + password. A permanent account must **verify its email** before it can publish a cube, upvote, favourite or add friends; verification mail is sent through the `send_email` binding. A verified account can also set a unique `handle` (lowercase `a-z0-9-`, obscenity-checked) and a profile picture: pick a card and choose a circular crop (`pfp_card_id` + `pfp_crop`, rendered with CSS over the card image — no extra image hosting).
+- **Anon → permanent migration.** Linking an anonymous session to a permanent account fires better-auth's `onLinkAccount` callback, which re-points the guest's `drafts.created_by`, `cubes.owner` and `drafts.participants` at the new user id _before_ better-auth deletes the anonymous row (`src/lib/server/auth.ts`).
+- **Friends** (verified accounts only): send a request by handle, accept/decline, and see who is **online**. Presence is a lightweight heartbeat — non-anonymous signed-in clients `POST /api/presence` once a minute, and a friend counts as online when their `presence.last_seen_at` is within **120 s**. The GDPR sweep skips users that still hold a friendship or presence row.
+
+## Public cube library
+
+- **`/cubes`** browses cubes published to the public library. Sort by **upvotes**, **uses** or **recent**, each with a **7d / 30d / all** time window (default: upvotes, 30d). Search by **name/description**, by **cards** (cubes containing all of them), and by **archetype**, plus **card-id** and **card-release-date** ranges. Sort/window/search are client-side state, so the canonical `/cubes` URL stays clean.
+- **`/cubes/[id]`** shows a cube's detail and full card list, with upvote, favourite and "draft this cube" controls.
+- **Publishing.** Build or edit a cube with the editor on **`/create`** or from the browse cards, then publish it as `public` or `unlisted` (default `unlisted`). Publishing requires a verified account and is subject to a **per-account quota** (≤ 20 published, and ≤ 3 in any 24 h).
+- **Duplicate warning.** Publishing (or saving a card list) that is byte-for-byte identical to an existing published public cube returns `409` with `existingCube`; the UI links to the existing cube and offers **"publish anyway"** (`allowDuplicate`).
+- **Upvotes** are one per verified account per cube. **Favourites** are private to the account (no public count).
+- **Uses** ("rooms launched") count a cube only on a **finished** draft, and only when it looks like a real multi-account draft: **≥ 2 distinct non-anonymous participants**, and at most **3 counted launches per user per cube per day**. Abandoned or single-account self-play drafts never count. Counting is analytics-only and never blocks the draft.
+
+## Routes
+
+| Route            | What it is                                                                    |
+| ---------------- | ----------------------------------------------------------------------------- |
+| `/`              | Landing: hero + draft-method info, the create-a-draft form and cube preview   |
+| `/create`        | Cube creator / publisher (and draft setup)                                    |
+| `/cubes`         | Public cube library browser (sort, search, range filters)                     |
+| `/cubes/[id]`    | Public cube detail + card list                                                |
+| `/guides`        | Index of the four draft-method guides                                         |
+| `/guides/[slug]` | One guide per method: `winston`, `rochester`, `grid`, `asynchronous`          |
+| `/my`            | Account page: friends, requests and who's online                              |
+| `/draft`         | Live draft room                                                               |
+| `/async-draft`   | Asynchronous draft room                                                       |
+| `/sitemap.xml`   | Dynamic, DB-backed sitemap (static routes + published cubes, edge-cached 1 h) |
+| `/robots.txt`    | Static robots file (disallows `/api/`, points at the sitemap)                 |
+
+The landing, `/create`, `/guides`, `/guides/*`, `/draft` and `/async-draft` are prerendered; `/cubes`, `/cubes/[id]`, `/my` and `/sitemap.xml` are server-rendered on request (`prerender = false`) so they can read D1.
+
 ## Testing
 
 ```bash
 pnpm check              # wrangler types + svelte-kit sync + svelte-check (expect 0 errors / 0 warnings)
 pnpm lint               # Prettier check (covers .md) + ESLint
+pnpm test:unit          # Vitest — draft-engine rules, card classification, profanity, avatar crop math
 pnpm test:e2e           # Playwright (builds with VITE_E2E=1, serves on port 4173)
+pnpm test:screens       # Playwright visual/screenshot harness (playwright.screens.config.ts, port 4173)
 pnpm test:realtime      # Node WebSocket e2e + engine rule checks (needs `pnpm build`; port 4175)
+pnpm test:cubes         # Node e2e for the public cube library (needs `pnpm build`; port 4177)
 node scripts/async-draft-e2e.mjs   # async-draft HTTP flow (needs `pnpm build`; port 4175)
 ```
 
-`pnpm test:e2e` runs `playwright test`; its config builds with `VITE_E2E=1` and starts `pnpm preview` on port 4173. `pnpm test:realtime` and `scripts/async-draft-e2e.mjs` spawn their own `wrangler dev` on port 4175 (assuming `pnpm build` has run), so they never collide with the Playwright server.
+`pnpm test:e2e` runs `playwright test`; its config builds with `VITE_E2E=1` and starts `pnpm preview` on port 4173. The realtime and async-draft scripts spawn their own `wrangler dev` on port 4175 and the cube-library script on port 4177; each clears its own port at startup, so they never collide with the Playwright server.
+
+**Tests never scrape YGOProDeck.** Every regularly-run test seeds its own `cards` rows locally (see `seedLocalDb` in `scripts/draft-realtime-e2e.mjs`) and uses only those ids — `/api/cards` reaches upstream only for ids that are _not_ already in the table, so an unseeded id in a test is a bug. Image fetches (`CARD_IMAGES`) are enqueued only by the daily cron, never by a test path.
 
 ## Deploy
 
+Run these in order:
+
 ```bash
+# 1. Build and migrate the remote D1.
 pnpm build
 pnpm db:migrate:remote
 
+# 2. Set the production secrets (never in the repo).
 pnpm exec wrangler secret put BETTER_AUTH_SECRET
 pnpm exec wrangler secret put TURNSTILE_SECRET_KEY
 pnpm exec wrangler secret put LIVE_TICKET_SECRET
 
+# 3. Deploy the Worker.
 pnpm exec wrangler deploy
 ```
 
-- Set the real Turnstile sitekey in `wrangler.jsonc` → `vars.TURNSTILE_SITEKEY` (the committed value is a test key).
-- `wrangler.jsonc` → `vars.BETTER_AUTH_URL` must equal the deployed origin **exactly** (`https://ygo.moriarty-media.uk`) — better-auth's SvelteKit handler drops every auth request on an origin mismatch.
-- Custom domains: `ygo.moriarty-media.uk` for the Worker (`routes` in `wrangler.jsonc`, `custom_domain: true`) and `img.ygo.moriarty-media.uk` for the `ygo-draft-images` R2 bucket (attach with `wrangler r2 bucket domain add`).
+- **Turnstile sitekey.** Replace the committed test value in `wrangler.jsonc` → `vars.TURNSTILE_SITEKEY` with the real sitekey registered for the production origin.
+- **`BETTER_AUTH_URL`.** `wrangler.jsonc` → `vars.BETTER_AUTH_URL` must equal the deployed origin **exactly** (`https://ygo.moriarty-media.uk`) — better-auth's SvelteKit handler drops every auth request on an origin mismatch.
+- **Custom domains.** `ygo.moriarty-media.uk` for the Worker (`routes` in `wrangler.jsonc`, `custom_domain: true`) and `img.ygo.moriarty-media.uk` for the `ygo-draft-images` R2 bucket (attach with `wrangler r2 bucket domain add`). `workers_dev` is disabled so the `workers.dev` host is not indexed alongside the custom domain.
+- **Email Sending.** Verification and email-change mail needs the sending domain onboarded: Compute → Email Service → Email Sending → **Onboard Domain**, which creates the `cf-bounce` MX/SPF/DKIM records plus `_dmarc`. Until then, mail does not flow. Any-recipient sending requires a paid Workers plan (the free plan can only send to verified destinations).
+- **WAF rate-limit rule (deferred).** A Cloudflare WAF rate-limit rule on the public write endpoints is planned but not yet configured; today the per-account quota and the Rate Limiting binding cover the common cases.
 
 ## Repository skills
 
@@ -136,7 +187,7 @@ npx skills install
 
 ## GDPR
 
-Accounts are anonymous-only. Users can delete their own data from the UI, which calls `/api/account/delete`; the app stores minimal PII (an anonymous `user` row plus a session, no email/name from a provider). A weekly Cron Trigger sweeps anonymous users that have been inactive for 30+ days and are not referenced by any draft, cascading to their sessions and accounts.
+Users can delete their own data from the UI, which calls `/api/account/delete`; the app stores minimal PII. Permanent accounts add an email address, which is PII — the deletion path removes the account row and its cascade, and the privacy policy covers the email. A weekly Cron Trigger sweeps **anonymous** users that have been inactive for 30+ days and are not referenced by any draft, friendship or presence row, cascading to their sessions and accounts.
 
 ## Usage
 
@@ -199,16 +250,18 @@ In Asynchronous Draft:
 ## Technologies
 
 - [Svelte](https://svelte.dev/) 5 and [SvelteKit](https://svelte.dev/docs/kit) — frontend framework
-- [Cloudflare Workers](https://workers.cloudflare.com/) — single-Worker runtime; [Durable Objects](https://developers.cloudflare.com/durable-objects/), [D1](https://developers.cloudflare.com/d1/) and [R2](https://developers.cloudflare.com/r2/) for realtime, data and card art
-- [better-auth](https://www.better-auth.com/) — anonymous authentication
+- [Cloudflare Workers](https://workers.cloudflare.com/) — single-Worker runtime; [Durable Objects](https://developers.cloudflare.com/durable-objects/), [D1](https://developers.cloudflare.com/d1/), [R2](https://developers.cloudflare.com/r2/) and [Email Sending](https://developers.cloudflare.com/) for realtime, data, card art and mail
+- [better-auth](https://www.better-auth.com/) — anonymous, email/password and email-verification auth
 - [Drizzle ORM](https://orm.drizzle.team/) — D1 schema and migrations
-- [Tailwind CSS](https://tailwindcss.com/) and [daisyUI](https://daisyui.com/) — styling
+- [Tailwind CSS](https://tailwindcss.com/) — styling
 - [Chart.js](https://www.chartjs.org) — data visualization
 - [PapaParse](https://www.papaparse.com/) — CSV parsing
 - [Fuzzy-search](https://github.com/wouterrutgers/fuzzy-search) — fuzzy searching for card names/descriptions
 - [Feather icons](https://feathericons.com/) — beautiful, open source icons
 - [Swiper](https://swiperjs.com/) — card carousel display
 - [TippyJS](https://atomiks.github.io/tippyjs/) — fancy tooltips
+- [svelte-easy-crop](https://github.com/ValentinH/svelte-easy-crop) — the circular avatar crop
+- [obscenity](https://github.com/jo3-l/obscenity) — display-name / cube-name profanity check
 
 ## Contributing
 

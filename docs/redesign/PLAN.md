@@ -107,16 +107,64 @@ Source design: the Google Stitch export `stitch_yu_gi_oh_draft_room.zip`
 
 ## Implementation status
 
-F0-F4 are complete on the `redesign` branch - F0 diagnostic screenshot harness,
+**F0–F4 complete** on the `redesign` branch — F0 diagnostic screenshot harness,
 F1 design tokens + self-hosted fonts (additive), F2 component primitives, F3
 screen-by-screen re-skin onto the primitives + daisyUI removal, F4 behaviours
 (amber/green/link buttons, Modal focus-trap/transitions, Tabs/Switch/Skeleton/
-Toast/Divider/Join, and the 3D card hover on the grid). F5 (the new screens:
-Popular Cubes, My Cubes / Draft History, standalone Deck Builder analytics and
-Cube Creator) remains spec-only in `DESIGN-SPEC.md`. The temporary
+Toast/Divider/Join, and the 3D card hover on the grid). The temporary
 `src/routes/dev/ui` preview route has been removed.
 
-## F6 — SEO: un-gate the landing page (planned)
+**F5-1 … F5-7 complete** — the public cube library, its editor, search, friends
+and presence all shipped. The decisions that landed (all owner-reviewed on
+2026-12-11):
+
+- **Publishing, upvoting and friends are verified-only** (`!isAnonymous &&
+emailVerified`, `src/lib/server/cubes-guard.ts`). Anonymous guests keep drafting
+  but cannot publish, upvote, favourite or add friends.
+- **Launch counting** records one `cube_launches` row per **finished** draft
+  (never on create), and only for a real multi-account draft: **≥ 2 distinct
+  non-anonymous participants** and **< 3 counted launches per user per cube per
+  day**. Live drafts count in the `DraftRoom` DO finish path, async drafts in the
+  async pick completion path; both call `recordCubeLaunch`
+  (`src/lib/server/cube-launches.ts`).
+- **Duplicate warning is warn-and-allow** — an identical published public cube
+  returns `409 { existingCube }`, the UI links to it and offers "publish anyway"
+  (`allowDuplicate`), resolved over the earlier "warn vs hard-block" open
+  decision. Backed by a `cards_hash` content hash.
+- **Range filters shipped** via publish-time aggregates on `public_cubes`
+  (`card_id_min/max`, `tcg_date_min/max`); a cube with any card lacking
+  `tcg_date` stores `NULL` and is excluded from date-range filters.
+- **Heartbeat is non-anonymous only** — the client pings `/api/presence` every
+  60 s for signed-in non-anonymous users, and a friend is online within a 120 s
+  window.
+- **Sitemap is dynamic** (`/sitemap.xml`, `prerender = false`, DB-backed,
+  edge-cached 1 h) because published cubes are not known at build time.
+- **No `run_worker_first` is needed.** The `run_worker_first` vs asset-first
+  conflict is resolved: `assets.not_found_handling` is `"404-page"` (not
+  `single-page-application`), so SSR routes are not shadowed by the SPA fallback
+  and the Worker serves `/cubes`, `/cubes/[id]` and `/sitemap.xml` without a
+  `run_worker_first` allow-list.
+
+### Deliberately not built (deferred)
+
+- **Moderation UI** — better-auth's `admin()` role/ban fields and content-flag
+  columns are not wired to any UI yet.
+- **"My cubes" / draft-history list** — `/my` is the friends/account page; the
+  `mine=1` API exists but the browse page has no dedicated "my cubes" view.
+- **Cube templates** — no starter/template cubes.
+- **Notification emails beyond verification** — only account verification and
+  email-change confirmation are sent.
+- **The WAF rate-limit rule** on the public write endpoints — planned, not
+  configured; the per-account quota and Rate Limiting binding cover common
+  cases.
+
+## F6 — SEO: un-gate the landing page (shipped)
+
+**Shipped:** the landing renders its public content with no auth/captcha (the
+layout always renders children), Turnstile guards only the sign-in endpoints,
+per-page `<title>`/description/canonical/OG are in place, private routes carry
+`noindex`, and `robots.txt` + the dynamic `sitemap.xml` are live. The plan and
+findings below are kept as the historical record.
 
 **Problem:** the landing (`/`) renders `DraftForm`, which requires auth, so the first paint is the Turnstile sign-in prompt. That gates the public page behind a bot check — bad for SEO/crawlability — and puts a captcha between a visitor and the product.
 
@@ -186,7 +234,7 @@ Extends the F5 library plan (oracle consult in flight):
 
 **Avoid:** `partykit`; `sveltekit-sitemap` (2023, SK-incompatible); `@better-auth/infra` `sendEmail` (hosted SaaS); better-auth `rateLimit` with `memory` storage; the Rate Limiting binding for per-day quotas; `bad-words` (ownership unclear); `cropperjs` wrappers.
 
-**Conflict to verify:** the librarian says `run_worker_first` stays **unset** (SSR pages work); the earlier focused analysis concluded `run_worker_first: ['/cubes','/cubes/*','/sitemap.xml']` is required because asset-first navigation (compat ≥ 2025-04-01) bypasses the Worker. **Resolve empirically on a preview deploy when building F5-4.**
+**Resolved (F5-4):** `run_worker_first` stays **unset**. The librarian was right — with `assets.not_found_handling: "404-page"` (not `single-page-application`) the SPA fallback no longer shadows SSR routes, so the Worker serves `/cubes`, `/cubes/[id]` and `/sitemap.xml` without a `run_worker_first` allow-list.
 
 **Ops prerequisites:** Email Sending needs the domain onboarded (Compute → Email Service → Email Sending → Onboard Domain) creating `cf-bounce` MX/SPF/DKIM + `_dmarc`; **any-recipient sending needs Workers Paid** (free = verified destinations only); new accounts start on a conservative daily quota (`E_DAILY_LIMIT_EXCEEDED`); `wrangler dev` writes mail to a temp file unless `remote: true`.
 
