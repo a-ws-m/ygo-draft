@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 /**
  * Domain tables, ported from the Supabase migrations and then from Postgres to
@@ -48,15 +48,17 @@ export const drafts = sqliteTable(
 		draftMethod: text('draft_method'),
 		poolSize: integer('pool_size'),
 		numberOfPlayers: integer('number_of_players'),
-		connectedUsers: integer('connected_users').default(0),
 		numberOfPiles: integer('number_of_piles'),
 		packSize: integer('pack_size'),
 		draftedDeckSize: integer('drafted_deck_size'),
-		picksPerPack: integer('picks_per_pack').default(1),
-		currentPlayer: integer('current_player').default(0)
+		picksPerPack: integer('picks_per_pack').default(1)
 	},
-	// The per-user/day draft-limit query filters on these two, in that order.
-	(t) => [index('drafts_created_by_idx').on(t.createdBy, t.createdAt)]
+	// `drafts_created_by_idx`: the per-user/day draft-limit query filters on these
+	// two, in that order. `drafts_created_at_idx`: the retention sweep deletes by age.
+	(t) => [
+		index('drafts_created_by_idx').on(t.createdBy, t.createdAt),
+		index('drafts_created_at_idx').on(t.createdAt)
+	]
 );
 
 /**
@@ -78,11 +80,15 @@ export const cubes = sqliteTable(
 		cardId: integer('card_id').references(() => cards.id),
 		index: integer('index'),
 		owner: text('owner'),
-		pile: integer('pile'),
 		picked: integer('picked', { mode: 'boolean' }).default(false),
 		customRarity: text('custom_rarity')
 	},
-	(t) => [index('cubes_draft_id_idx').on(t.draftId)]
+	// A draft's cube indexes are unique — enforced here and by the create route, so
+	// the engine can key cards by `index` without collision.
+	(t) => [
+		index('cubes_draft_id_idx').on(t.draftId),
+		uniqueIndex('cubes_draft_id_index_unique').on(t.draftId, t.index)
+	]
 );
 
 /**

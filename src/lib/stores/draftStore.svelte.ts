@@ -1,3 +1,5 @@
+import type { DraftCard } from '#lib/types.ts';
+
 // Create a store object instead of individual exported states. The DO broadcast
 // `state` is projected into these fields so the existing views read unchanged.
 export const store = $state({
@@ -7,9 +9,9 @@ export const store = $state({
 	draftReady: false,
 	participants: [] as string[],
 	draftStarted: false,
-	piles: [] as any[][],
-	deck: [] as any[],
-	draftedDeck: [] as any[],
+	piles: [] as DraftCard[][],
+	deck: [] as DraftCard[],
+	draftedDeck: [] as DraftCard[],
 	currentPlayer: 0,
 	userId: '',
 	draftMethod: '' as '' | 'winston' | 'rochester' | 'grid' | 'asynchronous',
@@ -26,7 +28,7 @@ export const store = $state({
 	completedPlayers: [] as number[], // Track players who have completed their drafts
 
 	// Rochester draft specific fields
-	rounds: [] as any[][][], // Array of rounds, each containing packs
+	rounds: [] as DraftCard[][][], // Array of rounds, each containing packs
 	currentRound: 0, // Current draft round
 	currentPackIndex: {} as Record<number, number>, // Map of player index to their current pack index
 	selectedPlayers: [] as number[], // Players who have made selections for the current turn
@@ -44,7 +46,6 @@ export function initializeDraft(data: any) {
 
 	// Set optional properties if provided
 	if (data.participants) store.participants = data.participants;
-	if (data.connectedUsers !== undefined) store.connectedUsers = data.connectedUsers;
 	if (data.draftReady !== undefined) store.draftReady = data.draftReady;
 	if (data.draftStarted !== undefined) store.draftStarted = data.draftStarted;
 	if (data.currentPlayer !== undefined) store.currentPlayer = data.currentPlayer;
@@ -60,7 +61,6 @@ export function initializeDraft(data: any) {
 	if (data.currentRound !== undefined) store.currentRound = data.currentRound;
 	if (data.currentPackIndex) store.currentPackIndex = data.currentPackIndex;
 
-	console.log('Draft store initialized with data:', data);
 	return store;
 }
 

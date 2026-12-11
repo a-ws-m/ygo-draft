@@ -7,8 +7,17 @@ import {
 	type ApplyResult,
 	type DraftAction,
 	type DraftState,
-	type EngineCard
+	type EngineCard,
+	type WireState,
+	type WireCard
 } from './draft-engine';
+
+// Storage keys: `state` is the slim wire snapshot (rewritten per action); `cards`
+// is the id→card body map, written once at start so per-action writes stay ~KB.
+const STATE_KEY = 'state';
+const CARDS_KEY = 'cards';
+// A finished draft keeps its state this long — the reconnect-see-your-deck window.
+const STATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * One instance per draft (`getByName(draftId)`), reached only through the Worker
@@ -18,8 +27,10 @@ import {
  * authoritative state after each change.
  *
  * Presence is the socket tag list (`acceptWebSocket(ws, [userId])`), so it
- * survives hibernation with no extra storage. SQLite KV backs the state blob; an
- * evicted/restarted object reloads it lazily from `this.currentState()`.
+ * survives hibernation with no extra storage. SQLite KV backs the *slim* wire
+ * snapshot (card bodies live once in the `cards` id→body map), so storage matches
+ * the ~KB the socket already sends; an evicted/restarted object reloads it lazily
+ * from `this.currentState()`.
  *
  * Protocol (JSON text frames) — servers send `state` to *every* socket; clients
  * MUST render from `state` and treat `event` as informational only:
@@ -88,9 +99,11 @@ export class DraftRoom extends DurableObject {
 	/** Current authoritative state, reloading from storage after hibernation. */
 	private async currentState(): Promise<DraftState | null> {
 		if (this.state) return this.state;
-		const stored = await this.ctx.storage.get<DraftState>('state');
-		if (stored) this.state = stored;
-		return this.state ?? null;
+		const wire = await this.ctx.storage.get<WireState>(STATE_KEY);
+		if (!wire) return null;
+		const cards = (await this.ctx.storage.get<Record<string, EngineCard>>(CARDS_KEY)) ?? {};
+		this.state = hydrateState(wire, cards);
+		return this.state;
 	}
 
 	// ── RPC (called by the SvelteKit start route) ──────────────────────────────
@@ -143,8 +156,10 @@ export class DraftRoom extends DurableObject {
 			cards
 		);
 
-		// Persist before broadcasting (a broadcast must never outrun storage).
-		await this.ctx.storage.put('state', this.state);
+		// Persist before broadcasting (a broadcast must never outrun storage): the
+		// one-time card-body map, then the slim wire snapshot.
+		await this.ctx.storage.put(CARDS_KEY, cardMap(cards));
+		await this.ctx.storage.put(STATE_KEY, toWireState(this.state));
 		this.sendToAll({ type: 'state', state: toWireState(this.state) });
 		this.sendToAll({ type: 'event', event: 'draft-started', payload: { draftId } });
 	}
@@ -152,7 +167,7 @@ export class DraftRoom extends DurableObject {
 	/** Cube rows joined with their card data, in cube `index` order. */
 	private async loadCards(draftId: string): Promise<EngineCard[]> {
 		const { results } = await this.env.DB.prepare(
-			`SELECT c."index" AS idx, c.card_id, c.owner, c.pile, c.custom_rarity,
+			`SELECT c."index" AS idx, c.card_id, c.owner, c.custom_rarity,
 			        k.name, k.type, k.api_data
 			   FROM cubes c JOIN cards k ON k.id = c.card_id
 			  WHERE c.draft_id = ? ORDER BY c."index"`
@@ -162,7 +177,6 @@ export class DraftRoom extends DurableObject {
 				idx: number;
 				card_id: number;
 				owner: string | null;
-				pile: number | null;
 				custom_rarity: string | null;
 				name: string;
 				type: string;
@@ -193,7 +207,6 @@ export class DraftRoom extends DurableObject {
 				quantity: 1,
 				custom_rarity: row.custom_rarity ?? null,
 				owner: row.owner,
-				pile: row.pile,
 				imageUrl: cardImageUrl(row.card_id, false),
 				smallImageUrl: cardImageUrl(row.card_id, true)
 			};
@@ -213,28 +226,23 @@ export class DraftRoom extends DurableObject {
 			// `acceptWebSocket`, so two racing upgrades cannot both take a seat.
 			const draftId = this.ctx.id.name;
 			const draft = draftId
-				? await this.env.DB.prepare(
-						`SELECT status, number_of_players, created_by, participants
-						   FROM drafts WHERE id = ?`
-					)
+				? await this.env.DB.prepare(`SELECT status, number_of_players FROM drafts WHERE id = ?`)
 						.bind(draftId)
 						.first<AdmissionRow>()
 				: null;
 			if (!draft) return new Response('Draft not found', { status: 404 });
 
+			// Waiting room: capacity-capped by distinct connected users; a seat-holder
+			// only reconnects — no extra seat. Once active/finished, any signed-in user
+			// may connect read-only: the engine's participant check is the write guard
+			// and the connect route mints nothing for an anonymous visitor.
 			const connected = this.users();
-			const admitted =
-				draft.status === 'waiting'
-					? // Waiting room: any user may take a seat until it is full, but a
-						// user already connected only reconnects — no extra seat.
-						connected.includes(userId) || connected.length < (draft.number_of_players ?? 0)
-					: // Active/finished: only the creator or a participant may (re)connect.
-						draft.created_by === userId || parseParticipants(draft.participants).includes(userId);
-			if (!admitted)
-				return new Response(
-					draft.status === 'waiting' ? 'Draft room is full' : 'Not a participant in this draft',
-					{ status: 403 }
-				);
+			if (
+				draft.status === 'waiting' &&
+				!connected.includes(userId) &&
+				connected.length >= (draft.number_of_players ?? 0)
+			)
+				return new Response('Draft room is full', { status: 403 });
 
 			const { 0: client, 1: server } = new WebSocketPair();
 			this.ctx.acceptWebSocket(server, [userId]);
@@ -270,14 +278,18 @@ export class DraftRoom extends DurableObject {
 				return;
 			}
 
-			await this.ctx.storage.put('state', state);
+			await this.ctx.storage.put(STATE_KEY, toWireState(state));
 			// A finished draft must not stay `active` in D1: cleanup and reconnect
 			// honesty both read the status. `applyAction` rejects once finished, so
 			// this write happens exactly once per draft.
-			if (state.finished)
+			if (state.finished) {
 				await this.env.DB.prepare(`UPDATE drafts SET status = 'finished' WHERE id = ?`)
 					.bind(state.draftId)
 					.run();
+				// One-shot alarm: reclaim this DO's storage ~7 days after the draft
+				// ends. Reconnect (see your deck) keeps working inside the window.
+				await this.ctx.storage.setAlarm(Date.now() + STATE_TTL_MS);
+			}
 			// Full authoritative state to everyone — this is what makes desync impossible.
 			this.sendToAll({ type: 'state', state: toWireState(state) });
 			for (const event of result.events) {
@@ -297,14 +309,44 @@ export class DraftRoom extends DurableObject {
 	webSocketError(socket: WebSocket): void {
 		socket.close(1011, 'Reconnect');
 	}
+
+	/** Fired `STATE_TTL_MS` after a draft finishes: release the persisted snapshot. */
+	async alarm(): Promise<void> {
+		await this.ctx.storage.deleteAll();
+	}
 }
 
 /** Columns needed by the socket-admission rule (`fetch`). */
 interface AdmissionRow {
 	status: string | null;
 	number_of_players: number | null;
-	created_by: string | null;
-	participants: string | null;
+}
+
+/** One card body per distinct card id; the wire ref carries the per-copy `index`. */
+function cardMap(cards: EngineCard[]): Record<string, EngineCard> {
+	const map: Record<string, EngineCard> = {};
+	for (const card of cards) map[String(card.id)] = card;
+	return map;
+}
+
+/**
+ * Rebuild the full-card `DraftState` from the slim wire snapshot, restoring bodies
+ * from the one-time `cards` map (falling back to an `{ id, index }` ref if a body
+ * is absent). The engine only keys by `index`, so this is behaviour-preserving.
+ */
+function hydrateState(wire: WireState, cards: Record<string, EngineCard>): DraftState {
+	const full = (w: WireCard): EngineCard => {
+		const body = cards[String(w.id)];
+		return body ? { ...body, index: w.index } : { id: w.id, index: w.index };
+	};
+	return {
+		...wire,
+		deck: wire.deck.map(full),
+		piles: wire.piles.map((pile) => pile.map(full)),
+		rounds: wire.rounds.map((round) => round.map((pack) => pack.map(full))),
+		grid: wire.grid.map((row) => row.map((card) => (card ? full(card) : null))),
+		draftedDecks: wire.draftedDecks.map((deck) => deck.map(full))
+	};
 }
 
 function parseParticipants(raw: string | null): string[] {

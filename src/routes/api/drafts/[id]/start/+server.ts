@@ -28,15 +28,19 @@ export const POST = async ({ params, locals }) => {
 	const participants = await stub.getPresence();
 	if (participants.length === 0) return fail(409, 'No players connected');
 
-	await db
-		.update(drafts)
-		.set({ status: 'active', participants, connectedUsers: participants.length })
-		.where(eq(drafts.id, params.id));
+	await db.update(drafts).set({ status: 'active', participants }).where(eq(drafts.id, params.id));
 
 	const [updated] = await db.select().from(drafts).where(eq(drafts.id, params.id));
 
 	// The DO reads the just-persisted row (participants, sizes) + cubes from D1.
-	await stub.start(params.id);
+	// A failure here must not leave the draft `active` with no engine state.
+	try {
+		await stub.start(params.id);
+	} catch (e) {
+		console.error('Failed to start draft', e);
+		await db.update(drafts).set({ status: 'waiting' }).where(eq(drafts.id, params.id));
+		return fail(500, 'Failed to start draft');
+	}
 
 	return Response.json({ draft: toDraft(updated) });
 };

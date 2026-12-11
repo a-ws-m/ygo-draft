@@ -10,6 +10,7 @@ const FETCH_BATCH = 200; // YGOProDeck accepts at most ~200 ids per request.
 const ID_CHUNK = 100; // D1 caps each statement at 100 bound parameters.
 const ROW_CHUNK = 25; // cards has 4 cols → 4 × 25 = 100 bound params.
 const MAX_IDS = 500; // reject oversized requests rather than scanning them.
+const PROBE_BUDGET = 20; // cap unknown-id bisection probes per request (self-DoS guard).
 const MISS_TTL = 24 * 60 * 60 * 1000; // unknown ids are re-checked after a day.
 // Public cards change rarely; serve them from the edge with a short revalidate.
 const CACHE_HEADER = 'public, max-age=360, stale-while-revalidate=60';
@@ -27,11 +28,20 @@ const chunk = <T>(arr: T[], size: number): T[][] => {
  * Fetch cards from YGOProDeck, splitting a "not found" batch to isolate misses.
  * YGOProDeck 400s the *whole* batch when any id is unknown, so a failed batch is
  * bisected (sequentially, to stay under ~20 req/s) until each unknown id is alone
- * and cacheable. 5xx/transient failures cache nothing, so they retry next request.
+ * and cacheable. The bisection is capped at `PROBE_BUDGET` single-id probes per
+ * request: once spent, remaining ids return unresolved (uncached) and retry next
+ * request — so one client request can't fan out into hundreds of upstream calls.
+ * 5xx/transient failures cache nothing, so they retry next request.
  */
-async function fetchYgo(ids: number[]): Promise<{ rows: YgoCard[]; misses: number[] }> {
+async function fetchYgo(
+	ids: number[],
+	probes: { count: number }
+): Promise<{ rows: YgoCard[]; misses: number[] }> {
 	if (ids.length === 0) return { rows: [], misses: [] };
-	const res = await fetch(`${YGO_API}?id=${ids.join(',')}&misc=yes`);
+	if (probes.count >= PROBE_BUDGET) return { rows: [], misses: [] }; // budget spent
+	const res = await fetch(`${YGO_API}?id=${ids.join(',')}&misc=yes`, {
+		signal: AbortSignal.timeout(10_000)
+	});
 	if (res.ok) {
 		const body = (await res.json().catch(() => null)) as { data?: YgoCard[] } | null;
 		const data = Array.isArray(body?.data) ? body.data : [];
@@ -39,10 +49,13 @@ async function fetchYgo(ids: number[]): Promise<{ rows: YgoCard[]; misses: numbe
 		return { rows: data, misses: ids.filter((id) => !got.has(id)) };
 	}
 	if (res.status < 400 || res.status >= 500) return { rows: [], misses: [] }; // transient
-	if (ids.length === 1) return { rows: [], misses: ids };
+	if (ids.length === 1) {
+		probes.count++;
+		return { rows: [], misses: ids };
+	}
 	const mid = ids.length >> 1;
-	const a = await fetchYgo(ids.slice(0, mid));
-	const b = await fetchYgo(ids.slice(mid));
+	const a = await fetchYgo(ids.slice(0, mid), probes);
+	const b = await fetchYgo(ids.slice(mid), probes);
 	return { rows: [...a.rows, ...b.rows], misses: [...a.misses, ...b.misses] };
 }
 
@@ -83,8 +96,9 @@ export const GET = async ({ url }) => {
 
 	const missing = ids.filter((id) => !found.has(id) && !knownMissing.has(id));
 
+	const probes = { count: 0 }; // shared bisection budget for this request
 	for (const part of chunk(missing, FETCH_BATCH)) {
-		const { rows, misses } = await fetchYgo(part);
+		const { rows, misses } = await fetchYgo(part, probes);
 		for (const rows_chunk of chunk(rows, ROW_CHUNK))
 			await db
 				.insert(cards)

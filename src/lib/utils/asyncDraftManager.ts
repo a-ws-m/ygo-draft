@@ -1,5 +1,4 @@
 import * as api from '#lib/api/index.ts';
-import { authClient } from '#lib/auth-client.ts';
 import { fetchCardData, formatCardsFromDatabase } from '#lib/services/cardService.ts';
 
 /** Join a cube entry (from `/api`) with its formatted card data. */
@@ -16,72 +15,90 @@ function joinCubeWithCards(entries: api.CubeRow[], cards: any[]): any[] {
 	}));
 }
 
+/** Everything one async-draft page interaction needs, derived from a single `getDraft`. */
+export interface AsyncDraftState {
+	draft: api.DraftRow;
+	packSize: number;
+	picksPerPack: number;
+	targetDeckSize: number;
+	totalPacks: number;
+	currentPackNumber: number;
+	picksRemainingInPack: number;
+	participants: string[];
+	currentPack: any[];
+	pickedCards: any[];
+	completed: boolean;
+}
+
 /**
- * Loads the current pack for an asynchronous draft
- * @param draftId - The ID of the draft
- * @param userId - The ID of the user
- * @param packNumber - The current pack number
- * @param packSize - The size of each pack
- * @returns A promise that resolves to the cards in the current pack
+ * The pool is sliced into one disjoint contiguous range per participant so each
+ * gets a different set of cards: participant `p` owns indexes
+ * `[p·packSize·totalPacks, (p+1)·packSize·totalPacks − 1]`, read one `packSize`
+ * block per pack. `POST /api/drafts` enforces the same formula server-side.
  */
-export async function loadAsyncDraftPack(
-	draftId: string,
-	userId: string,
+function packSlice(
+	cubes: api.CubeRow[],
+	participantIndex: number,
 	packNumber: number,
-	packSize: number
-): Promise<any[]> {
-	try {
-		const { draft, cubes } = await api.getDraft(draftId);
+	packSize: number,
+	totalPacks: number
+): api.CubeRow[] {
+	const startIndex = participantIndex * packSize * totalPacks + (packNumber - 1) * packSize;
+	const endIndex = startIndex + packSize - 1;
+	return cubes
+		.filter(
+			(c) => c.picked === false && (c.index ?? -1) >= startIndex && (c.index ?? -1) <= endIndex
+		)
+		.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+}
 
-		// Find the index of the current user in participants array
-		const participantIndex = (draft.participants ?? []).findIndex((id) => id === userId);
+/**
+ * One `getDraft` per interaction: fetch the draft+cubes once, then derive the
+ * caller's pack slice, the cards already picked, progress and completion locally.
+ */
+export async function loadAsyncDraft(draftId: string, userId: string): Promise<AsyncDraftState> {
+	const { draft, cubes } = await api.getDraft(draftId);
 
-		if (participantIndex === -1) {
-			console.error('User is not a participant in this draft');
-			throw new Error('You are not a participant in this draft');
-		}
+	const participants = draft.participants ?? [];
+	const packSize = draft.pack_size ?? 0;
+	const picksPerPack = draft.picks_per_pack ?? 1;
+	const targetDeckSize =
+		draft.drafted_deck_size || Math.floor((draft.pool_size ?? 0) / (draft.number_of_players ?? 1));
+	const totalPacks = Math.ceil(targetDeckSize / picksPerPack);
 
-		// Calculate totalPacks similar to getAsyncDraftDetails
-		const picksPerPack = draft.picks_per_pack ?? 1;
-		const targetDeckSize =
-			draft.drafted_deck_size ||
-			Math.floor((draft.pool_size ?? 0) / (draft.number_of_players ?? 1));
-		const totalPacks = Math.ceil(targetDeckSize / picksPerPack);
+	const picked = cubes
+		.filter((c) => c.owner === userId && c.picked === true)
+		.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
 
-		// Calculate the starting index for this pack, accounting for user position.
-		// This ensures each user gets a completely different set of cards.
-		const userOffset = participantIndex * packSize * totalPacks;
-		const baseStartIndex = (packNumber - 1) * packSize;
-		const startIndex = baseStartIndex + userOffset;
-		const endIndex = startIndex + packSize - 1;
+	const participantIndex = participants.indexOf(userId);
+	const currentPackNumber = Math.floor(picked.length / picksPerPack) + 1;
+	const picksRemainingInPack = picksPerPack - (picked.length % picksPerPack);
+	const pack =
+		participantIndex === -1
+			? []
+			: packSlice(cubes, participantIndex, currentPackNumber, packSize, totalPacks);
 
-		console.log(`Loading pack for user at position ${participantIndex} with offset ${userOffset}`);
-		console.log(`Pack range: ${startIndex} to ${endIndex}`);
-
-		// Get cards for the current pack that haven't been picked yet
-		const packCubes = cubes
-			.filter(
-				(c) => c.picked === false && (c.index ?? -1) >= startIndex && (c.index ?? -1) <= endIndex
-			)
-			.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-
-		if (packCubes.length === 0) {
-			return [];
-		}
-
-		// Fetch and format the full card details
-		const cardIds = packCubes.map((card) => card.card_id as number);
-		const { cards, error: cardError } = await fetchCardData(cardIds);
-		if (cardError) {
-			console.error('Error fetching card details:', cardError);
-			throw new Error(`Failed to fetch card details: ${cardError}`);
-		}
-
-		return joinCubeWithCards(packCubes, formatCardsFromDatabase(cards));
-	} catch (error) {
-		console.error('Error in loadAsyncDraftPack:', error);
-		throw error;
+	const allIds = [...new Set([...pack, ...picked].map((c) => c.card_id as number))];
+	let formatted: any[] = [];
+	if (allIds.length > 0) {
+		const { cards, error } = await fetchCardData(allIds);
+		if (error) throw new Error(`Failed to fetch card details: ${error}`);
+		formatted = formatCardsFromDatabase(cards);
 	}
+
+	return {
+		draft,
+		packSize,
+		picksPerPack,
+		targetDeckSize,
+		totalPacks,
+		currentPackNumber,
+		picksRemainingInPack,
+		participants,
+		currentPack: joinCubeWithCards(pack, formatted),
+		pickedCards: joinCubeWithCards(picked, formatted),
+		completed: picked.length >= targetDeckSize
+	};
 }
 
 /**
@@ -116,110 +133,6 @@ export async function pickCardInAsyncDraft(
 		await api.pickCard(draftId, cardIndex);
 	} catch (error) {
 		console.error('Error in pickCardInAsyncDraft:', error);
-		throw error;
-	}
-}
-
-/**
- * Loads all cards that have been picked by a user in an asynchronous draft
- * @param draftId - The ID of the draft
- * @param userId - The ID of the user
- * @returns A promise that resolves to the cards picked by the user
- */
-export async function loadPickedCards(draftId: string, userId: string): Promise<any[]> {
-	try {
-		const { cubes } = await api.getDraft(draftId);
-		const pickedCards = cubes
-			.filter((c) => c.owner === userId && c.picked === true)
-			.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-
-		if (pickedCards.length === 0) {
-			return [];
-		}
-
-		// Fetch and format the full card details
-		const cardIds = pickedCards.map((card) => card.card_id as number);
-		const { cards, error: cardError } = await fetchCardData(cardIds);
-		if (cardError) {
-			console.error('Error fetching card details:', cardError);
-			throw new Error(`Failed to fetch card details: ${cardError}`);
-		}
-
-		return joinCubeWithCards(pickedCards, formatCardsFromDatabase(cards));
-	} catch (error) {
-		console.error('Error in loadPickedCards:', error);
-		throw error;
-	}
-}
-
-/**
- * Gets the draft details including pack size, picks per pack, and target deck size
- * @param draftId - The ID of the draft
- * @returns A promise that resolves to the draft details
- */
-export async function getAsyncDraftDetails(draftId: string): Promise<{
-	packSize: number;
-	picksPerPack: number;
-	targetDeckSize: number;
-	totalPacks: number;
-	currentPackNumber: number;
-	picksRemainingInPack: number;
-	participants: string[];
-}> {
-	try {
-		const { draft, cubes } = await api.getDraft(draftId);
-
-		const { data } = await authClient.getSession();
-		const userId = data?.user?.id;
-		if (!userId) {
-			throw new Error('No authenticated user found.');
-		}
-
-		const packSize = draft.pack_size ?? 0;
-		const picksPerPack = draft.picks_per_pack ?? 1;
-		const targetDeckSize =
-			draft.drafted_deck_size ||
-			Math.floor((draft.pool_size ?? 0) / (draft.number_of_players ?? 1));
-		const pickedCount = cubes.filter((c) => c.owner === userId && c.picked === true).length;
-
-		// Calculate current pack number and picks remaining
-		const currentPackNumber = Math.floor(pickedCount / picksPerPack) + 1;
-		const picksRemainingInPack = picksPerPack - (pickedCount % picksPerPack);
-		const totalPacks = Math.ceil(targetDeckSize / picksPerPack);
-
-		return {
-			packSize,
-			picksPerPack,
-			targetDeckSize,
-			totalPacks,
-			currentPackNumber,
-			picksRemainingInPack,
-			participants: draft.participants ?? []
-		};
-	} catch (error) {
-		console.error('Error in getAsyncDraftDetails:', error);
-		throw error;
-	}
-}
-
-/**
- * Checks if the async draft is completed for a user
- * @param draftId - The ID of the draft
- * @param userId - The ID of the user
- * @param targetDeckSize - The target deck size for the draft
- * @returns A promise that resolves to true if the draft is completed, false otherwise
- */
-export async function isAsyncDraftCompleted(
-	draftId: string,
-	userId: string,
-	targetDeckSize: number
-): Promise<boolean> {
-	try {
-		const { cubes } = await api.getDraft(draftId);
-		const count = cubes.filter((c) => c.owner === userId && c.picked === true).length;
-		return count >= targetDeckSize;
-	} catch (error) {
-		console.error('Error in isAsyncDraftCompleted:', error);
 		throw error;
 	}
 }

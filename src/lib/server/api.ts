@@ -19,12 +19,10 @@ export const toDraft = (d: DraftSelect): DraftRow => ({
 	draft_method: d.draftMethod,
 	pool_size: d.poolSize,
 	number_of_players: d.numberOfPlayers,
-	connected_users: d.connectedUsers,
 	number_of_piles: d.numberOfPiles,
 	pack_size: d.packSize,
 	drafted_deck_size: d.draftedDeckSize,
-	picks_per_pack: d.picksPerPack,
-	current_player: d.currentPlayer
+	picks_per_pack: d.picksPerPack
 });
 
 export const toCube = (c: CubeSelect): CubeRow => ({
@@ -33,7 +31,6 @@ export const toCube = (c: CubeSelect): CubeRow => ({
 	card_id: c.cardId,
 	index: c.index,
 	owner: c.owner,
-	pile: c.pile,
 	picked: c.picked,
 	custom_rarity: c.customRarity
 });

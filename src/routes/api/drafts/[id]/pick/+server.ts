@@ -17,9 +17,22 @@ export const POST = async ({ params, request, locals }) => {
 	const [draft] = await db.select().from(drafts).where(eq(drafts.id, params.id));
 	if (!draft) return fail(404, 'Draft not found');
 	if (draft.draftMethod !== 'asynchronous') return fail(400, 'This draft is not asynchronous');
-	if (!(draft.participants ?? []).includes(locals.user.id))
-		return fail(403, 'You are not a participant in this draft');
+	const participants = draft.participants ?? [];
+	const participantIndex = participants.indexOf(locals.user.id);
+	if (participantIndex === -1) return fail(403, 'You are not a participant in this draft');
 	if (draft.status !== 'active') return fail(400, 'Draft is not active');
+
+	// Every participant owns a disjoint contiguous slice of the pool (same formula
+	// enforced at creation); reject a pick outside the caller's slice.
+	const packSize = draft.packSize ?? 0;
+	const picksPerPack = draft.picksPerPack ?? 1;
+	const targetDeckSize =
+		draft.draftedDeckSize ?? Math.floor((draft.poolSize ?? 0) / (draft.numberOfPlayers ?? 1));
+	const totalPacks = Math.ceil(targetDeckSize / picksPerPack);
+	const rangeStart = participantIndex * packSize * totalPacks;
+	const rangeEnd = rangeStart + packSize * totalPacks - 1;
+	if (index < rangeStart || index > rangeEnd)
+		return fail(403, `Pick index ${index} is outside your range ${rangeStart}..${rangeEnd}`);
 
 	const claimed = await db
 		.update(cubes)

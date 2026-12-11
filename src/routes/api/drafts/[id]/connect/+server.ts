@@ -16,8 +16,9 @@ export const prerender = false;
  * While the draft is still `waiting`, the room is a capacity-capped waiting room
  * (`number_of_players` seats): a new user is admitted only if a seat is free;
  * an already-connected user may always reconnect without taking an extra seat.
- * Once active, only the creator or a participant may (re)connect. This is a
- * best-effort mirror of the DO's rule, which re-checks atomically on upgrade and
+ * Once active or finished, any signed-in user may connect read-only (a spectator):
+ * writes are still guarded server-side by the engine's participant check. This is
+ * a best-effort mirror of the DO's rule, which re-checks atomically on upgrade and
  * stays authoritative.
  */
 export const GET = async ({ params, locals }) => {
@@ -29,17 +30,12 @@ export const GET = async ({ params, locals }) => {
 	const [draft] = await db.select().from(drafts).where(eq(drafts.id, params.id));
 	if (!draft) return fail(404, 'Draft not found');
 
-	const isParticipant =
-		draft.createdBy === locals.user.id || (draft.participants ?? []).includes(locals.user.id);
-
 	if (draft.status === 'waiting') {
 		const room = env.DRAFT_ROOM;
 		if (!room) return fail(503, 'Realtime unavailable');
 		const connected = await room.getByName(params.id).getPresence();
 		if (!connected.includes(locals.user.id) && connected.length >= (draft.numberOfPlayers ?? 0))
 			return fail(403, 'Draft room is full');
-	} else if (!isParticipant) {
-		return fail(403, 'Not a participant in this draft');
 	}
 
 	const ticket = await signDraftTicket(

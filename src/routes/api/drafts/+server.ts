@@ -1,6 +1,6 @@
-import { and, eq, gte, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.ts';
-import { cubes, drafts } from '#lib/server/db/schema.ts';
+import { cards, cubes, drafts } from '#lib/server/db/schema.ts';
 import { fail } from '#lib/server/api.ts';
 import type { CreateDraftRequest } from '#lib/api/types.ts';
 
@@ -14,6 +14,7 @@ const DRAFT_METHODS = new Set(['winston', 'rochester', 'grid', 'asynchronous']);
 // D1 caps a statement at 100 bound params. Drizzle binds 5 per cube row
 // (draft_id, card_id, index, picked, custom_rarity) → 20 rows per insert.
 const CUBE_BATCH = 20;
+const ID_CHUNK = 100; // D1 caps each statement at 100 bound params.
 
 /** Optional size field: absent is fine, otherwise a positive integer ≤ max. */
 const sizeError = (value: unknown, name: string): string | null =>
@@ -50,10 +51,52 @@ export const POST = async ({ request, locals }) => {
 		const err = sizeError(value, name);
 		if (err) return fail(400, err);
 	}
+	// Async drafts slice the pool into one disjoint contiguous range per participant
+	// (asyncDraftManager.ts). The pool must cover every slice or the later
+	// participants read past the end and get empty packs. Mirrors the client formula.
+	if (d.draft_method === 'asynchronous') {
+		const packSize = d.pack_size;
+		if (!packSize) return fail(400, 'pack_size is required for asynchronous drafts');
+		const picksPerPack = d.picks_per_pack ?? 1;
+		if (!Number.isInteger(picksPerPack) || picksPerPack < 1)
+			return fail(400, 'picks_per_pack must be a positive integer');
+		if (picksPerPack > packSize) return fail(400, 'picks_per_pack cannot exceed pack_size');
+		const targetDeckSize = d.drafted_deck_size ?? Math.floor(d.pool_size / d.number_of_players);
+		const required = d.number_of_players * packSize * Math.ceil(targetDeckSize / picksPerPack);
+		if (d.pool_size < required)
+			return fail(
+				400,
+				`pool_size ${d.pool_size} is too small: an asynchronous draft for ` +
+					`${d.number_of_players} players needs at least number_of_players × pack_size × ` +
+					`ceil(drafted_deck_size / picks_per_pack) = ${required}`
+			);
+	}
 	if (cubeInput.length === 0 || cubeInput.length > d.pool_size)
 		return fail(400, `cubes must contain 1..${d.pool_size} entries`);
+	// Cube checks run before any insert, so a bad cube leaves no draft row behind.
+	for (const c of cubeInput) {
+		if (!Number.isInteger(c.card_id) || c.card_id <= 0)
+			return fail(400, 'Each cube needs an integer card_id > 0');
+		if (!Number.isInteger(c.index)) return fail(400, 'Each cube needs an integer index');
+	}
+	const cubeIndexes = new Set<number>();
+	for (const c of cubeInput) {
+		if (cubeIndexes.has(c.index)) return fail(400, 'Cube indexes must be unique');
+		cubeIndexes.add(c.index);
+	}
 
 	const db = getDb();
+
+	// Every card_id must exist in `cards`; chunked to stay within D1's bound-param cap.
+	const cardIds = [...new Set(cubeInput.map((c) => c.card_id))];
+	const knownCardIds = new Set<number>();
+	for (let i = 0; i < cardIds.length; i += ID_CHUNK) {
+		const part = cardIds.slice(i, i + ID_CHUNK);
+		const rows = await db.select({ id: cards.id }).from(cards).where(inArray(cards.id, part));
+		for (const r of rows) knownCardIds.add(r.id);
+	}
+	const unknownCardId = cardIds.find((id) => !knownCardIds.has(id));
+	if (unknownCardId !== undefined) return fail(400, `card_id ${unknownCardId} does not exist`);
 
 	// Per-user daily draft limit (was a DB trigger before the D1 move).
 	const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
@@ -69,12 +112,11 @@ export const POST = async ({ request, locals }) => {
 	await db.insert(drafts).values({
 		id,
 		createdBy: locals.user.id, // never trust a client-supplied owner
-		participants: d.participants ?? [locals.user.id],
-		status: d.status ?? 'waiting',
+		participants: [locals.user.id], // server-derived; the start route fills the roster
+		status: 'waiting',
 		draftMethod: d.draft_method,
 		poolSize: d.pool_size,
 		numberOfPlayers: d.number_of_players,
-		connectedUsers: d.connected_users ?? 0,
 		numberOfPiles: d.number_of_piles ?? null,
 		packSize: d.pack_size ?? null,
 		draftedDeckSize: d.drafted_deck_size ?? null,

@@ -12,12 +12,10 @@ export interface DraftRow {
 	draft_method: string | null;
 	pool_size: number | null;
 	number_of_players: number | null;
-	connected_users: number | null;
 	number_of_piles: number | null;
 	pack_size: number | null;
 	drafted_deck_size: number | null;
 	picks_per_pack: number | null;
-	current_player: number | null;
 }
 
 export interface CubeRow {
@@ -26,7 +24,8 @@ export interface CubeRow {
 	card_id: number | null;
 	index: number | null;
 	owner: string | null;
-	pile: number | null;
+	/** Legacy Supabase column, no longer stored; kept optional for older readers. */
+	pile?: number | null;
 	picked: boolean | null;
 	custom_rarity: string | null;
 }
@@ -49,7 +48,6 @@ export interface DraftInput {
 	picks_per_pack?: number | null;
 	participants?: string[];
 	status?: string;
-	connected_users?: number;
 }
 
 export interface CubeInput {

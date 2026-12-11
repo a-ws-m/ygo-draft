@@ -1,60 +1,29 @@
-# YuGiOh Card Image Processor
+# Card image scripts
 
-This script fetches card data from the YGOProdeck API, downloads card images, converts them to AVIF format, and uploads them to an S3 bucket.
+Run directly with `node` (no package/workspace needed).
 
-## Prerequisites
+## `seed-images.mjs` — local downloader
 
-- Node.js 16 or higher
-- AWS credentials configured (either through environment variables or AWS config)
-- Access to write to an S3 bucket
-
-## Installation
+Resumable, rate-limited download of card images into `data/card-images/` (YGOProDeck
+bans an IP for 1h above 20 req/s, so the global spacing limiter is load-bearing).
+Env: `OUT_DIR`, `RATE` (15 req/s), `CONCURRENCY` (4), `LIMIT` (ids).
 
 ```bash
-# Install dependencies
-npm install
+node scripts/seed-images.mjs                                              # full run
+LIMIT=5 node scripts/seed-images.mjs                                      # tiny test
+node scripts/seed-images.mjs --selfcheck                                  # rate limiter
 ```
 
-## Configuration
+## `upload-images.mjs` — R2 bulk uploader
 
-The script can be configured using environment variables:
-
-- `AWS_REGION` - AWS region for S3 (default: 'us-east-1')
-- `S3_BUCKET` - S3 bucket name (default: 'ygo-card-images-avif')
-
-## Usage
+Resumable upload of the downloaded `.jpg`s to Cloudflare R2 via the S3 API (SigV4
+hand-rolled on `node:crypto`, zero deps, no transcode). Extension-less keys
+`cards/{id}` and `cards/{id}_small`. Lists existing remote keys first so reruns only
+upload missing objects. Env: `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT`,
+`R2_BUCKET` (=ygo-draft-images), and `OUT_DIR` / `CONCURRENCY` / `PREFIX` / `DRY_RUN`.
 
 ```bash
-# Run with default settings
-npm start
-
-# Run with custom S3 bucket
-S3_BUCKET=my-custom-bucket npm start
-
-# Run with custom region
-AWS_REGION=eu-west-1 npm start
+node scripts/upload-images.mjs --dry-run                                  # plan, no creds
+node scripts/upload-images.mjs                                            # real upload
+node scripts/upload-images.mjs --selfcheck                                # SigV4 vector
 ```
-
-## Features
-
-- Fetches all card data from YGOProdeck API
-- Downloads both normal and small card images
-- Converts images to AVIF format for better compression
-- Uploads converted images to S3
-- Skips images that already exist in S3
-- Processes images in batches to avoid overwhelming APIs
-- Handles errors gracefully
-- Provides detailed progress reports
-
-## Output
-
-The script creates a temporary directory (`temp_images`) to store downloaded images while processing them. This directory is automatically cleaned up when the script completes.
-
-Images in S3 are named according to the pattern:
-
-- `{cardId}.avif` for normal sized images
-- `{cardId}_small.avif` for small images
-
-## License
-
-MIT

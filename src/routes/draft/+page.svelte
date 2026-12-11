@@ -64,8 +64,7 @@
 	function handleBeforeUnload(event: BeforeUnloadEvent) {
 		if (draftStore.store.draftStarted && !draftStore.store.allFinished) {
 			event.preventDefault();
-			event.returnValue =
-				'You are in the middle of a draft. You cannot return, and the draft will break for other players. Are you sure you want to leave?';
+			event.returnValue = 'Your draft will pause — you can safely rejoin from the same link.';
 			return event.returnValue;
 		}
 	}
@@ -85,7 +84,6 @@
 				draftMethod: draft.draft_method,
 				poolSize: draft.pool_size,
 				numberOfPlayers: draft.number_of_players,
-				connectedUsers: draft.connected_users,
 				numberOfPiles: draft.number_of_piles || 3,
 				packSize: draft.pack_size || 15,
 				draftStarted: draft.status === 'active',

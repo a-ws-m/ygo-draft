@@ -1,5 +1,3 @@
-packages:
-  - scripts
 allowBuilds:
   '@tailwindcss/oxide': true
   core-js: true

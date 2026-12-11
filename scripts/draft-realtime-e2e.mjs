@@ -237,7 +237,53 @@ function testEngine() {
 		assert.deepEqual(g.completedPlayers, [0, 1]);
 	}
 
+	// Grid regression: an indivisible pool (8 cards, 2 players, target 4) must
+	// still reach finished. The players end with uneven decks (5 and 3), so
+	// "every player reached target" is not a valid finish condition.
+	{
+		const g = init(
+			{
+				draftId: 'g-indivisible',
+				draftMethod: 'grid',
+				participants: ['a', 'b'],
+				numberOfPlayers: 2,
+				numberOfPiles: 3,
+				packSize: 3,
+				draftedDeckSize: 4
+			},
+			Array.from({ length: 8 }, (_, i) => card(i))
+		);
+		// Row-major fill: 8 of 9 cells, deck dry from the start.
+		assert.deepEqual(
+			g.grid.map((row) => row.map((c) => (c ? c.index : null))),
+			[
+				[0, 1, 2],
+				[3, 4, 5],
+				[6, 7, null]
+			]
+		);
+		assert.deepEqual(g.deck, []);
+
+		applyAction(g, { action: 'grid-select', selectionType: 'row', index: 0 }, 'a');
+		applyAction(g, { action: 'grid-select', selectionType: 'row', index: 1 }, 'b');
+		const fin = applyAction(g, { action: 'grid-select', selectionType: 'row', index: 2 }, 'a');
+		assert.equal(g.finished, true, 'indivisible pool still finishes');
+		assert.deepEqual(
+			fin.events.map((e) => e.event),
+			['draft-finished']
+		);
+		assert.deepEqual(
+			g.draftedDecks.map((d) => d.map((c) => c.index)),
+			[
+				[0, 1, 2, 6, 7],
+				[3, 4, 5]
+			]
+		);
+		assert.deepEqual(g.completedPlayers, [0]);
+	}
+
 	console.log('PASS  engine rules (winston / rochester / grid + illegal actions)');
+	console.log('PASS  grid regression: indivisible pool (8 cards, target 4) reaches finished');
 }
 
 // Payload weight: the broadcast state must carry ids, not full card bodies.
@@ -695,9 +741,73 @@ async function runReconnect() {
 	);
 }
 
+// Grid regression, live: an indivisible pool (8 cards / 2 players / target 4)
+// used to livelock the DO — decks of 5 and 3, grid + deck empty, never finished.
+async function runGridIndivisible() {
+	const u1 = await signIn();
+	const u2 = await signIn();
+	const { res, body } = await http('/api/drafts', {
+		method: 'POST',
+		cookie: u1.cookie,
+		body: pretty({
+			draft: {
+				draft_method: 'grid',
+				pool_size: 8,
+				number_of_players: 2,
+				number_of_piles: 3,
+				pack_size: 3,
+				drafted_deck_size: 4
+			},
+			cubes: Array.from({ length: 8 }, (_, index) => ({ card_id: CARD_ID, index }))
+		})
+	});
+	assert.equal(res.status, 201, `indivisible grid create -> 201 (got ${res.status})`);
+	const id = body.id;
+
+	const A = new Room('A:grid-indivisible');
+	const B = new Room('B:grid-indivisible');
+	await A.open(id, await getTicket(id, u1.cookie));
+	await B.open(id, await getTicket(id, u2.cookie));
+	await Promise.all([
+		A.waitFor((r) => r.presence.length === 2, 'indivisible presence=2 A'),
+		B.waitFor((r) => r.presence.length === 2, 'indivisible presence=2 B')
+	]);
+	await startDraft(id, u1.cookie);
+	await Promise.all([
+		A.waitFor((r) => r.state?.started, 'indivisible started A'),
+		B.waitFor((r) => r.state?.started, 'indivisible started B')
+	]);
+
+	let actions = 0;
+	while (!A.state.finished && actions < 50) {
+		const step = nextAction(A.state);
+		assert(step, 'indivisible grid: an action is always available');
+		const actor = step.userId === u1.id ? A : B;
+		const vA = A.states;
+		const vB = B.states;
+		actor.action(step.action);
+		await Promise.all([
+			A.waitFor((r) => r.states > vA, 'indivisible action A'),
+			B.waitFor((r) => r.states > vB, 'indivisible action B')
+		]);
+		assertConverged(A, B, 'indivisible converge');
+		actions += 1;
+	}
+	assert(A.state.finished, 'indivisible grid: draft finished');
+	assert.deepEqual(
+		A.state.draftedDecks.map((d) => d.length),
+		[5, 3],
+		'indivisible grid: uneven decks 5 + 3'
+	);
+	A.close();
+	B.close();
+	console.log(`PASS  grid indivisible pool (8 cards, target 4): finished, decks 5 + 3`);
+}
+
 // Waiting-room admission: a `number_of_players: 2` draft admits two distinct
 // users, refuses a third, and lets a seat-holder reconnect without consuming a
-// third seat. After start, only participants may connect.
+// third seat. After start, a signed-in non-participant may connect read-only but
+// cannot act.
 async function runAdmission() {
 	const u1 = await signIn();
 	const u2 = await signIn();
@@ -744,19 +854,57 @@ async function runAdmission() {
 	assert.equal(A.presence.length, 2, 'reconnecting seat-holder does not consume a third seat');
 	A2.close();
 
-	// Start the draft; now only creator/participants may connect.
+	// Start the draft; the waiting-room capacity rule no longer applies.
 	await startDraft(id, u1.cookie);
 	await Promise.all([
 		A.waitFor((r) => r.state?.started, 'admission started A'),
 		B.waitFor((r) => r.state?.started, 'admission started B')
 	]);
 
-	const { res: afterStart } = await http(`/api/drafts/${id}/connect`, { cookie: u3.cookie });
+	// After start: a signed-in non-participant may connect read-only (spectator).
+	const { res: afterStart, body: afterBody } = await http(`/api/drafts/${id}/connect`, {
+		cookie: u3.cookie
+	});
 	assert.equal(
 		afterStart.status,
-		403,
-		`non-participant connect after start -> 403 (got ${afterStart.status})`
+		200,
+		`non-participant connect after start -> 200 (got ${afterStart.status})`
 	);
+	assert(afterBody?.ticket, 'spectator is issued a ticket');
+
+	const C2 = new Room('C2:spectator');
+	await C2.open(id, afterBody.ticket);
+	await C2.waitFor((r) => r.state?.started, 'spectator sees started state');
+	assertConverged(A, C2, 'spectator sees the live state');
+	assertPresenceHasNames(C2, 'spectator presence');
+
+	// A spectator cannot act: the engine's participant check rejects the write,
+	// and neither state nor version moves.
+	const spectatorErrorsBefore = C2.errors.length;
+	const spectatorSnapshot = pretty(A.state);
+	const vA = A.states;
+	C2.action({ action: 'pick' });
+	await C2.waitFor((r) => r.errors.length > spectatorErrorsBefore, 'spectator action rejected');
+	assert.match(C2.errors.at(-1).message, /Not a participant/, 'spectator gets participant error');
+	assert.equal(pretty(A.state), spectatorSnapshot, 'spectator action did not mutate state');
+	assert.equal(A.states, vA, 'spectator action broadcast no state');
+	assertConverged(A, C2, 'spectator action left both states identical');
+
+	// A participant action still succeeds — whoever holds the current turn.
+	const actorId = A.state.participants[A.state.currentPlayer];
+	const actor = actorId === u1.id ? A : B;
+	const vA2 = A.states;
+	const vB2 = B.states;
+	const vSpectator = C2.states;
+	actor.action({ action: 'pick' });
+	await Promise.all([
+		A.waitFor((r) => r.states > vA2, 'participant action applied (A)'),
+		B.waitFor((r) => r.states > vB2, 'participant action applied (B)'),
+		C2.waitFor((r) => r.states > vSpectator, 'participant action applied (spectator)')
+	]);
+	assertConverged(A, B, 'participants converged after action');
+	assertConverged(A, C2, 'spectator converged after a participant action');
+	C2.close();
 
 	const B2 = new Room('B2:admission');
 	await B2.open(id, await getTicket(id, u2.cookie));
@@ -766,7 +914,9 @@ async function runAdmission() {
 
 	A.close();
 	B.close();
-	console.log('PASS  admission: capacity by distinct user, DO refusal, seat-holder reconnect ok');
+	console.log(
+		'PASS  admission: waiting-room capacity, spectator read-only (action rejected), participant reconnect'
+	);
 }
 
 // ───────────────────────────── server lifecycle ────────────────────────────
@@ -868,6 +1018,7 @@ async function main() {
 	await runDraft('winston');
 	await runDraft('rochester');
 	await runDraft('grid');
+	await runGridIndivisible();
 	await runReconnect();
 	await runAdmission();
 	console.log('\nALL PASS');

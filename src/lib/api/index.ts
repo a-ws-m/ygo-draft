@@ -41,10 +41,9 @@ export async function getDraft(id: string): Promise<GetDraftResponse> {
 	return request<GetDraftResponse>(`/api/drafts/${id}`);
 }
 
-export async function startDraft(id: string, participants?: string[]): Promise<DraftRow> {
+export async function startDraft(id: string): Promise<DraftRow> {
 	const { draft } = await request<{ draft: DraftRow }>(`/api/drafts/${id}/start`, {
-		method: 'POST',
-		body: JSON.stringify({ participants })
+		method: 'POST'
 	});
 	return draft;
 }

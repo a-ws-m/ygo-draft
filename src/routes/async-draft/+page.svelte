@@ -1,18 +1,15 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import * as api from '#lib/api/index.ts';
 	import CardList from '#lib/components/CardList.svelte';
 	import RulesModal from '#lib/components/RulesModal.svelte';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import {
-		loadAsyncDraftPack,
+		loadAsyncDraft,
 		pickCardInAsyncDraft,
-		loadPickedCards,
-		getAsyncDraftDetails,
-		isAsyncDraftCompleted,
-		joinAsyncDraft
+		joinAsyncDraft,
+		type AsyncDraftState
 	} from '#lib/utils/asyncDraftManager.ts';
 	import Icon from '#lib/components/Icon.svelte';
 
@@ -30,8 +27,6 @@
 	let packNumber = $state(0);
 	let totalPacks = $state(0);
 	let draftCompleted = $state(false);
-	let packSize = $state(0);
-	let picksPerPack = $state(0);
 	let targetDeckSize = $state(0);
 	let currentPickCount = $state(0);
 	let participants = $state<string[]>([]);
@@ -78,6 +73,35 @@
 			});
 	}
 
+	/** Push one server snapshot into the reactive page state. */
+	function applyAsyncState(data: AsyncDraftState) {
+		targetDeckSize = data.targetDeckSize;
+		totalPacks = data.totalPacks;
+		packNumber = data.currentPackNumber;
+		picksRemaining = data.picksRemainingInPack;
+		participants = data.participants;
+		isParticipant = participants.includes(draftStore.store.userId);
+		currentPack = data.currentPack;
+		draftStore.store.draftedDeck = data.pickedCards;
+		currentPickCount = data.pickedCards.length;
+		draftCompleted = data.completed;
+
+		draftStore.initializeDraft({
+			id: draftId,
+			draftMethod: data.draft.draft_method,
+			poolSize: data.draft.pool_size,
+			numberOfPlayers: data.draft.number_of_players,
+			packSize: data.draft.pack_size,
+			draftStarted: data.draft.status === 'active',
+			draftedDeckSize: data.targetDeckSize
+		});
+	}
+
+	/** One `getDraft` per interaction; everything else is derived client-side. */
+	async function refreshDraft() {
+		applyAsyncState(await loadAsyncDraft(draftId, draftStore.store.userId));
+	}
+
 	async function confirmSelections(selectedIndices: number[]) {
 		if (selectedIndices.length !== picksRemaining) {
 			showToastNotification(`Please select exactly ${picksRemaining} cards.`, 'error');
@@ -103,75 +127,12 @@
 			// Update picks remaining
 			picksRemaining = 0;
 
-			// Load next pack
-			await loadCurrentPack();
-
-			// Check if draft is completed
-			if (currentPickCount >= targetDeckSize) {
-				draftCompleted = true;
-			}
+			// Reload the server snapshot (next pack / completion)
+			await refreshDraft();
 		} catch (error) {
 			console.error('Error confirming selections:', error);
 			loadError = errorMessage(error);
 			showToastNotification(`Error: ${errorMessage(error)}`, 'error');
-		}
-	}
-
-	async function loadCurrentPack() {
-		if (draftCompleted || !isParticipant) return;
-
-		try {
-			// If no picks remaining in the current pack, move to the next pack
-			if (picksRemaining <= 0) {
-				// Move to the next pack
-				packNumber++;
-
-				if (packNumber > totalPacks) {
-					// All packs processed, draft is complete
-					draftCompleted = true;
-					return;
-				}
-
-				picksRemaining = picksPerPack;
-			}
-
-			// Get cards for the current pack
-			currentPack = await loadAsyncDraftPack(
-				draftId,
-				draftStore.store.userId,
-				packNumber,
-				packSize
-			);
-
-			// If pack is empty or has fewer cards than picks remaining, try to load the next pack
-			if (currentPack.length === 0 || currentPack.length < picksRemaining) {
-				// Move to the next pack
-				packNumber++;
-
-				if (packNumber > totalPacks) {
-					// All packs processed, draft is complete
-					draftCompleted = true;
-					return;
-				}
-
-				picksRemaining = picksPerPack;
-
-				// Load the next pack
-				currentPack = await loadAsyncDraftPack(
-					draftId,
-					draftStore.store.userId,
-					packNumber,
-					packSize
-				);
-
-				if (currentPack.length === 0) {
-					// No more cards available
-					draftCompleted = true;
-				}
-			}
-		} catch (error) {
-			console.error('Error loading current pack:', error);
-			loadError = errorMessage(error);
 		}
 	}
 
@@ -180,44 +141,7 @@
 		loadError = null;
 
 		try {
-			const { draft } = await api.getDraft(draftId);
-
-			// Get async draft details
-			let draftDetails = await getAsyncDraftDetails(draftId);
-
-			packSize = draftDetails.packSize;
-			picksPerPack = draftDetails.picksPerPack;
-			targetDeckSize = draftDetails.targetDeckSize;
-			totalPacks = draftDetails.totalPacks;
-			packNumber = draftDetails.currentPackNumber;
-			picksRemaining = draftDetails.picksRemainingInPack;
-			participants = draftDetails.participants;
-
-			// Check if current user is a participant
-			isParticipant = participants.includes(draftStore.store.userId);
-
-			let draftInfo = {
-				id: draftId,
-				draftMethod: draft.draft_method,
-				poolSize: draft.pool_size,
-				numberOfPlayers: draft.number_of_players,
-				connectedUsers: draft.connected_users,
-				packSize: draft.pack_size,
-				draftStarted: draft.status === 'active',
-				draftedDeckSize:
-					draft.drafted_deck_size ||
-					Math.floor((draft.pool_size ?? 0) / (draft.number_of_players ?? 1))
-			};
-
-			draftStore.initializeDraft(draftInfo);
-
-			if (isParticipant) {
-				// Load drafted cards if any
-				await loadDraftedCards();
-
-				// Load the first pack or continue from where the user left off
-				await loadCurrentPack();
-			}
+			await refreshDraft();
 		} catch (error) {
 			console.error('Error loading draft:', error);
 			loadError = errorMessage(error);
@@ -239,27 +163,6 @@
 			showToastNotification(`Error: ${errorMessage(error)}`, 'error');
 		} finally {
 			joiningDraft = false;
-		}
-	}
-
-	async function loadDraftedCards() {
-		try {
-			// Get cards that have already been picked by this user
-			let draftedCards = await loadPickedCards(draftId, draftStore.store.userId);
-
-			// Update drafted deck and current pick count
-			draftStore.store.draftedDeck = draftedCards || [];
-			currentPickCount = draftedCards?.length || 0;
-
-			// Check if draft is completed
-			draftCompleted = await isAsyncDraftCompleted(
-				draftId,
-				draftStore.store.userId,
-				targetDeckSize
-			);
-		} catch (error) {
-			console.error('Error loading drafted cards:', error);
-			throw error;
 		}
 	}
 
@@ -450,7 +353,7 @@
 										</div>
 									</div>
 									<div>
-										<button class="btn btn-sm btn-outline" onclick={loadCurrentPack}>
+										<button class="btn btn-sm btn-outline" onclick={loadDraftData}>
 											Try Next Pack
 										</button>
 									</div>

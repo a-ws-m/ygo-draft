@@ -48,8 +48,9 @@
 	// worker/index.ts branches on these exact expressions:
 	//   daily  03:00 UTC → YGOProDeck card-data refresh
 	//   weekly Sun 04:00 UTC → GDPR sweep of stale anonymous users
+	//   weekly Sun 05:00 UTC → delete drafts older than 90 days (cubes cascade)
 	"triggers": {
-		"crons": ["0 3 * * *", "0 4 * * 0"]
+		"crons": ["0 3 * * *", "0 4 * * 0", "0 5 * * 0"]
 	},
 	// Public runtime config, committed on purpose (no secrets here).
 	//  - BETTER_AUTH_URL must equal the request origin exactly or better-auth's

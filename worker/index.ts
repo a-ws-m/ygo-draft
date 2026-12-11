@@ -9,6 +9,7 @@ import { DraftRoom } from './draft-room';
 import { verifyDraftTicket } from '../src/lib/draft-ticket';
 import { refreshCardData } from '../src/lib/server/card-data';
 import { sweepAnonymousUsers } from '../src/lib/server/gdpr';
+import { deleteExpiredDrafts } from '../src/lib/server/retention';
 
 export { DraftRoom };
 
@@ -18,19 +19,23 @@ const DRAFT_SOCKET = /^\/api\/drafts\/([^/]+)\/socket$/;
 // the handler branches on the exact expressions the platform dispatches.
 const CARD_REFRESH_CRON = '0 3 * * *'; // daily 03:00 UTC
 const GDPR_SWEEP_CRON = '0 4 * * 0'; // weekly, Sunday 04:00 UTC
+const DRAFT_RETENTION_CRON = '0 5 * * 0'; // weekly, Sunday 05:00 UTC (after the sweep)
 
 // Card-image delta (CARD_IMAGES queue). Source images are passthrough JPEGs; R2
 // serves them immutably under the public custom domain.
 const YGO_IMAGES = 'https://images.ygoprodeck.com/images';
 const CARD_IMAGE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
-const CARD_IMAGE_PACING_MS = 100; // polite pacing between upstream fetches
+// Polite per-fetch pacing: YGOProDeck bans ~20 req/s, so pause before each
+// upstream GET (two sizes per card → ~8 req/s, well under the threshold).
+const CARD_IMAGE_PACING_MS = 250;
 
 type CardImageMessage = { id: number };
 
 /** Store one upstream JPEG in R2 under `key`, skipping objects that already exist. */
 async function storeCardImage(env: Env, key: string, url: string): Promise<void> {
 	if (await env.IMAGES.head(key)) return; // idempotent — re-delivery is a no-op
-	const res = await fetch(url);
+	await new Promise((r) => setTimeout(r, CARD_IMAGE_PACING_MS));
+	const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
 	if (!res.ok) throw new Error(`GET ${url} -> HTTP ${res.status}`);
 	await env.IMAGES.put(key, res.body, {
 		httpMetadata: { contentType: 'image/jpeg', cacheControl: CARD_IMAGE_CACHE_CONTROL }
@@ -74,6 +79,8 @@ export default {
 			ctx.waitUntil(refreshCardData(env).catch((err) => console.error(err)));
 		} else if (controller.cron === GDPR_SWEEP_CRON) {
 			ctx.waitUntil(sweepAnonymousUsers(env).catch((err) => console.error(err)));
+		} else if (controller.cron === DRAFT_RETENTION_CRON) {
+			ctx.waitUntil(deleteExpiredDrafts(env).catch((err) => console.error(err)));
 		}
 	},
 
@@ -93,8 +100,6 @@ export default {
 				);
 				message.retry({ delaySeconds: 30 });
 			}
-			// Polite pacing: YGOProdeck is a free API; keep the request rate low.
-			await new Promise((r) => setTimeout(r, CARD_IMAGE_PACING_MS));
 		}
 	}
 } satisfies ExportedHandler<Env, CardImageMessage>;

@@ -472,8 +472,11 @@ function gridMoveToNextPlayer(
 		s.completedPlayers.push(playerIndex);
 	}
 
+	// The pool need not divide evenly: once the deck is dry and the grid is
+	// empty the draft is done, even if some players never reached their target.
+	const gridDrained = s.deck.length === 0 && s.grid.every((row) => row.every((c) => !c));
 	const allPlayersCompleted = s.completedPlayers.length === s.numberOfPlayers;
-	if (allPlayersCompleted) {
+	if (allPlayersCompleted || gridDrained) {
 		s.finished = true;
 		return [{ event: 'draft-finished', payload: {} }];
 	}
