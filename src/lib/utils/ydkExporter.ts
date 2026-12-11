@@ -8,8 +8,8 @@ export function convertToYdk(cube: any[]): string {
 	ydkContent += '#main\n';
 
 	// Separate main deck and extra deck cards
-	const mainDeckCards = [];
-	const extraDeckCards = [];
+	const mainDeckCards: number[] = [];
+	const extraDeckCards: number[] = [];
 
 	cube.forEach((card) => {
 		// Check if this is an Extra Deck monster

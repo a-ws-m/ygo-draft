@@ -3,7 +3,7 @@
 	import { signInAnonymous } from '#lib/stores/authStore.svelte.ts';
 	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
 	import PrivacyPolicyModal from '#lib/components/PrivacyPolicyModal.svelte';
-	import feather from 'feather-icons';
+	import Icon from '#lib/components/Icon.svelte';
 
 	let { onLogin = undefined }: { onLogin?: () => void } = $props();
 
@@ -143,7 +143,7 @@
 				{#if turnstileError}
 					<div class="alert alert-error mb-2">
 						<div>
-							{@html feather.icons['alert-triangle'].toSvg({ class: 'w-5 h-5' })}
+							<Icon name="alert-triangle" class="h-5 w-5" />
 							<span>Failed to load captcha. Please refresh the page and try again.</span>
 						</div>
 					</div>
@@ -195,7 +195,7 @@
 				disabled={isProcessing || !turnstileToken}
 				class="btn btn-success w-full"
 			>
-				{@html feather.icons.user.toSvg({ class: 'w-5 h-5 mr-2' })}
+				<Icon name="user" class="mr-2 h-5 w-5" />
 				Continue Anonymously
 			</button>
 		</div>

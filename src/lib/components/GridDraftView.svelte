@@ -4,8 +4,7 @@
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import CardDetails from '#lib/components/CardDetails.svelte';
 	import CardList from '#lib/components/CardList.svelte';
-	import feather from 'feather-icons';
-	import { store } from '#lib/stores/authStore.svelte.ts';
+	import Icon from '#lib/components/Icon.svelte';
 	import tippy from 'tippy.js';
 	import 'tippy.js/dist/tippy.css';
 
@@ -22,7 +21,6 @@
 	let selectedRow = $state(-1);
 	let selectedCol = $state(-1);
 	let selectionType = $state<'row' | 'column' | null>(null);
-	let showSelectionConfirm = $state(false);
 	let showConfirmationModal = $state(false); // New state for modal
 
 	// Get flat array of selected cards based on row or column
@@ -42,9 +40,9 @@
 	let turnCheckInterval: number;
 
 	// Function to create tooltips for card details
-	function tooltip(card) {
-		return (element) => {
-			card; // Trigger reactivity for card details
+	function tooltip(card: any) {
+		return (element: Element) => {
+			void card; // Trigger reactivity for card details
 
 			const tooltipInstance = tippy(element, {
 				content: element.querySelector('.card-details-content')?.innerHTML,
@@ -77,7 +75,7 @@
 	});
 
 	// Helper function to get card image URL
-	function getCardImage(card, small = false) {
+	function getCardImage(card: any, small = false) {
 		return small ? card.smallImageUrl : card.imageUrl;
 	}
 
@@ -124,7 +122,6 @@
 		selectedRow = -1;
 		selectedCol = -1;
 		selectionType = null;
-		showSelectionConfirm = false;
 		showConfirmationModal = false; // Also reset the modal state
 	}
 
@@ -155,7 +152,7 @@
 						<div class="column-buttons mb-2 flex w-full">
 							<div class="w-12"></div>
 							<!-- Spacer for alignment with grid -->
-							{#each Array(gridSize).fill(0) as _, colIndex}
+							{#each Array(gridSize).fill(0) as _, colIndex (colIndex)}
 								<button
 									class="btn btn-sm mx-1 flex-1 {selectedCol === colIndex
 										? 'btn-primary'
@@ -164,7 +161,7 @@
 									onclick={() => selectColumn(colIndex)}
 									data-testid="grid-column-{colIndex}"
 								>
-									<span>{@html feather.icons['arrow-down'].toSvg({ width: 16, height: 16 })}</span>
+									<span><Icon name="arrow-down" size="16" /></span>
 									<span class="sr-only">Select Column {colIndex + 1}</span>
 								</button>
 							{/each}
@@ -172,7 +169,7 @@
 
 						<!-- Grid with row selection buttons -->
 						<div class="w-full">
-							{#each grid as row, rowIndex}
+							{#each grid as row, rowIndex (rowIndex)}
 								<div class="grid-row flex w-full items-center">
 									<!-- Row selection button -->
 									<button
@@ -183,15 +180,13 @@
 										onclick={() => selectRow(rowIndex)}
 										data-testid="grid-row-{rowIndex}"
 									>
-										<span
-											>{@html feather.icons['arrow-right'].toSvg({ width: 16, height: 16 })}</span
-										>
+										<span><Icon name="arrow-right" size="16" /></span>
 										<span class="sr-only">Select Row {rowIndex + 1}</span>
 									</button>
 
 									<!-- Row cards -->
 									<div class="flex w-full justify-between">
-										{#each row as card, colIndex}
+										{#each row as card, colIndex (colIndex)}
 											<div
 												class="card-cell relative m-1 transition-all duration-200 {isCellHighlighted(
 													rowIndex,
@@ -221,7 +216,7 @@
 																	class="h-full w-full object-cover"
 																	loading="lazy"
 																	onerror={(e) => {
-																		e.target.src =
+																		(e.target as HTMLImageElement).src =
 																			'https://via.placeholder.com/400x586?text=Image+Not+Found';
 																	}}
 																/>
@@ -232,7 +227,7 @@
 																<div
 																	class="bg-base-200 flex h-full w-full items-center justify-center"
 																>
-																	<span>{@html feather.icons['image-off'].toSvg()}</span>
+																	<span><Icon name="image-off" /></span>
 																</div>
 															{/await}
 														</picture>
@@ -241,7 +236,7 @@
 													<div
 														class="bg-base-200 flex aspect-[813/1185] items-center justify-center rounded"
 													>
-														<span class="opacity-30">{@html feather.icons.x.toSvg()}</span>
+														<span class="opacity-30"><Icon name="x" /></span>
 													</div>
 												{/if}
 											</div>
@@ -255,7 +250,7 @@
 
 				{#if !isMyTurn}
 					<div class="alert alert-info mt-4">
-						<span>{@html feather.icons.info.toSvg()}</span>
+						<span><Icon name="info" /></span>
 						<span>Waiting for other player to make their selection...</span>
 					</div>
 				{/if}
@@ -310,7 +305,7 @@
 		</div>
 
 		<!-- Backdrop -->
-		<div class="modal-backdrop" onclick={cancelSelection}></div>
+		<div class="modal-backdrop" role="presentation" onclick={cancelSelection}></div>
 	</div>
 {/if}
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import CardDetails from '#lib/components/CardDetails.svelte';
-	import feather from 'feather-icons';
+	import Icon from '#lib/components/Icon.svelte';
 
 	// Props using $props rune
 	const {
@@ -11,7 +11,7 @@
 		isSelected = false,
 		enableMultiSelect = false,
 		disableSelect = false
-	} = $props<{
+	}: {
 		card: {
 			name: string;
 			type: string;
@@ -33,7 +33,7 @@
 		isSelected?: boolean;
 		enableMultiSelect?: boolean;
 		disableSelect?: boolean;
-	}>();
+	} = $props();
 
 	// Map card types to colors
 	const typeColors = {
@@ -43,7 +43,7 @@
 	};
 
 	// Function to determine the card type color
-	const getTypeColor = (type) => {
+	const getTypeColor = (type: string) => {
 		if (type.toLowerCase().includes('spell')) return typeColors.spell;
 		if (type.toLowerCase().includes('monster')) return typeColors.monster;
 		if (type.toLowerCase().includes('trap')) return typeColors.trap;
@@ -67,7 +67,7 @@
 			{/if}
 			{#if enableMultiSelect && !disableSelect && isSelected}
 				<span class="badge badge-primary">
-					{@html feather.icons.check.toSvg({ width: '1em', height: '1em' })}
+					<Icon name="check" size="1em" />
 				</span>
 			{/if}
 		</div>

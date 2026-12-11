@@ -1,19 +1,9 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import feather from 'feather-icons';
+	import { onMount, untrack } from 'svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
-	import {
-		Chart,
-		ArcElement,
-		Tooltip,
-		Legend,
-		DoughnutController,
-		type ChartType,
-		type ChartDataset,
-		type ChartData
-	} from 'chart.js';
+	import { Chart, ArcElement, Tooltip, Legend, DoughnutController } from 'chart.js';
 	import chroma from 'chroma-js';
-	import { color } from 'chart.js/helpers';
 
 	// Register required Chart.js components
 	Chart.register(ArcElement, Tooltip, Legend, DoughnutController);
@@ -35,7 +25,7 @@
 		filteredProperty = $bindable(''),
 		filteredValue = $bindable(''),
 		filteredIndices = $bindable([])
-	} = $props<{
+	}: {
 		cube: any[];
 		property?: string;
 		title?: string;
@@ -45,15 +35,15 @@
 		filteredProperty?: string;
 		filteredValue?: string;
 		filteredIndices?: number[];
-	}>();
+	} = $props();
 
 	let chartCanvas = $state<HTMLCanvasElement | null>(null);
 	let chartInstance = $state<Chart | null>(null);
-	let selectedProperty = $state(property);
-	let oldProperty = $state(property);
+	let selectedProperty = $state(untrack(() => property));
+	let oldProperty = $state(untrack(() => property));
 
 	// Generate a colorPalette based on the selected property
-	let colorPalette = $derived.by(() => {
+	let colorPalette = $derived.by((): Record<string, string | string[]> => {
 		// Create different color palettes based on property type
 		if (selectedProperty === 'type') {
 			// For card types, use colors that match Yu-Gi-Oh card type colors
@@ -153,18 +143,18 @@
 	function getColorForCategory(category: string, index: number): [string, boolean] {
 		// Get the color for a specific category from the color palette
 		if (colorPalette[category]) {
-			return [colorPalette[category], true];
+			return [colorPalette[category] as string, true];
 		}
 
 		for (const [key, value] of Object.entries(colorPalette)) {
 			if (key === 'default') continue; // Skip default palette
 			if (category.toLowerCase().startsWith(key.toLowerCase())) {
-				return [value, true]; // Return the color for the main category
+				return [value as string, true]; // Return the color for the main category
 			}
 		}
 
 		// If no specific color, use default palette
-		const defaultColors = colorPalette.default;
+		const defaultColors = colorPalette.default as string[];
 		return [defaultColors[index % defaultColors.length], false];
 	}
 
@@ -423,13 +413,13 @@
 						position: 'bottom',
 						labels: {
 							color: themeStore.baseContentColor,
-							generateLabels: function (chart) {
+							generateLabels: function (chart: any) {
 								// Get the default label list
 								const original = Chart.overrides.doughnut.plugins.legend.labels.generateLabels;
 								const labelsOriginal = original.call(this, chart);
 
 								// Build an array of colors used in the datasets of the chart
-								let datasetColors = chart.data.datasets.map(function (e) {
+								let datasetColors = chart.data.datasets.map(function (e: any) {
 									return e.backgroundColor;
 								});
 								datasetColors = datasetColors.flat();
@@ -437,13 +427,13 @@
 								// Modify the color and hide state of each label
 								labelsOriginal.forEach((label) => {
 									// Change the color to match the dataset
-									label.fillStyle = datasetColors[label.index];
+									label.fillStyle = datasetColors[label.index as number];
 								});
 
 								return labelsOriginal;
 							}
 						},
-						onClick: (event: any, legendItem: any, legend: any) => {
+						onClick: (event: any, legendItem: any, _legend: any) => {
 							if (legendItem && legendItem.text) {
 								// For multi-series charts, check if we're clicking on main category legend item
 								const isMultiSeries = selectedProperty === 'type' || selectedProperty === 'race';
@@ -573,7 +563,7 @@
 							meta.data.forEach((dataPoint, index) => {
 								// Only show the selected segment and hide others
 								const value = Number(dataset.data[index]);
-								// @ts-ignore - Chart.js types don't properly expose the hidden property
+								// @ts-expect-error Chart.js types don't expose the internal `hidden` flag on data points
 								dataPoint.hidden = index !== labelIndex && value > 0;
 							});
 						});
@@ -584,7 +574,7 @@
 						const meta = chart.getDatasetMeta(datasetIndex);
 						meta.data.forEach((dataPoint, index) => {
 							const value = Number(dataset.data[index]);
-							// @ts-ignore - Chart.js types don't properly expose the hidden property
+							// @ts-expect-error Chart.js types don't expose the internal `hidden` flag on data points
 							dataPoint.hidden = value === 0; // Hide only placeholder values
 						});
 					});
@@ -604,14 +594,13 @@
 					const isHidden =
 						filteredValue && filteredProperty == selectedProperty && categoryName !== filteredValue;
 
-					// @ts-ignore - Chart.js types don't properly expose the hidden property
+					// @ts-expect-error Chart.js types don't expose the internal `hidden` flag on data points
 					meta.data[index].hidden = isHidden;
 				});
 			}
 
 			// Update colors
 			if (chart.options.plugins?.legend?.labels) {
-				// @ts-ignore - Chart.js types are incomplete for this property
 				chart.options.plugins.legend.labels.color = themeStore.baseContentColor;
 			}
 
@@ -638,16 +627,13 @@
 			}
 		};
 	});
-
-	// Icon for dropdown
-	const chartIcon = feather.icons['pie-chart'].toSvg({ width: 18, height: 18 });
 </script>
 
 <div class="collapse-arrow bg-base-300 rounded-box collapse w-full">
 	<input type="checkbox" class="peer" />
 	<div class="collapse-title flex items-center justify-center gap-2 font-medium">
 		<span class="flex items-center gap-1">
-			{@html chartIcon}
+			<Icon name="pie-chart" size="18" />
 			Card Distribution Graph
 		</span>
 	</div>
@@ -659,7 +645,7 @@
 					<fieldset class="fieldset">
 						<span class="label">View by</span>
 						<select bind:value={selectedProperty} class="select select-lg h-full w-full">
-							{#each chartProperties as option}
+							{#each chartProperties as option (option.value)}
 								<option value={option.value}>{option.label}</option>
 							{/each}
 						</select>

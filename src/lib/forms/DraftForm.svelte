@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { asset, resolve } from '$app/paths';
 	import { createDraft } from '#lib/utils/draftCreator.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
 	import RarityDistribution from '#lib/components/RarityDistribution.svelte';
-	import feather from 'feather-icons';
+	import Icon from '#lib/components/Icon.svelte';
 	import tippy from 'tippy.js';
 	import CardList from '#lib/components/CardList.svelte';
 
@@ -29,20 +29,20 @@
 	let rarePerPack = $derived(draftMethod == 'asynchronous' ? 7 : 5);
 	let superRarePerPack = $state(2);
 	let ultraRarePerPack = $state(1);
-	let cubeFile = $state(null);
+	let cubeFile = $state<File | null>(null);
 	let isCubeValid = $state(false);
 	let isProcessing = $state(false);
 	let errorMessage = $state('');
 	let optionErrorMessage = $state('');
 	let totalCards = $state(0);
-	let cube = $state([]);
+	let cube = $state<any[]>([]);
 	let isAuthenticated = $derived(!!authStore.session);
 	let showRarityWarning = $state(false);
-	let cardsWithoutRarity = $state([]);
+	let cardsWithoutRarity = $state<any[]>([]);
 	let showUnevenPoolWarning = $state(false); // New state for uneven pool warning
 	let hasCustomRarities = $state(false); // Track if the cube has custom rarities
-	let cardsWithoutCustomRarity = $state([]);
-	let cardsMissingBothRarities = $state([]); // Track cards missing both custom and Master Duel rarities
+	let cardsWithoutCustomRarity = $state<any[]>([]);
+	let cardsMissingBothRarities = $state<any[]>([]); // Track cards missing both custom and Master Duel rarities
 
 	// New state for custom rarity rates
 	let useRarityRates = $state(false);
@@ -74,18 +74,17 @@
 			filename: 'goat-cube.csv',
 			cardCount: '600 cards'
 		}
-	];
+	] as const;
 
 	// Constants for limits
 	const MAX_POOL_SIZE = 1000;
 	const MAX_PLAYERS = 10;
 	const MAX_GRID_SIZE = 5; // Maximum grid size
 	const MIN_GRID_SIZE = 2; // Minimum grid size
-	const DAILY_DRAFT_LIMIT = 100; // Not used directly in UI but useful for reference
 
 	// Tooltip function for tippy.js
 	function tooltip() {
-		return (element) => {
+		return (element: Element) => {
 			const tooltipInstance = tippy(element, {
 				content: element.querySelector('.tooltip-content')?.innerHTML,
 				allowHTML: true,
@@ -159,10 +158,11 @@
 		const target = event.target as HTMLInputElement;
 		cubeFile = target.files?.[0] || null;
 		if (cubeFile) {
+			const file = cubeFile;
 			isProcessing = true;
 			errorMessage = '';
 			import('#lib/utils/cubeProcessor.ts').then(({ processCubeFile }) => {
-				processCubeFile(cubeFile)
+				processCubeFile(file)
 					.then((uploadedCube) => {
 						console.log('Cube file processed successfully.');
 						isCubeValid = true;
@@ -205,7 +205,7 @@
 			if (!selectedCube) throw new Error('Selected cube not found');
 
 			// Fetch the cube file from the static directory
-			const response = await fetch(resolve(`/${selectedCube.filename}`.slice(1)));
+			const response = await fetch(asset(selectedCube.filename));
 			if (!response.ok) throw new Error('Failed to fetch the selected cube file');
 
 			// Convert to a File object that our existing processor can handle
@@ -235,7 +235,7 @@
 		} catch (error) {
 			console.error('Error processing pre-made cube:', error);
 			isCubeValid = false;
-			errorMessage = error.message;
+			errorMessage = error instanceof Error ? error.message : String(error);
 		} finally {
 			isProcessing = false;
 		}
@@ -597,7 +597,7 @@
 						disabled={isProcessing}
 					>
 						<span class="mr-1 flex items-center">
-							{@html feather.icons.list.toSvg({ width: 18, height: 18 })}
+							<Icon name="list" size="18" />
 						</span>
 						<span>Select Pre-made Cube</span>
 					</button>
@@ -927,7 +927,7 @@
 		{#if optionErrorMessage}
 			<div class="alert alert-error flex items-center">
 				<span class="icon">
-					{@html feather.icons['alert-circle'].toSvg({ width: '1.5rem', height: '1.5rem' })}
+					<Icon name="alert-circle" size="1.5rem" />
 				</span>
 				<span>
 					{optionErrorMessage}
@@ -939,7 +939,7 @@
 		{#if showUnevenPoolWarning && useRarityDistribution && draftMethod === 'rochester'}
 			<div class="alert alert-warning flex items-center">
 				<span class="icon">
-					{@html feather.icons['alert-circle'].toSvg({ width: '1.5rem', height: '1.5rem' })}
+					<Icon name="alert-circle" size="1.5rem" />
 				</span>
 				<div>
 					<h3 class="font-bold">Uneven pool warning</h3>
@@ -957,7 +957,7 @@
 			{#if cardsWithoutCustomRarity.length > 0}
 				<div class="alert alert-warning flex items-center">
 					<span class="icon flex-none">
-						{@html feather.icons['alert-circle'].toSvg({ width: '1.5rem', height: '1.5rem' })}
+						<Icon name="alert-circle" size="1.5rem" />
 					</span>
 					<div>
 						<h3 class="font-bold">Cards without custom rarity</h3>
@@ -990,7 +990,7 @@
 				</div>
 			{:else}
 				<div class="alert alert-success flex items-center">
-					{@html feather.icons.info.toSvg({ width: '1.5rem', height: '1.5rem' })}
+					<Icon name="info" size="1.5rem" />
 					<div>
 						<h3 class="font-bold">Custom rarities detected</h3>
 						<p>Custom rarities will be used for card distribution in Rochester draft.</p>
@@ -1005,7 +1005,7 @@
 				type="button"
 				class="btn btn-primary w-full"
 				onclick={startDraft}
-				disabled={!isCubeValid || isProcessing || optionErrorMessage}
+				disabled={!isCubeValid || isProcessing || !!optionErrorMessage}
 			>
 				Start Draft
 			</button>
@@ -1030,7 +1030,7 @@
 			</p>
 
 			<div class="grid gap-4 md:grid-cols-2">
-				{#each premadeCubes as cube}
+				{#each premadeCubes as cube (cube.id)}
 					<div class="card bg-base-200 shadow-sm transition-shadow duration-200 hover:shadow-md">
 						<div class="card-body">
 							<h2 class="card-title">{cube.name}</h2>

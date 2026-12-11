@@ -1,5 +1,5 @@
 <script lang="ts">
-	import feather from 'feather-icons';
+	import Icon from '#lib/components/Icon.svelte';
 
 	// Group all props together on one line
 	let {
@@ -58,7 +58,7 @@
 					onclick={closeModal}
 					aria-label="Close"
 				>
-					{@html feather.icons.x.toSvg({ class: 'h-5 w-5' })}
+					<Icon name="x" class="h-5 w-5" />
 				</button>
 			</div>
 

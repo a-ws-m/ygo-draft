@@ -1,7 +1,7 @@
 <script lang="ts">
-	import feather from 'feather-icons';
 	import { onMount } from 'svelte';
 	import CardDetails from './CardDetails.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import Swiper from 'swiper';
 	import { Virtual, EffectCards, Mousewheel, Scrollbar } from 'swiper/modules';
 	import 'swiper/css';
@@ -12,14 +12,14 @@
 	const {
 		filteredCube = [],
 		clickable = false,
-		onCardClick = (card: any) => {},
+		onCardClick = () => {},
 		selectedCardIndices = []
-	} = $props<{
+	}: {
 		filteredCube: any[];
 		clickable?: boolean;
 		onCardClick?: (card: any) => void;
 		selectedCardIndices?: number[];
-	}>();
+	} = $props();
 
 	// Reactive state
 	let swiperContainer = $state<HTMLElement | null>(null);
@@ -27,13 +27,13 @@
 	let activeCardIndex = $state(0);
 
 	// Function to check if a card is selected
-	function isCardSelected(card, index) {
+	function isCardSelected(card: any, index: number) {
 		const cardIndex = card.card_index || card.index || index;
 		return selectedCardIndices.includes(cardIndex);
 	}
 
 	$effect(() => {
-		selectedCardIndices; // Ensure this effect runs when selectedCardIndices changes
+		void selectedCardIndices; // Ensure this effect runs when selectedCardIndices changes
 		if (swiperInstance && filteredCube) {
 			// Update virtual slides when filteredCube changes
 			swiperInstance.removeAllSlides();
@@ -118,7 +118,7 @@
 				},
 				// Custom handler for card clicks
 				on: {
-					click: (swiper, event) => {
+					click: (swiper) => {
 						if (!clickable) return;
 						onCardClick(swiper.activeIndex >= 0 ? filteredCube[swiper.activeIndex] : null);
 					},
@@ -165,10 +165,7 @@
 		{:else}
 			<div class="p-8 text-center opacity-50">
 				<span>
-					{@html feather.icons['image-off'].toSvg({
-						width: 48,
-						height: 48
-					})}
+					<Icon name="image-off" size="48" />
 				</span>
 				<p class="mt-4">No cards available</p>
 			</div>

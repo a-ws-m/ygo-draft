@@ -2,7 +2,7 @@
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import CardList from './CardList.svelte';
 	import WinstonPileSelector from './WinstonPileSelector.svelte';
-	import feather from 'feather-icons';
+	import Icon from '#lib/components/Icon.svelte';
 	import {
 		handleAcceptPile,
 		handleDeclineCurrentPile,
@@ -49,7 +49,7 @@
 		{:else}
 			<div class="alert">
 				<div class="flex-none">
-					{@html feather.icons.clock.toSvg()}
+					<Icon name="clock" />
 				</div>
 				<span>Waiting for the current player...</span>
 			</div>

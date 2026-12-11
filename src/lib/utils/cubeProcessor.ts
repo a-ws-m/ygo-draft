@@ -1,7 +1,13 @@
 import Papa from 'papaparse';
 import { fetchCardData, formatCardsFromDatabase } from '#lib/services/cardService.ts';
 
-export async function processCubeFile(file: File): Promise<any[]> {
+/** A processed cube, plus the rarity metadata the form reads off the array. */
+export interface ProcessedCube extends Array<any> {
+	hasCustomRarities?: boolean;
+	cardsWithoutCustomRarity?: any[];
+}
+
+export async function processCubeFile(file: File): Promise<ProcessedCube> {
 	const text = await file.text();
 
 	// Parse the CSV using PapaParse
@@ -96,7 +102,7 @@ export async function processCubeFile(file: File): Promise<any[]> {
 	}
 
 	// Format all cards in a single batch operation
-	const cube = await formatCardsFromDatabase(cardsToFormat);
+	const cube = (await formatCardsFromDatabase(cardsToFormat)) as ProcessedCube;
 
 	// Add custom_rarity flag for the form to detect
 	if (hasCustomRarities) {

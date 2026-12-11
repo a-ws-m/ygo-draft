@@ -12,7 +12,7 @@
 
 <div class="mb-4">
 	<div class="flex items-center space-x-3 p-0.5">
-		{#each draftStore.store.piles as pile, index}
+		{#each draftStore.store.piles as pile, index (index)}
 			<div class="relative">
 				<div
 					class={`flex h-10 w-10 items-center justify-center rounded-md text-sm font-medium ${

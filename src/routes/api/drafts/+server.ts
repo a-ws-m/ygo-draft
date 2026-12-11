@@ -1,7 +1,7 @@
 import { and, eq, gte, sql } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.ts';
 import { cubes, drafts } from '#lib/server/db/schema.ts';
-import { fail, toDraft } from '#lib/server/api.ts';
+import { fail } from '#lib/server/api.ts';
 import type { CreateDraftRequest } from '#lib/api/types.ts';
 
 export const prerender = false;

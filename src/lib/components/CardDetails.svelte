@@ -1,5 +1,5 @@
 <script lang="ts">
-	import feather from 'feather-icons';
+	import Icon from '#lib/components/Icon.svelte';
 
 	// Props using $props rune
 	const {
@@ -9,7 +9,7 @@
 		onSelect = () => {},
 		useMaxWidth = true,
 		isSelected = false
-	} = $props<{
+	}: {
 		card: {
 			name?: string;
 			type: string;
@@ -31,7 +31,7 @@
 		onSelect?: () => void;
 		useMaxWidth?: boolean;
 		isSelected?: boolean;
-	}>();
+	} = $props();
 
 	// Derived values
 	const isMonsterCard = $derived(card.apiData.type.toLowerCase().includes('monster'));
@@ -48,7 +48,7 @@
 	}
 
 	// Helper function to get the color class for the rarity
-	function getRarityColorClass(rarity: string | null) {
+	function getRarityColorClass(rarity: string | null | undefined) {
 		if (!rarity) return '';
 
 		const lowerRarity = rarity.toLowerCase();
@@ -65,7 +65,7 @@
 		return 'badge-ghost'; // Default
 	}
 
-	function handleSelect(event) {
+	function handleSelect(event: MouseEvent) {
 		event.stopPropagation();
 		onSelect();
 	}
@@ -74,20 +74,6 @@
 	const displayRarity = $derived(card.custom_rarity || card.apiData.rarity);
 	const raritySource = $derived(card.custom_rarity ? 'Custom Rarity' : 'Master Duel Rarity');
 	const rarityColorClass = $derived(getRarityColorClass(displayRarity));
-
-	// Get icons for properties
-	const monsterIcon = feather.icons.zap.toSvg({ width: 16, height: 16 });
-	const typeIcon = feather.icons.tag.toSvg({ width: 16, height: 16 });
-	const archetypeIcon = feather.icons.package.toSvg({ width: 16, height: 16 });
-	const atkIcon = feather.icons.crosshair.toSvg({ width: 16, height: 16 });
-	const defIcon = feather.icons.shield.toSvg({ width: 16, height: 16 });
-	const levelIcon = feather.icons.star.toSvg({ width: 16, height: 16 });
-	const raceIcon = feather.icons.users.toSvg({ width: 16, height: 16, class: 'ml-0.5' });
-	const attributeIcon = feather.icons.droplet.toSvg({ width: 16, height: 16 });
-	let selectionIcon = $derived.by(() => {
-		const icon = isSelected ? 'x' : 'check';
-		return feather.icons[icon].toSvg({ width: 14, height: 14 });
-	});
 </script>
 
 <div class="p2">
@@ -101,7 +87,12 @@
 						aria-label="Select card"
 						onclick={handleSelect}
 					>
-						<span>{@html selectionIcon}</span>
+						<span
+							>{#if isSelected}<Icon name="x" size="14" />{:else}<Icon
+									name="check"
+									size="14"
+								/>{/if}</span
+						>
 					</button>
 				{/if}
 			</div>
@@ -112,7 +103,7 @@
 				<div class="flex flex-1 flex-col justify-between space-y-2">
 					<div class="flex items-center gap-2">
 						<span class="text-opacity-70" title={isMonsterCard ? 'Type' : 'Card Type'}>
-							{@html typeIcon}
+							<Icon name="tag" size="16" />
 						</span>
 						<span class="badge badge-sm"
 							>{isMonsterCard ? card.type : `${formatSpellTrapRace()}`}</span
@@ -122,7 +113,7 @@
 					{#if card.apiData.archetype}
 						<div class="flex items-center gap-2">
 							<span class="text-opacity-70" title="Archetype">
-								{@html archetypeIcon}
+								<Icon name="package" size="16" />
 							</span>
 							<span class="badge badge-sm badge-outline">{card.apiData.archetype}</span>
 						</div>
@@ -141,26 +132,26 @@
 						<!-- ATK/DEF stats with join component -->
 						<div class="join join-vertical lg:join-horizontal gap-1">
 							<span class="join-item flex items-center gap-1">
-								{@html atkIcon}
+								<Icon name="crosshair" size="16" />
 								<span class="font-semibold">{card.apiData.atk}</span> ATK
 							</span>
 							<span class="join-item flex items-center gap-1">
-								{@html defIcon}
+								<Icon name="shield" size="16" />
 								<span class="font-semibold">{card.apiData.def}</span> DEF
 							</span>
 						</div>
 						<!-- Level, Attribute and Race with join component -->
 						<div class="join join-vertical lg:join-horizontal mt-1 gap-1">
 							<span class="join-item flex items-center gap-1">
-								{@html levelIcon}
+								<Icon name="star" size="16" />
 								LVL <span class="font-semibold">{card.apiData.level}</span>
 							</span>
 							<span class="join-item flex items-center gap-1">
-								{@html attributeIcon}
+								<Icon name="droplet" size="16" />
 								<span class="font-semibold">{card.apiData.attribute}</span>
 							</span>
 							<span class="join-item flex items-center gap-1">
-								{@html raceIcon}
+								<Icon name="users" size="16" class="ml-0.5" />
 								<span class="font-semibold">{card.apiData.race}</span>
 							</span>
 						</div>
@@ -181,7 +172,12 @@
 						aria-label="Select card"
 						onclick={handleSelect}
 					>
-						<span>{@html selectionIcon}</span>
+						<span
+							>{#if isSelected}<Icon name="x" size="14" />{:else}<Icon
+									name="check"
+									size="14"
+								/>{/if}</span
+						>
 					</button>
 				{/if}
 			</div>

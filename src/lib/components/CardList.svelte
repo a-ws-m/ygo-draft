@@ -2,9 +2,9 @@
 	import TextCard from '#lib/components/TextCard.svelte';
 	import CardDetails from '#lib/components/CardDetails.svelte';
 	import { convertToYdk, downloadYdkFile } from '#lib/utils/ydkExporter.ts';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import FuzzySearch from 'fuzzy-search';
-	import feather from 'feather-icons';
+	import Icon from '#lib/components/Icon.svelte';
 	import tippy from 'tippy.js';
 
 	// Props using $props rune
@@ -18,8 +18,8 @@
 		onCardClick = undefined,
 		preferredViewMode = 'tile',
 		selectMultiple = 0,
-		onSelectionConfirm = (selectedIndices: number[]) => {}
-	} = $props<{
+		onSelectionConfirm = () => {}
+	}: {
 		cube: any[];
 		border?: boolean;
 		showYdkDownload?: boolean;
@@ -30,17 +30,17 @@
 		preferredViewMode?: 'list' | 'tile' | 'carousel';
 		selectMultiple?: number;
 		onSelectionConfirm?: (selectedIndices: number[]) => void;
-	}>();
+	} = $props();
 
 	// Reactive state
-	let viewMode = $state<'list' | 'tile' | 'carousel'>(preferredViewMode); // Initialize with preferred mode
+	let viewMode = $state<'list' | 'tile' | 'carousel'>(untrack(() => preferredViewMode)); // Initialize with preferred mode
 	let matchDescription = $state(true);
 	let selectedCardIndices = $state<number[]>([]);
 	let isConfirming = $state(false);
 
 	// Modal state
 	let showConfirmModal = $state(false);
-	let selectedCard = $state(null);
+	let selectedCard = $state<any>(null);
 
 	// Filter and search state
 	let searchText = $state('');
@@ -51,7 +51,7 @@
 	let previousFilterProperty = $state('');
 
 	// Create a fuzzy searcher instance
-	let searcher = $state(null);
+	let searcher = $state<FuzzySearch<any> | null>(null);
 
 	onMount(() => {
 		// Initialize view mode based on screen width and preferred mode
@@ -91,10 +91,10 @@
 	});
 
 	// Get all unique values for a given property in the cube
-	function getUniquePropertyValues(property) {
+	function getUniquePropertyValues(property: string) {
 		if (!property) return [];
 
-		const values = new Set();
+		const values = new Set<string>();
 		cube.forEach((card) => {
 			const value =
 				property === 'archetype'
@@ -131,7 +131,7 @@
 	const availableFilterValues = $derived(getUniquePropertyValues(selectedFilterProperty));
 
 	// Filter cards based on search and filters
-	function filterCards(cards) {
+	function filterCards(cards: any[]) {
 		let filteredResults = cards;
 
 		// Apply fuzzy search if search text is present
@@ -141,7 +141,7 @@
 
 		// Apply property filter
 		if (selectedFilterProperty && selectedFilterValue) {
-			filteredResults = filteredResults.filter((card) => {
+			filteredResults = filteredResults.filter((card: any) => {
 				const cardValue =
 					selectedFilterProperty === 'archetype'
 						? card.apiData?.[selectedFilterProperty] || 'Non-Archetype'
@@ -151,7 +151,7 @@
 		}
 
 		// Return indices instead of card objects
-		return filteredResults.map((card) => cube.indexOf(card));
+		return filteredResults.map((card: any) => cube.indexOf(card));
 	}
 
 	// Update the fuzzy searcher when cube or matchDescription changes
@@ -180,16 +180,16 @@
 	}
 
 	// Get resolved image URL for a card
-	function getCardImage(card, small = false) {
+	function getCardImage(card: any, small = false) {
 		return small ? card.smallImageUrl : card.imageUrl;
 	}
 
-	function tooltip(card) {
+	function tooltip(card: any) {
 		// Mount the card details component to the tooltip
 
 		// Create a tooltip instance
-		return (element) => {
-			card; // Trigger Svelte reactivity when card changes
+		return (element: Element) => {
+			void card; // Trigger Svelte reactivity when card changes
 
 			const tooltipInstance = tippy(element, {
 				content: element.querySelector('.card-details-content')?.innerHTML,
@@ -209,7 +209,7 @@
 	}
 
 	// Handle card selection for multiselect mode
-	function toggleCardSelection(card) {
+	function toggleCardSelection(card: any) {
 		const cardIndex = card.card_index || card.index || cube.indexOf(card);
 
 		// Check if card is already selected
@@ -227,14 +227,14 @@
 	}
 
 	// Check if a card is selected
-	function isCardSelected(card) {
+	function isCardSelected(card: any) {
 		if (!clickable) return false; // If not clickable, no selection
 		const cardIndex = card.card_index || card.index || cube.indexOf(card);
 		return selectedCardIndices.includes(cardIndex);
 	}
 
 	// Handle card click based on selection mode
-	function handleCardClick(card) {
+	function handleCardClick(card: any) {
 		if (selectMultiple > 0) {
 			toggleCardSelection(card);
 		} else if (clickable) {
@@ -318,7 +318,7 @@
 							class="btn btn-sm btn-ghost"
 							title="Clear all selections"
 						>
-							<span>{@html feather.icons.trash.toSvg({ width: 16, height: 16 })}</span>
+							<span><Icon name="trash" size="16" /></span>
 							<span class="ml-1 hidden sm:inline">Clear</span>
 						</button>
 					{/if}
@@ -331,7 +331,7 @@
 
 			{#if showYdkDownload}
 				<button onclick={handleYdkDownload} class="btn btn-primary btn-sm">
-					<span class="mr-1">{@html feather.icons.download.toSvg({ width: 16, height: 16 })}</span>
+					<span class="mr-1"><Icon name="download" size="16" /></span>
 					Download YDK
 				</button>
 			{/if}
@@ -344,14 +344,14 @@
 				class={`btn join-item ${viewMode === 'tile' ? 'btn-active' : ''}`}
 				onclick={() => setViewMode('tile')}
 			>
-				<span>{@html feather.icons.grid.toSvg({ width: 18, height: 18 })}</span>
+				<span><Icon name="grid" size="18" /></span>
 			</button>
 			<button
 				type="button"
 				class={`btn join-item ${viewMode === 'list' ? 'btn-active' : ''}`}
 				onclick={() => setViewMode('list')}
 			>
-				<span>{@html feather.icons.list.toSvg({ width: 18, height: 18 })}</span>
+				<span><Icon name="list" size="18" /></span>
 			</button>
 			<button
 				type="button"
@@ -359,11 +359,9 @@
 				onclick={() => setViewMode('carousel')}
 			>
 				<div class="flex items-center">
-					<span class="opacity-60">{@html feather.icons.square.toSvg({ width: 8, height: 8 })}</span
-					>
-					<span class="mx-0.5">{@html feather.icons.square.toSvg({ width: 14, height: 14 })}</span>
-					<span class="opacity-60">{@html feather.icons.square.toSvg({ width: 8, height: 8 })}</span
-					>
+					<span class="opacity-60"><Icon name="square" size="8" /></span>
+					<span class="mx-0.5"><Icon name="square" size="14" /></span>
+					<span class="opacity-60"><Icon name="square" size="8" /></span>
 				</div>
 			</button>
 		</div>
@@ -373,7 +371,7 @@
 	{#if selectMultiple > 0 && !isConfirming}
 		<div class="alert alert-info">
 			<div class="flex-none">
-				{@html feather.icons['info'].toSvg({ class: 'h-5 w-5' })}
+				<Icon name="info" class="h-5 w-5" />
 			</div>
 			<div>
 				<p>
@@ -391,7 +389,7 @@
 				<label
 					class="input input-bordered flex flex-1 items-center gap-2 focus-within:outline-none"
 				>
-					<span>{@html feather.icons.search.toSvg({ width: 18, height: 18 })}</span>
+					<span><Icon name="search" size="18" /></span>
 					<input
 						type="text"
 						bind:value={searchText}
@@ -420,7 +418,7 @@
 				<div class="form-control max-w-xs min-w-[200px] flex-grow">
 					<select bind:value={selectedFilterProperty} class="select select-bordered w-full">
 						<option value="">Filter by property</option>
-						{#each filterProperties as property}
+						{#each filterProperties as property (property.value)}
 							<option value={property.value}>{property.label}</option>
 						{/each}
 					</select>
@@ -431,7 +429,7 @@
 					<div class="form-control max-w-xs min-w-[200px] flex-grow">
 						<select bind:value={selectedFilterValue} class="select select-bordered w-full">
 							<option value="">Select value</option>
-							{#each availableFilterValues as value}
+							{#each availableFilterValues as value (value)}
 								<option {value}>{value}</option>
 							{/each}
 						</select>
@@ -442,7 +440,7 @@
 			<!-- Clear filters button -->
 			{#if hasFilters}
 				<button type="button" onclick={clearFilters} class="btn btn-ghost">
-					<span>{@html feather.icons.x.toSvg({ width: 16, height: 16 })}</span>
+					<span><Icon name="x" size="16" /></span>
 					Clear filters
 				</button>
 			{/if}
@@ -471,7 +469,7 @@
 				<div class="flex h-full items-center justify-center p-8 text-center">
 					<div class="flex flex-col items-center">
 						<span class="text-opacity-40 flex justify-center">
-							{@html feather.icons.frown.toSvg({ width: 48, height: 48 })}
+							<Icon name="frown" size="48" />
 						</span>
 						<p class="mt-4 text-lg font-medium">No cards match your filters</p>
 						<p class="mt-2 opacity-75">Try adjusting your search or filter criteria</p>
@@ -494,7 +492,7 @@
 					class="grid auto-cols-max grid-cols-1 justify-items-center gap-4 p-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
 					style="grid-template-columns: repeat(auto-fill, minmax(min(calc(100% / 3 - 16px), 271px), 1fr));"
 				>
-					{#each cube as card, index}
+					{#each cube as card, index (index)}
 						<div
 							class={[
 								'flex w-full max-w-[271px] flex-col items-center',
@@ -540,12 +538,12 @@
 										<div class="card-details-content hidden">
 											<CardDetails {card} />
 										</div>
-									{:catch error}
+									{:catch}
 										<div
 											class="bg-base-200 absolute inset-0 flex items-center justify-center rounded"
 										>
 											<span>
-												{@html feather.icons['image-off'].toSvg({ width: '1rem', height: '1rem' })}
+												<Icon name="image-off" size="1rem" />
 											</span>
 										</div>
 									{/await}
@@ -556,7 +554,7 @@
 									<div class="absolute top-2 right-2 z-10">
 										<div class="badge badge-primary badge-lg">
 											{#if isCardSelected(card)}
-												<span>{@html feather.icons.check.toSvg({ width: 16, height: 16 })}</span>
+												<span><Icon name="check" size="16" /></span>
 											{/if}
 										</div>
 									</div>
@@ -572,7 +570,7 @@
 				</div>
 			{:else}
 				<div class="space-y-2 p-2">
-					{#each cube as card, index}
+					{#each cube as card, index (index)}
 						<div class={[isFiltered && !filteredIndices.includes(index) && 'hidden']}>
 							<TextCard
 								{card}
@@ -626,7 +624,7 @@
 									class="bg-base-200 flex aspect-[813/1185] h-full items-center justify-center rounded"
 								>
 									<span>
-										{@html feather.icons['image-off'].toSvg({ width: '1rem', height: '1rem' })}
+										<Icon name="image-off" size="1rem" />
 									</span>
 								</div>
 							{/await}

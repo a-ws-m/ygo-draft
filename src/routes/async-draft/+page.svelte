@@ -14,22 +14,21 @@
 		isAsyncDraftCompleted,
 		joinAsyncDraft
 	} from '#lib/utils/asyncDraftManager.ts';
-	import feather from 'feather-icons';
+	import Icon from '#lib/components/Icon.svelte';
 
 	// Draft state
 	let draftId = $state('');
 	let isLoading = $state(true);
-	let loadError = $state(null);
+	let loadError = $state<string | null>(null);
 	let showRulesModal = $state(false);
 	let linkCopied = $state(false);
 	let shareableUrl = $state('');
 
 	// Async draft specific state
-	let currentPack = $state([]);
+	let currentPack = $state<any[]>([]);
 	let picksRemaining = $state(0);
 	let packNumber = $state(0);
 	let totalPacks = $state(0);
-	let pickedCardsInPack = $state<number[]>([]);
 	let draftCompleted = $state(false);
 	let packSize = $state(0);
 	let picksPerPack = $state(0);
@@ -38,7 +37,6 @@
 	let participants = $state<string[]>([]);
 	let isParticipant = $state(false);
 	let joiningDraft = $state(false);
-	let isConfirming = $state(false);
 
 	// Toast notification
 	let showToast = $state(false);
@@ -48,7 +46,7 @@
 	// Interval reference
 	let refreshInterval = $state(null);
 
-	function showToastNotification(message, type = 'success') {
+	function showToastNotification(message: string, type = 'success') {
 		toastMessage = message;
 		toastType = type;
 		showToast = true;
@@ -56,6 +54,10 @@
 		setTimeout(() => {
 			showToast = false;
 		}, 3000);
+	}
+
+	function errorMessage(error: unknown): string {
+		return error instanceof Error ? error.message : String(error);
 	}
 
 	function toggleRulesModal() {
@@ -76,13 +78,12 @@
 			});
 	}
 
-	async function confirmSelections(selectedIndices) {
+	async function confirmSelections(selectedIndices: number[]) {
 		if (selectedIndices.length !== picksRemaining) {
 			showToastNotification(`Please select exactly ${picksRemaining} cards.`, 'error');
 			return;
 		}
 
-		isConfirming = true;
 		try {
 			// Update all selected cards
 			for (const index of selectedIndices) {
@@ -111,10 +112,8 @@
 			}
 		} catch (error) {
 			console.error('Error confirming selections:', error);
-			loadError = error.message;
-			showToastNotification(`Error: ${error.message}`, 'error');
-		} finally {
-			isConfirming = false;
+			loadError = errorMessage(error);
+			showToastNotification(`Error: ${errorMessage(error)}`, 'error');
 		}
 	}
 
@@ -122,9 +121,6 @@
 		if (draftCompleted || !isParticipant) return;
 
 		try {
-			// Reset picked cards in current pack
-			pickedCardsInPack = [];
-
 			// If no picks remaining in the current pack, move to the next pack
 			if (picksRemaining <= 0) {
 				// Move to the next pack
@@ -175,7 +171,7 @@
 			}
 		} catch (error) {
 			console.error('Error loading current pack:', error);
-			loadError = error.message;
+			loadError = errorMessage(error);
 		}
 	}
 
@@ -224,7 +220,7 @@
 			}
 		} catch (error) {
 			console.error('Error loading draft:', error);
-			loadError = error.message;
+			loadError = errorMessage(error);
 		} finally {
 			isLoading = false;
 		}
@@ -240,7 +236,7 @@
 			await loadDraftData(); // Reload draft data after joining
 		} catch (error) {
 			console.error('Error joining draft:', error);
-			showToastNotification(`Error: ${error.message}`, 'error');
+			showToastNotification(`Error: ${errorMessage(error)}`, 'error');
 		} finally {
 			joiningDraft = false;
 		}
@@ -322,7 +318,7 @@
 	{:else if loadError && loadError !== 'You must be logged in to participate in a draft.'}
 		<div class="alert alert-error m-4 shadow-lg" role="alert">
 			<div class="flex-none">
-				{@html feather.icons['x-circle'].toSvg({ class: 'h-6 w-6 shrink-0 stroke-current' })}
+				<Icon name="x-circle" class="h-6 w-6 shrink-0 stroke-current" />
 			</div>
 			<div>
 				<span class="font-bold">Error:</span>
@@ -390,13 +386,13 @@
 				<button class="btn btn-ghost btn-sm" onclick={toggleRulesModal}>
 					Rules
 					<span class="ml-1">
-						{@html feather.icons['help-circle'].toSvg({ width: 16, height: 16 })}
+						<Icon name="help-circle" size="16" />
 					</span>
 				</button>
 				<button class="btn btn-ghost btn-sm" onclick={copyShareableLink}>
 					{linkCopied ? 'Copied!' : 'Share'}
 					<span class="ml-1">
-						{@html feather.icons.clipboard.toSvg({ width: 16, height: 16 })}
+						<Icon name="clipboard" size="16" />
 					</span>
 				</button>
 			</div>
@@ -407,7 +403,7 @@
 				<div class="flex w-full flex-col items-center p-6">
 					<div class="alert alert-success mb-4 shadow-lg">
 						<div class="flex-none">
-							{@html feather.icons['check-circle'].toSvg()}
+							<Icon name="check-circle" />
 						</div>
 						<div>
 							<h3 class="font-bold">Draft Completed!</h3>
@@ -444,7 +440,7 @@
 							{#if currentPack.length === 0}
 								<div class="alert alert-warning shadow-lg">
 									<div class="flex-none">
-										{@html feather.icons['alert-triangle'].toSvg()}
+										<Icon name="alert-triangle" />
 									</div>
 									<div>
 										<h3 class="font-bold">No Cards Available</h3>
@@ -498,9 +494,9 @@
 			<div class="alert {toastType === 'success' ? 'alert-success' : 'alert-error'} shadow-lg">
 				<div>
 					<span
-						>{@html feather.icons[
-							toastType === 'success' ? 'check-circle' : 'alert-circle'
-						].toSvg()}</span
+						>{#if toastType === 'success'}<Icon name="check-circle" />{:else}<Icon
+								name="alert-circle"
+							/>{/if}</span
 					>
 					<span>{toastMessage}</span>
 				</div>

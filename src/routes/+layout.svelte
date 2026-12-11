@@ -10,7 +10,7 @@
 	} from '#lib/stores/authStore.svelte.ts';
 	import { resolve } from '$app/paths';
 	import PrivacyPolicyModal from '#lib/components/PrivacyPolicyModal.svelte';
-	import feather from 'feather-icons';
+	import Icon from '#lib/components/Icon.svelte';
 	import 'tippy.js/animations/shift-away.css';
 	import ThemeChanger from '#lib/components/ThemeChanger.svelte';
 	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
@@ -56,10 +56,10 @@
 		{#if authStore.session}
 			<header class="navbar bg-base-200 flex items-center shadow">
 				<div class="navbar-start">
-					<a href={resolve(`/`.slice(1))} class="btn btn-ghost text-primary font-bold">
+					<a href={resolve('/')} class="btn btn-ghost text-primary font-bold">
 						<!-- Show home icon on mobile, text on larger screens -->
 						<span class="md:hidden">
-							{@html feather.icons.home.toSvg({ width: '1rem', height: '1rem' })}
+							<Icon name="home" size="1rem" />
 						</span>
 						<span class="hidden text-xl md:block">YGO Draft</span>
 					</a>
@@ -69,7 +69,7 @@
 					<details class="dropdown dropdown-end">
 						<summary class="btn btn-primary btn-sm m-1">
 							<div class="flex items-center">
-								{@html feather.icons.user.toSvg({ width: 16, height: 16, class: 'mr-1' })}
+								<Icon name="user" size="16" class="mr-1" />
 								Account
 							</div>
 						</summary>
@@ -82,7 +82,7 @@
 							<li>
 								<button onclick={signOut} class="text-base-content">
 									<div class="flex items-center">
-										{@html feather.icons['log-out'].toSvg({ width: 16, height: 16, class: 'mr-2' })}
+										<Icon name="log-out" size="16" class="mr-2" />
 										Sign Out
 									</div>
 								</button>
@@ -90,7 +90,7 @@
 							<li>
 								<button onclick={confirmDeleteAccount} class="text-error">
 									<div class="flex items-center">
-										{@html feather.icons.trash.toSvg({ width: 16, height: 16, class: 'mr-2' })}
+										<Icon name="trash" size="16" class="mr-2" />
 										Delete Account
 									</div>
 								</button>
@@ -101,7 +101,7 @@
 					<!-- Privacy Policy - always visible -->
 					<button onclick={togglePrivacyPolicy} class="btn btn-ghost btn-sm">
 						<div class="flex items-center">
-							{@html feather.icons.shield.toSvg({ width: 16, height: 16, class: 'mr-1' })}
+							<Icon name="shield" size="16" class="mr-1" />
 							Privacy Policy
 						</div>
 					</button>
@@ -109,7 +109,7 @@
 					<!-- Mobile menu drawer using details/summary -->
 					<details class="dropdown dropdown-end md:hidden">
 						<summary class="btn btn-ghost btn-circle m-1">
-							{@html feather.icons.menu.toSvg({ width: '1rem', height: '1rem' })}
+							<Icon name="menu" size="1rem" />
 						</summary>
 						<ul
 							class="menu menu-sm dropdown-content bg-base-200 rounded-box z-[1] mt-3 w-52 p-2 shadow"
@@ -120,11 +120,7 @@
 							<li role="menuitem">
 								<a href="https://github.com/a-ws-m/ygo-draft/issues" target="_blank">
 									<div class="flex items-center">
-										{@html feather.icons['alert-circle'].toSvg({
-											width: 16,
-											height: 16,
-											class: 'mr-2'
-										})}
+										<Icon name="alert-circle" size="16" class="mr-2" />
 										Bug reports
 									</div>
 								</a>
@@ -132,7 +128,7 @@
 							<li role="menuitem">
 								<a href="https://github.com/a-ws-m/ygo-draft" target="_blank">
 									<div class="flex items-center">
-										{@html feather.icons.github.toSvg({ width: 16, height: 16, class: 'mr-2' })}
+										<Icon name="github" size="16" class="mr-2" />
 										GitHub
 									</div>
 								</a>
@@ -140,7 +136,7 @@
 							<li role="menuitem">
 								<a href="https://www.buymeacoffee.com/a.ws.m" target="_blank">
 									<div class="flex items-center">
-										{@html feather.icons.coffee.toSvg({ width: 16, height: 16, class: 'mr-2' })}
+										<Icon name="coffee" size="16" class="mr-2" />
 										Buy Me A Coffee
 									</div>
 								</a>
@@ -157,11 +153,7 @@
 							class="btn btn-ghost btn-sm"
 						>
 							<div class="flex items-center">
-								{@html feather.icons['alert-circle'].toSvg({
-									width: 16,
-									height: 16,
-									class: 'mr-1'
-								})}
+								<Icon name="alert-circle" size="16" class="mr-1" />
 								Bug reports
 							</div>
 						</a>
@@ -171,7 +163,7 @@
 							class="btn btn-ghost btn-circle"
 							aria-label="GitHub"
 						>
-							{@html feather.icons.github.toSvg({ width: 16, height: 16 })}
+							<Icon name="github" size="16" />
 						</a>
 
 						<a
@@ -204,11 +196,7 @@
 	{:else}
 		<!-- Loading state -->
 		<div class="flex h-screen w-full items-center justify-center">
-			{@html feather.icons.loader.toSvg({
-				class: 'animate-spin text-primary',
-				width: 48,
-				height: 48
-			})}
+			<Icon name="loader" size="48" class="text-primary animate-spin" />
 		</div>
 	{/if}
 </div>

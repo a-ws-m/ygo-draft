@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import feather from 'feather-icons';
+	import Icon from '#lib/components/Icon.svelte';
 	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
 	import { setContentColors } from '#lib/utils/setContentColor.svelte.ts';
 
@@ -20,12 +19,12 @@
 </script>
 
 <label class="flex cursor-pointer items-center space-x-1 p-2">
-	{@html feather.icons['sun'].toSvg({ width: '1rem', height: '1rem' })}
+	<Icon name="sun" size="1rem" />
 	<input
 		type="checkbox"
 		class="toggle theme-controller"
 		checked={themeStore.useDarkMode}
 		onchange={toggleTheme}
 	/>
-	{@html feather.icons['moon'].toSvg({ width: '1rem', height: '1rem' })}
+	<Icon name="moon" size="1rem" />
 </label>

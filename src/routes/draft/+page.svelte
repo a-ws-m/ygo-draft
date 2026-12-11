@@ -16,7 +16,7 @@
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
-	import feather from 'feather-icons';
+	import Icon from '#lib/components/Icon.svelte';
 
 	let draftId = $state('');
 	let isLoading = $state(true);
@@ -145,15 +145,18 @@
 			});
 
 			// e2e-only hook: deterministic socket control for the concurrency/race and
-			// forced-drop tests (a UI click cannot reliably race two contexts).
-			(window as unknown as { __draftTest?: unknown }).__draftTest = {
-				send: (action: object) => {
-					if (ws.readyState === WebSocket.OPEN)
-						ws.send(JSON.stringify({ type: 'action', ...action }));
-				},
-				drop: () => ws.close(),
-				connected: () => ws.readyState === WebSocket.OPEN
-			};
+			// forced-drop tests (a UI click cannot reliably race two contexts). Gated on
+			// VITE_E2E so it is dead-code-eliminated from a normal production build.
+			if (import.meta.env.VITE_E2E) {
+				(window as unknown as { __draftTest?: unknown }).__draftTest = {
+					send: (action: object) => {
+						if (ws.readyState === WebSocket.OPEN)
+							ws.send(JSON.stringify({ type: 'action', ...action }));
+					},
+					drop: () => ws.close(),
+					connected: () => ws.readyState === WebSocket.OPEN
+				};
+			}
 
 			ws.addEventListener('open', () => {
 				reconnectDelay = 1000;
@@ -302,7 +305,7 @@
 	{:else if loadError && loadError !== 'You must be logged in to participate in a draft.'}
 		<div class="alert alert-error m-4 shadow-lg" role="alert">
 			<div class="flex-none">
-				{@html feather.icons['x-circle'].toSvg({ class: 'h-6 w-6 shrink-0 stroke-current' })}
+				<Icon name="x-circle" class="h-6 w-6 shrink-0 stroke-current" />
 			</div>
 			<div>
 				<span class="font-bold">Error:</span>
@@ -330,7 +333,7 @@
 
 					<div class="alert alert-info mx-auto mb-8 max-w-xl">
 						<div class="flex-none">
-							{@html feather.icons.info.toSvg()}
+							<Icon name="info" />
 						</div>
 						<div class="w-full flex-col">
 							<span class="font-medium">Share this link to invite other players:</span>
@@ -348,7 +351,7 @@
 									>
 										{linkCopied ? 'Copied!' : 'Copy'}
 										<span class="ml-1">
-											{@html feather.icons.clipboard.toSvg({ width: 16, height: 16 })}
+											<Icon name="clipboard" size="16" />
 										</span>
 									</button>
 								</div>
@@ -367,7 +370,7 @@
 						{#if !draftStore.store.draftReady}
 							<div class="alert alert-warning w-full max-w-xl text-center">
 								<div class="flex-none">
-									{@html feather.icons['alert-circle'].toSvg()}
+									<Icon name="alert-circle" />
 								</div>
 								<span>Waiting for more players to join...</span>
 							</div>
@@ -380,14 +383,14 @@
 								<span class="flex items-center justify-center">
 									Start Draft
 									<span class="ml-2">
-										{@html feather.icons['play-circle'].toSvg({ width: 20, height: 20 })}
+										<Icon name="play-circle" size="20" />
 									</span>
 								</span>
 							</button>
 						{:else}
 							<div class="alert alert-success w-full max-w-xl text-center">
 								<div class="flex-none">
-									{@html feather.icons['check-circle'].toSvg()}
+									<Icon name="check-circle" />
 								</div>
 								<span>All players have joined! Waiting for host to start the draft...</span>
 							</div>
@@ -405,7 +408,7 @@
 				<button class="btn btn-ghost btn-sm" onclick={toggleRulesModal}>
 					Rules
 					<span class="ml-1">
-						{@html feather.icons['help-circle'].toSvg({ width: 16, height: 16 })}
+						<Icon name="help-circle" size="16" />
 					</span>
 				</button>
 				<div class="badge badge-lg badge-neutral ml-2" data-testid="presence-count">
@@ -422,7 +425,7 @@
 			<div class="flex w-full flex-col items-center p-6">
 				<div class="alert alert-success mb-4">
 					<div class="flex-none">
-						{@html feather.icons['check-circle'].toSvg()}
+						<Icon name="check-circle" />
 					</div>
 					<span>Draft Finished!</span>
 				</div>

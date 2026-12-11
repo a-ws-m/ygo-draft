@@ -326,13 +326,12 @@ function organizeCardsByRarityRates(
 	rarityDistribution: RarityDistribution,
 	packSize: number,
 	numberOfPacks: number,
-	poolSize: number
+	_poolSize: number
 ): any[] {
 	// Get the rates (ensure they sum to 100)
 	const commonRate = rarityDistribution.commonRate || 0;
 	const rareRate = rarityDistribution.rareRate || 0;
 	const superRareRate = rarityDistribution.superRareRate || 0;
-	const ultraRareRate = rarityDistribution.ultraRareRate || 0;
 
 	// Calculate cumulative probabilities for random selection
 	const rarityRanges = [

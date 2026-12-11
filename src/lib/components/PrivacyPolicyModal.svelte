@@ -1,11 +1,8 @@
 <script lang="ts">
-	import feather from 'feather-icons';
+	import Icon from '#lib/components/Icon.svelte';
 
 	// Define the onClose prop
-	let { onClose } = $props<{ onClose: () => void }>();
-
-	// Create SVG strings for the icons we need
-	const crossIcon = feather.icons['x'].toSvg({ width: 16, height: 16 });
+	let { onClose }: { onClose: () => void } = $props();
 
 	function closeModal() {
 		onClose();
@@ -18,7 +15,7 @@
 		}
 	}
 
-	function handleBackdropClick(event: MouseEvent) {
+	function handleBackdropClick(event: Event) {
 		if (event.target === event.currentTarget) {
 			closeModal();
 		}
@@ -41,7 +38,7 @@
 			onclick={closeModal}
 			aria-label="Close"
 		>
-			{@html crossIcon}
+			<Icon name="x" size="16" />
 		</button>
 
 		<div class="pr-6">
@@ -66,19 +63,19 @@
 				<ul class="list-none space-y-2 pl-0">
 					<li class="text-error flex items-center">
 						<span class="text-error mr-2 flex-shrink-0" aria-hidden="true">
-							{@html crossIcon}
+							<Icon name="x" size="16" />
 						</span>
 						<span>Send marketing emails</span>
 					</li>
 					<li class="text-error flex items-center">
 						<span class="text-error mr-2 flex-shrink-0" aria-hidden="true">
-							{@html crossIcon}
+							<Icon name="x" size="16" />
 						</span>
 						<span>Share your information with third parties</span>
 					</li>
 					<li class="text-error flex items-center">
 						<span class="text-error mr-2 flex-shrink-0" aria-hidden="true">
-							{@html crossIcon}
+							<Icon name="x" size="16" />
 						</span>
 						<span>Use your data for analytics beyond basic usage metrics</span>
 					</li>
