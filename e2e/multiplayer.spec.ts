@@ -271,7 +271,8 @@ test('waiting room: ready only at full roster; third user refused', async ({ bro
 	await expect(B.getByTestId('presence-count')).toContainText('2/2');
 
 	// The lobby lists players by name and marks the viewer's own seat.
-	await expect(A.getByText('You')).toBeVisible();
+	// Exact match: the public footer copy also contains "your".
+	await expect(A.getByText('You', { exact: true })).toBeVisible();
 
 	// Start-anyway: a 3-player draft may start early with only the 2 present.
 	const ctxCreator = await browser.newContext();

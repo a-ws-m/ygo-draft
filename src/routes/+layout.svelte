@@ -17,6 +17,7 @@
 	import { setContentColors } from '#lib/utils/setContentColor.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
+	import SiteFooter from '#lib/components/SiteFooter.svelte';
 
 	let { children } = $props();
 	let showPrivacyPolicy = $state(false);
@@ -194,6 +195,10 @@
 	<main class="flex-1">
 		{@render children()}
 	</main>
+
+	<!-- Public footer: always rendered (never auth-gated) so the prerendered
+	     HTML carries crawlable internal links to the guides and /create. -->
+	<SiteFooter />
 
 	<!-- Privacy Policy Modal -->
 	{#if showPrivacyPolicy}

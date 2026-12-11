@@ -20,8 +20,9 @@
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import { focusRing, stateChange } from '#lib/ui/shared.ts';
 
-	// Define a callback prop for handling cube uploads
-	let { onCubeUploaded }: { onCubeUploaded: (cube: any[]) => void } = $props();
+	// Optional so the form can be embedded where there is nothing to preview
+	// (e.g. the public /create page); the hero page still passes its handler.
+	let { onCubeUploaded = () => {} }: { onCubeUploaded?: (cube: any[]) => void } = $props();
 
 	const labelClass = 'font-body text-label-sm text-on-surface mb-gutter-xs block font-semibold';
 	// Sits inline in a flex row, so it keeps no bottom margin.

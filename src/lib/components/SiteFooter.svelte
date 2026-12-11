@@ -1,0 +1,38 @@
+<script lang="ts">
+	import { guides } from '#lib/content/guides.ts';
+
+	const linkClass =
+		'rounded-base font-body text-label-lg text-on-surface-variant hover:text-on-surface focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none transition-colors w-fit';
+	const headingClass = 'font-body text-label-sm text-on-surface-variant mb-gutter-sm uppercase';
+</script>
+
+<footer class="border-ink bg-surface-low border-t-2">
+	<div
+		class="max-w-site px-page-margin py-gutter-lg gap-gutter-xl mx-auto flex flex-wrap justify-between"
+	>
+		<div class="gap-gutter-xs flex max-w-xs flex-col">
+			<span class="font-display text-title-md text-on-surface">YGO Draft</span>
+			<p class="font-body text-body-md text-on-surface-variant">
+				A free tool for drafting your own Yu-Gi-Oh! cube with friends.
+			</p>
+		</div>
+
+		<nav aria-label="Site">
+			<h2 class={headingClass}>Site</h2>
+			<ul class="gap-gutter-xs flex list-none flex-col">
+				<li><a href="/" class={linkClass}>Home</a></li>
+				<li><a href="/create" class={linkClass}>Create a draft</a></li>
+				<li><a href="/guides" class={linkClass}>Draft guides</a></li>
+			</ul>
+		</nav>
+
+		<nav aria-label="Draft methods">
+			<h2 class={headingClass}>Draft methods</h2>
+			<ul class="gap-gutter-xs flex list-none flex-col">
+				{#each guides as guide (guide.slug)}
+					<li><a href="/guides/{guide.slug}" class={linkClass}>{guide.name}</a></li>
+				{/each}
+			</ul>
+		</nav>
+	</div>
+</footer>
