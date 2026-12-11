@@ -201,3 +201,6 @@ worker-configuration.d.ts
 
 # Agent skills are vendored copies from GitHub; restore with `npx skills install` (skills-lock.json)
 .agents/
+
+# CodeGraph local index
+.codegraph/

@@ -13,7 +13,7 @@ Multiple agents work this repo in parallel, in one shared working tree. These ru
 
 ## Ports
 
-- Use only the port named in your brief. **Never assume 4173** — that is the integration-test port, and a LAN dev server may hold 4180.
+- Use only the port named in your brief. **Never assume 4173** — that is the integration-test port. A dev server may hold 4180; bind it to **localhost only** (`--port 4180`, no `--ip 0.0.0.0`) — it does not need to be reachable from the LAN.
 - Stop any server you start, and leave no `workerd` behind.
 
 ## Killing processes — never `pgrep -f` your own pattern
