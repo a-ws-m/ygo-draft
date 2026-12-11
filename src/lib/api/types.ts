@@ -174,6 +174,24 @@ export interface CubeListResponse {
 	cubes: PublicCubeRow[];
 }
 
+/** Query params for `GET /api/cubes`. All optional; the server whitelists + validates. */
+export interface ListCubesParams {
+	sort?: CubeSort;
+	window?: CubeWindow;
+	q?: string;
+	/** Cubes containing **all** of these card ids. */
+	cards?: number[];
+	archetype?: string;
+	card_id_min?: number;
+	card_id_max?: number;
+	tcg_date_min?: string;
+	tcg_date_max?: string;
+	/** Session only: the caller's favourited cubes. */
+	favourites?: boolean;
+	/** Session only: the caller's own cubes (incl. unlisted / removed). */
+	mine?: boolean;
+}
+
 export interface CubeDetailResponse {
 	cube: PublicCubeDetail;
 }
