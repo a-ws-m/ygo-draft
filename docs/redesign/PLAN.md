@@ -1,0 +1,106 @@
+# Redesign plan — "DraftTable" (Warm Parchment & Terracotta)
+
+**Status: PLAN ONLY.** This branch contains planning documents only; no code
+changes, no implementation. The app is unchanged.
+
+Source design: the Google Stitch export `stitch_yu_gi_oh_draft_room.zip`
+(8 screens × desktop+mobile, plus a design-system doc).
+
+## Locked decisions
+
+1. **Scope** — re-skin the screens that exist today; the screens the app lacks
+   (Popular Cubes, My Cubes / Draft History, standalone Deck Builder Analytics,
+   standalone Custom Cube Creator) are a later phase, specified but not built here.
+2. **Fidelity** — close look/feel (tokens, components, motion), **not** pixel-perfect;
+   keep our layout where the app's data/behaviour differs from the mock.
+3. **Dark mode** — kept, wired to the design system's light + dark token pairs via
+   `data-theme`.
+4. **daisyUI** — removed; its behaviours are ported from an audit-proposed list the
+   owner approves before implementation (including the 3D card hover).
+5. **Components** — derived from the screen HTML; the export's `components/*.html`
+   sticker sheet is **not** included in the zip.
+
+## Documents in this folder
+
+- `DESIGN-SYSTEM.md` — the Stitch design system (folded verbatim). Source of truth for
+  colour (light + dark), typography, spacing, shape, elevation, motion, and voice.
+- `STYLING-AUDIT.md` — the current app's styling and the full daisyUI usage inventory.
+- `DESIGN-SPEC.md` — the Tailwind `@theme` mapping, component recipes, the signature
+  visual language, the 3D-hover design, per-screen notes, migration order, and risks.
+- `PLAN.md` — this file: the summary, decisions, phasing, and open questions.
+
+## Audit headline (current state)
+
+- Global CSS is `src/app.css` (18 lines): `@import 'tailwindcss'`, the typography
+  plugin, and the daisyUI plugin (`fantasy` default / `dracula` prefers-dark). No
+  `@theme`, no `dark:` usage, no separate Tailwind config (Tailwind v4 is CSS-first via
+  `@tailwindcss/vite`).
+- **daisyUI footprint: 553 class tokens / 95 distinct names / 29 component families
+  across 19 files.** Top families: `btn` 136, `card` 72, form controls 59, `badge` 57,
+  `alert` 46, `loading` 32, `modal` 31, `join` 21. Five files hold ~65% of the tokens
+  (`DraftForm`, `draft/+page`, `async-draft/+page`, `CardList`, `RarityDistribution`).
+  **26 dead daisy-4 classes are free deletions.**
+- Theme colours: 138 tokens, dominated by `bg-base-200` and `text-base-content[/60,/70]`.
+- **No 3D card hover exists today** — only four shadow/ring hovers, one `hover:scale-105`,
+  and Swiper's `effect: 'cards'`. The Stitch export contains no 3D hover either, so the
+  effect is **designed from scratch** in plain Tailwind (v4.1 `perspective-*`,
+  `transform-3d`, `rotate-x/y`).
+- **19 `data-testid`s**; the Playwright suite selects on testids/text only (no
+  CSS-class selectors), so a restyle is test-safe.
+- Screens present: 5 of 8 (landing, lobby, in-draft card selection, cube creator
+  [embedded in the form], async draft); sign-in is partial (anonymous only);
+  deck-builder analytics exists only as widgets; **popular cubes and my cubes / draft
+  history are absent**.
+
+## Target
+
+- Tailwind 4 `@theme` tokens for the full light + dark palette, with
+  Fraunces / Commissioner / Azeret Mono typography; the signature "Card-Edge" language
+  (2px `#1C1C19` ink borders, flat `4px 4px 0` / `2px 2px 0` offset shadows, zero blur),
+  the 12 / 8 / 4 / pill radius set, and the 100ms depress motion (honouring
+  `prefers-reduced-motion`).
+- A **component-primitive layer replacing daisyUI**: Button, Card (incl. interactive and
+  the 3D hover), Badge, Chip/Tag, Input/Select/FileInput, Tabs, Modal, Alert/Toast,
+  Divider, Loading, Join/Group, Tooltip.
+- **3D card hover** designed from scratch: a static `group-hover` tilt + ink-shadow lift,
+  optionally pointer-tracked via CSS variables, gated behind `motion-safe:` and disabled
+  for coarse pointers.
+
+## Phasing
+
+- **F0 — Freeze & baseline.** On this branch, capture baseline screenshots of every
+  screen (light + dark) before touching CSS, so each later step can be diffed.
+- **F1 — Tokens + fonts (additive).** Add `@theme` / custom properties and the webfonts
+  while daisyUI is still in charge; expect **zero visual change**; verify.
+- **F2 — Remove daisyUI + build primitives.** Rewrite `app.css`; build the component
+  layer; **rewire `setContentColors()` off `--color-base-content`**; retire the
+  fantasy/dracula themes; delete the 26 dead classes. This is the big break — do it
+  screen-by-screen against the F0 baseline.
+- **F3 — Re-skin screens.** landing → lobby → in-draft selection (winston / rochester /
+  grid / pile selector) → results → async draft → create-draft / cube creator → auth.
+- **F4 — Behaviours.** Reimplement the required daisyUI behaviours (modal, dropdown,
+  tooltip, toast, drawer, join/group, collapse) plus the 3D hover.
+- **F5 — New screens (later).** Popular Cubes, My Cubes / Draft History, standalone Deck
+  Builder Analytics, standalone Custom Cube Creator.
+
+## Known gotchas / risks
+
+- **Radius scale collision** — Stitch's 8px DEFAULT does not exist in Tailwind v4's radius
+  scale (which jumps 4 → 6 → 8? no: 4 → 8 is not a step) → define explicit radius tokens.
+- **`setContentColor.svelte.ts`** reads `--color-base-content` / `--color-neutral-content`
+  (daisyUI) and converts them for Chart.js; when daisyUI goes these vanish → charts lose
+  their colours unless repointed to the new tokens.
+- **ThemeChanger mounts only inside the authenticated navbar**, so anonymous users cannot
+  toggle theme today; fix while re-skinning.
+- **tippy sources tooltip content by class** (`card-details-content`, `tooltip-content`) —
+  renaming those class names silently breaks tooltips.
+- **Fonts** — decide self-hosted vs CDN (perf / privacy / CSP).
+- **Test safety** — restyle against the `data-testid` contract; consider adding Playwright
+  visual snapshots (baseline captured in F0).
+- **CSS size** — watch bundle growth; removing daisyUI should shrink it.
+
+## Open questions before implementation
+
+1. The exact daisyUI behaviour/effect list to port (owner approves the audit-proposed list).
+2. Fonts hosting (self-host vs Google Fonts CDN).
+3. Whether to add visual-regression snapshots as part of the redesign.
