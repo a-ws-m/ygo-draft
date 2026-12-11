@@ -153,3 +153,11 @@ Extends the F5 library plan (oracle consult in flight):
 - **Profile pictures**: pick a card from the DB, then choose a **circular crop region** (interactive pan/zoom); store `pfp_card_id` + crop params and render a circular CSS crop — **no extra image hosting**.
 - **Display-name obscenity check** (the `obscenity` dep, as used in `~/dev/f1-trader`); apply to cube names/descriptions too.
 - **Friends**: add/remove friends and see **which friends are online** — needs a presence mechanism beyond the per-draft Durable Object (e.g. a heartbeat table or a shared presence DO).
+
+### F5/F7 decisions (owner, 2026-12-11)
+
+- **Upvotes: verified accounts only** — an email-verified permanent account is required to upvote; anonymous sessions cannot.
+- **Friends: verified accounts only** — a change from the oracle's default of "any signed-in"; the friend graph and the online heartbeat are gated on the same verified check.
+- **"Uses / rooms launched" is counted when the draft actually STARTS**, not when the room is created — the `POST /api/drafts/[id]/start` route inserts the `cube_launches` event, so abandoned lobbies don't inflate the count.
+- Sort default: `upvotes` with a `30d` window (owner-tunable constants, whitelisted server-side).
+- Publish gate: `!isAnonymous && emailVerified`, plus per-account quota (total published cap + daily publish rate).
