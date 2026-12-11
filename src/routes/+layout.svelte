@@ -67,143 +67,136 @@
 </script>
 
 <div class="bg-surface text-on-surface font-body flex min-h-screen flex-col">
-	{#if !authStore.loading}
-		<!-- Display the navigation bar if user is authenticated -->
-		{#if authStore.session}
-			<header class="border-ink bg-surface-low border-b-2">
-				<div
-					class="gap-gutter-md px-page-margin py-gutter-sm max-w-site mx-auto flex flex-wrap items-center justify-between"
+	<!-- Auth-dependent chrome, inside the always-rendered tree so it can never
+	     gate {@render children()} (prerender must emit the page's own head/body). -->
+	{#if authStore.loading}
+		<div class="px-page-margin py-gutter-sm flex justify-end" aria-hidden="true">
+			<Loading size="sm" />
+		</div>
+	{:else if authStore.session}
+		<header class="border-ink bg-surface-low border-b-2">
+			<div
+				class="gap-gutter-md px-page-margin py-gutter-sm max-w-site mx-auto flex flex-wrap items-center justify-between"
+			>
+				<a
+					href={resolve('/')}
+					class="gap-gutter-sm rounded-base font-display text-title-lg inline-flex items-center text-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none"
 				>
-					<a
-						href={resolve('/')}
-						class="gap-gutter-sm rounded-base font-display text-title-lg inline-flex items-center text-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none"
-					>
-						<!-- Show home icon on mobile, text on larger screens -->
-						<span class="md:hidden">
-							<Icon name="home" size="1rem" />
-						</span>
-						<span class="hidden md:block">YGO Draft</span>
-					</a>
-					<div class="gap-gutter-sm flex items-center">
-						<!-- Account dropdown using details/summary -->
-						<details class="relative">
-							<summary class={summaryPrimary}>
-								<span aria-hidden="true"><Icon name="user" size="16" /></span>
-								Account
-							</summary>
-							<ul class={menuPanel} role="menu">
-								{#if authStore.session.user.email}
-									<li
-										class="text-on-surface-variant px-gutter-sm py-gutter-xs font-body text-label-sm"
-									>
-										{authStore.session.user.email}
-									</li>
-								{/if}
-								<li>
-									<button onclick={signOut} class={menuItem}>
-										<span aria-hidden="true"><Icon name="log-out" size="16" /></span>
-										Sign Out
-									</button>
+					<!-- Show home icon on mobile, text on larger screens -->
+					<span class="md:hidden">
+						<Icon name="home" size="1rem" />
+					</span>
+					<span class="hidden md:block">YGO Draft</span>
+				</a>
+				<div class="gap-gutter-sm flex items-center">
+					<!-- Account dropdown using details/summary -->
+					<details class="relative">
+						<summary class={summaryPrimary}>
+							<span aria-hidden="true"><Icon name="user" size="16" /></span>
+							Account
+						</summary>
+						<ul class={menuPanel} role="menu">
+							{#if authStore.session.user.email}
+								<li
+									class="text-on-surface-variant px-gutter-sm py-gutter-xs font-body text-label-sm"
+								>
+									{authStore.session.user.email}
 								</li>
-								<li>
-									<button onclick={confirmDeleteAccount} class="{menuItem} text-[var(--error)]">
-										<span aria-hidden="true"><Icon name="trash" size="16" /></span>
-										Delete Account
-									</button>
-								</li>
-							</ul>
-						</details>
+							{/if}
+							<li>
+								<button onclick={signOut} class={menuItem}>
+									<span aria-hidden="true"><Icon name="log-out" size="16" /></span>
+									Sign Out
+								</button>
+							</li>
+							<li>
+								<button onclick={confirmDeleteAccount} class="{menuItem} text-[var(--error)]">
+									<span aria-hidden="true"><Icon name="trash" size="16" /></span>
+									Delete Account
+								</button>
+							</li>
+						</ul>
+					</details>
 
-						<!-- Privacy Policy - always visible -->
-						<Button variant="ghost" size="sm" icon="shield" onclick={togglePrivacyPolicy}>
-							Privacy Policy
-						</Button>
+					<!-- Privacy Policy - always visible -->
+					<Button variant="ghost" size="sm" icon="shield" onclick={togglePrivacyPolicy}>
+						Privacy Policy
+					</Button>
 
-						<!-- Mobile menu drawer using details/summary -->
-						<details class="relative md:hidden">
-							<summary class={summaryGhost} aria-label="Menu">
-								<Icon name="menu" size="1rem" />
-							</summary>
-							<ul class={menuPanel} role="menu">
-								<li role="menuitem"><ThemeChanger /></li>
+					<!-- Mobile menu drawer using details/summary -->
+					<details class="relative md:hidden">
+						<summary class={summaryGhost} aria-label="Menu">
+							<Icon name="menu" size="1rem" />
+						</summary>
+						<ul class={menuPanel} role="menu">
+							<li role="menuitem"><ThemeChanger /></li>
 
-								<li role="menuitem">
-									<a
-										href="https://github.com/a-ws-m/ygo-draft/issues"
-										target="_blank"
-										class={menuItem}
-									>
-										<span aria-hidden="true"><Icon name="alert-circle" size="16" /></span>
-										Bug reports
-									</a>
-								</li>
-								<li role="menuitem">
-									<a href="https://github.com/a-ws-m/ygo-draft" target="_blank" class={menuItem}>
-										<span aria-hidden="true"><Icon name="github" size="16" /></span>
-										GitHub
-									</a>
-								</li>
-								<li role="menuitem">
-									<a href="https://www.buymeacoffee.com/a.ws.m" target="_blank" class={menuItem}>
-										<span aria-hidden="true"><Icon name="coffee" size="16" /></span>
-										Buy Me A Coffee
-									</a>
-								</li>
-							</ul>
-						</details>
+							<li role="menuitem">
+								<a
+									href="https://github.com/a-ws-m/ygo-draft/issues"
+									target="_blank"
+									class={menuItem}
+								>
+									<span aria-hidden="true"><Icon name="alert-circle" size="16" /></span>
+									Bug reports
+								</a>
+							</li>
+							<li role="menuitem">
+								<a href="https://github.com/a-ws-m/ygo-draft" target="_blank" class={menuItem}>
+									<span aria-hidden="true"><Icon name="github" size="16" /></span>
+									GitHub
+								</a>
+							</li>
+							<li role="menuitem">
+								<a href="https://www.buymeacoffee.com/a.ws.m" target="_blank" class={menuItem}>
+									<span aria-hidden="true"><Icon name="coffee" size="16" /></span>
+									Buy Me A Coffee
+								</a>
+							</li>
+						</ul>
+					</details>
 
-						<!-- Desktop navigation options -->
-						<div class="gap-gutter-xs hidden items-center md:flex">
-							<ThemeChanger />
-							<a
-								href="https://github.com/a-ws-m/ygo-draft/issues"
-								target="_blank"
-								class={ghostLink}
-							>
-								<span aria-hidden="true"><Icon name="alert-circle" size="16" /></span>
-								Bug reports
-							</a>
-							<a
-								href="https://github.com/a-ws-m/ygo-draft"
-								target="_blank"
-								class={ghostIconLink}
-								aria-label="GitHub"
-							>
-								<Icon name="github" size="16" />
-							</a>
+					<!-- Desktop navigation options -->
+					<div class="gap-gutter-xs hidden items-center md:flex">
+						<ThemeChanger />
+						<a href="https://github.com/a-ws-m/ygo-draft/issues" target="_blank" class={ghostLink}>
+							<span aria-hidden="true"><Icon name="alert-circle" size="16" /></span>
+							Bug reports
+						</a>
+						<a
+							href="https://github.com/a-ws-m/ygo-draft"
+							target="_blank"
+							class={ghostIconLink}
+							aria-label="GitHub"
+						>
+							<Icon name="github" size="16" />
+						</a>
 
-							<a
-								href="https://www.buymeacoffee.com/a.ws.m"
-								target="_blank"
-								class="mx-gutter-sm flex items-center"
-							>
-								<img
-									src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png"
-									alt="Buy Me A Coffee"
-									class="max-w-28"
-								/>
-							</a>
-						</div>
+						<a
+							href="https://www.buymeacoffee.com/a.ws.m"
+							target="_blank"
+							class="mx-gutter-sm flex items-center"
+						>
+							<img
+								src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png"
+								alt="Buy Me A Coffee"
+								class="max-w-28"
+							/>
+						</a>
 					</div>
 				</div>
-			</header>
-		{/if}
+			</div>
+		</header>
+	{/if}
 
-		<!-- Render the page content -->
-		<main class="flex-1">
-			{@render children()}
-		</main>
+	<!-- Page content. Never gated on auth: the prerendered HTML must carry the
+	     page's own <svelte:head> and body for crawlers. -->
+	<main class="flex-1">
+		{@render children()}
+	</main>
 
-		<!-- Privacy Policy Modal -->
-		{#if showPrivacyPolicy}
-			<PrivacyPolicyModal onClose={togglePrivacyPolicy} />
-		{/if}
-
-		<!-- Footer could go here -->
-	{:else}
-		<!-- Loading state -->
-		<div class="flex h-screen w-full items-center justify-center">
-			<Loading size="lg" />
-		</div>
+	<!-- Privacy Policy Modal -->
+	{#if showPrivacyPolicy}
+		<PrivacyPolicyModal onClose={togglePrivacyPolicy} />
 	{/if}
 </div>

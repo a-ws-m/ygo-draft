@@ -139,7 +139,9 @@
 
 <div class="mx-auto w-full max-w-md">
 	<div class="gap-gutter-md flex flex-col items-center text-center">
-		<h2 class="font-display text-title-lg text-on-surface">Login to Start Drafting</h2>
+		<h2 id="login-prompt-heading" class="font-display text-title-lg text-on-surface">
+			Login to Start Drafting
+		</h2>
 		<p class="font-body text-body-md text-on-surface-variant">
 			You need to login to create and participate in drafts. Sign in with one of the methods below
 			to get started.

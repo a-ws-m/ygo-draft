@@ -8,7 +8,10 @@
 	"assets": {
 		"binding": "ASSETS",
 		"directory": ".svelte-kit/cloudflare",
-		"not_found_handling": "single-page-application"
+		// "404-page" (not "single-page-application"): the SPA fallback makes the
+		// platform serve index.html for unknown paths, which both clobbers the
+		// prerendered landing HTML and turns every 404 into a soft 200.
+		"not_found_handling": "404-page"
 	},
 	// Cloudflare D1 (SQLite). Migrations live in ./drizzle and are applied with
 	// `wrangler d1 migrations apply ygo-draft --local|--remote`.
@@ -67,7 +70,9 @@
 		"BETTER_AUTH_URL": "https://ygo.moriarty-media.uk",
 		"TURNSTILE_SITEKEY": "0x4AAAAAAGqGFD66wvs0yp9e"
 	},
-	"workers_dev": true,
+	// Disable the workers.dev host: it serves identical content to the custom
+	// domain, so leaving it indexed splits ranking signals.
+	"workers_dev": false,
 	"preview_urls": true,
 	"observability": { "enabled": true, "head_sampling_rate": 1 },
 	"routes": [{ "pattern": "ygo.moriarty-media.uk", "custom_domain": true }]

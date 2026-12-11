@@ -20,5 +20,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 		event.locals.session = session.session;
 	}
 
-	return svelteKitHandler({ event, resolve, auth, building });
+	const response = await svelteKitHandler({ event, resolve, auth, building });
+
+	// Cloudflare `_headers` don't apply to Worker-generated responses, so keep the
+	// API out of the index here.
+	if (event.url.pathname.startsWith('/api/')) {
+		response.headers.set('X-Robots-Tag', 'noindex');
+	}
+
+	return response;
 };

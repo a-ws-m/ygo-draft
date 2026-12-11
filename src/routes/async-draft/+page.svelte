@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import CardList from '#lib/components/CardList.svelte';
 	import RulesModal from '#lib/components/RulesModal.svelte';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
@@ -197,12 +197,14 @@
 		await loadDraftData();
 	}
 
-	onMount(() => {
-		if (authStore.session) {
-			setupDraft();
-		} else {
-			isLoading = false;
-		}
+	// Children render before auth resolves now (the layout no longer gates on
+	// auth), so wire the draft up once the session is known.
+	let initialized = false;
+	$effect(() => {
+		if (authStore.loading || initialized) return;
+		initialized = true;
+		if (authStore.session) setupDraft();
+		else isLoading = false;
 	});
 
 	onDestroy(() => {
@@ -215,6 +217,7 @@
 <svelte:head>
 	<title>YGO Async Draft {draftId}</title>
 	<meta name="description" content="Yu-Gi-Oh! Asynchronous Draft Experience" />
+	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <RulesModal isOpen={showRulesModal} draftMethod="asynchronous" />

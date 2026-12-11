@@ -4,6 +4,12 @@
 	import Card from '#lib/ui/Card.svelte';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 
+	// Canonical origin is fixed (never window.location): the site is also served
+	// on workers.dev, and crawlers must be pointed at the custom domain.
+	const ORIGIN = 'https://ygo.moriarty-media.uk';
+	const DESCRIPTION =
+		'Create and join custom Yu-Gi-Oh! cube drafts with your friends: upload a cube, choose Rochester, Winston, Grid or asynchronous drafting, and draft together in real time.';
+
 	let cube = $state<any[]>([]); // Store the cube data from the form
 	let isAuthenticated = $derived(!!authStore.session);
 
@@ -14,8 +20,21 @@
 </script>
 
 <svelte:head>
-	<title>YGO Draft Creator</title>
-	<meta name="description" content="Create your custom Yu-Gi-Oh! draft experience." />
+	<title>YGO Draft — Draft Your Own Yu-Gi-Oh! Cube</title>
+	<meta name="description" content={DESCRIPTION} />
+	<link rel="canonical" href="{ORIGIN}/" />
+
+	<meta property="og:title" content="YGO Draft — Draft Your Own Yu-Gi-Oh! Cube" />
+	<meta property="og:description" content={DESCRIPTION} />
+	<meta property="og:url" content="{ORIGIN}/" />
+	<meta property="og:type" content="website" />
+	<meta property="og:image" content="{ORIGIN}/ygo-draft-banner.png" />
+	<meta property="og:image:width" content="1024" />
+	<meta property="og:image:height" content="1024" />
+	<meta
+		property="og:image:alt"
+		content="A deck of Yu-Gi-Oh! cards with a question mark on the back"
+	/>
 </svelte:head>
 
 <div class="bg-surface min-h-screen">

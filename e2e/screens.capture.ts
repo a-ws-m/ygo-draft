@@ -101,8 +101,12 @@ test('landing + login prompt (pre-auth)', async ({ browser }, testInfo) => {
 	const page = await ctx.newPage();
 	await page.goto('/');
 	await expect(page.getByRole('heading', { name: 'Welcome to YGO Draft' })).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'Login to Start Drafting' })).toBeVisible();
 	await capture(page, 'landing', testInfo);
+
+	// Auth is required only for the action: the create-draft action opens the
+	// sign-in prompt in a modal (so the first paint carries no captcha).
+	await page.getByRole('button', { name: 'Start Draft' }).click();
+	await expect(page.getByRole('heading', { name: 'Login to Start Drafting' })).toBeVisible();
 
 	// The LoginPrompt card = the innermost `div` that contains its heading.
 	const prompt = page

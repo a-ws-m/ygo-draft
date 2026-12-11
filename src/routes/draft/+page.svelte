@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import * as api from '#lib/api/index.ts';
 	import {
 		applyState,
@@ -264,12 +264,14 @@
 		await connectSocket();
 	}
 
-	onMount(async () => {
-		if (authStore.session) {
-			await setupDraft();
-		} else {
-			isLoading = false;
-		}
+	// Children render before auth resolves now (the layout no longer gates on
+	// auth), so wire the draft up once the session is known.
+	let initialized = false;
+	$effect(() => {
+		if (authStore.loading || initialized) return;
+		initialized = true;
+		if (authStore.session) setupDraft();
+		else isLoading = false;
 	});
 
 	function closeSocket() {
@@ -314,6 +316,7 @@
 <svelte:head>
 	<title>YGO Draft Room {draftId}</title>
 	<meta name="description" content="Create your custom Yu-Gi-Oh! draft experience." />
+	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <svelte:window onbeforeunload={handleBeforeUnload} onunload={handleUnload} />

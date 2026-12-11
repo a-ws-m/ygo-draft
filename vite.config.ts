@@ -9,6 +9,9 @@ export default defineConfig({
 		tailwindcss(),
 		sveltekit({
 			preprocess: vitePreprocess(),
+			// Fixed origin (the site is also reachable on workers.dev): used for
+			// canonical/CSRF/prerender URL resolution instead of the request host.
+			paths: { origin: 'https://ygo.moriarty-media.uk' },
 			adapter: adapter({ config: 'wrangler.adapter.jsonc', fallback: 'spa' })
 		})
 	]
