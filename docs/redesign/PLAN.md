@@ -141,3 +141,15 @@ Verified against the build output — the blockers, in order:
 7. Zero internal `<a href>` links on the landing (header/footer only render when authenticated).
 
 **Plan (lanes):** A foundation (always render children; un-gate the landing so auth is needed only for actions; `paths.origin`; per-page title/description/canonical/OG; `404-page`), B hygiene (`robots.txt` + sitemap; `noindex` on private routes; `X-Robots-Tag` on `/api/*`; `workers_dev: false` or a `_headers` rule; canonical), C CWV (`preconnect` to the image origin; above-fold `fetchpriority`; verify R2 cache headers), D content (public cube pages + draft-method guides as crawlable routes — post-F5; the real ranking lever).
+
+## F7 — Accounts, social + public-cube community (owner requirements)
+
+Extends the F5 library plan (oracle consult in flight):
+
+- **Publishing requires a permanent, email-verified account** — anonymous users cannot publish; plus a **per-account cube quota**. This adds email auth + verification (better-auth email plugin) and an **email sender**; note **email is PII**, so the privacy policy and the deletion path must cover it (the app was previously anonymous-only).
+- **Upvotes only** (no downvotes), one per user per cube.
+- **Launch count per cube** ("rooms launched"), incremented when a draft actually starts from that cube.
+- **`/cubes` sorting**: most upvotes / most used / most recent, **plus a time window** (e.g. "most popular last week") → requires timestamped **event rows** (upvotes, launches), not just counters.
+- **Profile pictures**: pick a card from the DB, then choose a **circular crop region** (interactive pan/zoom); store `pfp_card_id` + crop params and render a circular CSS crop — **no extra image hosting**.
+- **Display-name obscenity check** (the `obscenity` dep, as used in `~/dev/f1-trader`); apply to cube names/descriptions too.
+- **Friends**: add/remove friends and see **which friends are online** — needs a presence mechanism beyond the per-draft Durable Object (e.g. a heartbeat table or a shared presence DO).
