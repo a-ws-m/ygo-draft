@@ -28,9 +28,9 @@
 	<meta property="og:description" content={DESCRIPTION} />
 	<meta property="og:url" content="{ORIGIN}/" />
 	<meta property="og:type" content="website" />
-	<meta property="og:image" content="{ORIGIN}/ygo-draft-banner.png" />
-	<meta property="og:image:width" content="1024" />
-	<meta property="og:image:height" content="1024" />
+	<meta property="og:image" content="{ORIGIN}/og-image.jpg" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
 	<meta
 		property="og:image:alt"
 		content="A deck of Yu-Gi-Oh! cards with a question mark on the back"
@@ -62,7 +62,7 @@
 			<!-- Cube Preview - only show if authenticated and cube has cards -->
 			{#if isAuthenticated && cube.length > 0}
 				<Card class="w-full max-w-lg">
-					<CardList {cube} showYdkDownload={false} showChart={true} />
+					<CardList {cube} eagerCount={4} showYdkDownload={false} showChart={true} />
 				</Card>
 			{/if}
 		</div>

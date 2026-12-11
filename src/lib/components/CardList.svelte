@@ -28,6 +28,10 @@
 		onCardClick = undefined,
 		preferredViewMode = 'tile',
 		selectMultiple = 0,
+		// First N rendered tiles load eagerly with high fetch priority (LCP
+		// candidate, e.g. the landing's cube preview); the rest stay lazy. 0
+		// keeps every placement on the lazy default.
+		eagerCount = 0,
 		onSelectionConfirm = () => {}
 	}: {
 		cube: any[];
@@ -39,6 +43,7 @@
 		onCardClick?: (index: number) => void;
 		preferredViewMode?: 'list' | 'tile' | 'carousel';
 		selectMultiple?: number;
+		eagerCount?: number;
 		onSelectionConfirm?: (selectedIndices: number[]) => void;
 	} = $props();
 
@@ -533,8 +538,9 @@
 					style="grid-template-columns: repeat(auto-fill, minmax(min(calc(100% / 3 - 16px), 271px), 1fr));"
 					{@attach tileTooltips}
 				>
-					{#each visibleIndices as index (index)}
+					{#each visibleIndices as index, i (index)}
 						{@const card = cube[index]}
+						{@const eager = i < eagerCount}
 						<div class="flex w-full max-w-[271px] flex-col items-center [perspective:1000px]">
 							<button
 								class={[
@@ -568,7 +574,8 @@
 												<source media="(min-width: 297px)" srcset={imageUrl} />
 											{/await}
 											<img
-												loading="lazy"
+												loading={eager ? 'eager' : 'lazy'}
+												fetchpriority={eager ? 'high' : undefined}
 												src={smallImageUrl}
 												alt={card.name}
 												class="h-full w-full rounded-sm object-cover"
