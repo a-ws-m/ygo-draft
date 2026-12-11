@@ -398,18 +398,18 @@ async function seedCard() {
 }
 
 async function createDraft(method, cookie, participants) {
-	const cubes = Array.from({ length: 12 }, (_, index) => ({ card_id: CARD_ID, index }));
+	const cubes = Array.from({ length: 24 }, (_, index) => ({ card_id: CARD_ID, index }));
 	const { res, body } = await http('/api/drafts', {
 		method: 'POST',
 		cookie,
 		body: pretty({
 			draft: {
 				draft_method: method,
-				pool_size: 12,
+				pool_size: 24,
 				number_of_players: 2,
 				number_of_piles: 3,
 				pack_size: 3,
-				drafted_deck_size: 3,
+				drafted_deck_size: 8,
 				participants
 			},
 			cubes
@@ -743,8 +743,10 @@ async function runReconnect() {
 	);
 }
 
-// Grid regression, live: an indivisible pool (8 cards / 2 players / target 4)
-// used to livelock the DO — decks of 5 and 3, grid + deck empty, never finished.
+// Grid regression, live: an indivisible pool (24 cards / 2 players / target 13)
+// used to livelock the DO — 2·13 > 24, so the players end uneven (14 and 10)
+// with grid + deck empty and never both reach target. A 5×5 grid holds all 24
+// cards up front, so the deck is dry from the start.
 async function runGridIndivisible() {
 	const u1 = await signIn();
 	const u2 = await signIn();
@@ -754,13 +756,13 @@ async function runGridIndivisible() {
 		body: pretty({
 			draft: {
 				draft_method: 'grid',
-				pool_size: 8,
+				pool_size: 24,
 				number_of_players: 2,
-				number_of_piles: 3,
+				number_of_piles: 5,
 				pack_size: 3,
-				drafted_deck_size: 4
+				drafted_deck_size: 13
 			},
-			cubes: Array.from({ length: 8 }, (_, index) => ({ card_id: CARD_ID, index }))
+			cubes: Array.from({ length: 24 }, (_, index) => ({ card_id: CARD_ID, index }))
 		})
 	});
 	assert.equal(res.status, 201, `indivisible grid create -> 201 (got ${res.status})`);
@@ -798,12 +800,12 @@ async function runGridIndivisible() {
 	assert(A.state.finished, 'indivisible grid: draft finished');
 	assert.deepEqual(
 		A.state.draftedDecks.map((d) => d.length),
-		[5, 3],
-		'indivisible grid: uneven decks 5 + 3'
+		[14, 10],
+		'indivisible grid: uneven decks 14 + 10'
 	);
 	A.close();
 	B.close();
-	console.log(`PASS  grid indivisible pool (8 cards, target 4): finished, decks 5 + 3`);
+	console.log(`PASS  grid indivisible pool (24 cards, target 13): finished, decks 14 + 10`);
 }
 
 // Waiting-room admission: a `number_of_players: 2` draft admits two distinct

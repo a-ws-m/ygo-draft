@@ -26,17 +26,24 @@ const BASE = process.env.BASE_URL || `http://localhost:${PORT}`;
 const CARD_ID = 89631139; // Blue-Eyes White Dragon
 const CAPTCHA = 'XXXX.DUMMY.TOKEN.XXXX';
 
-// 2 players, 1 pick per pack, packs of 1, target 2 → required pool = 2·1·⌈2/1⌉ = 4.
-// Participant 0 owns indexes [0,1]; participant 1 owns [2,3].
+// 2 players, 1 pick per pack, target 12 → required pool = 2·1·⌈12/1⌉ = 24 (the
+// app-wide minimum). Each participant owns 12 indexes: participant 0 owns
+// [0,11]; participant 1 owns [12,23].
+const PLAYERS = 2;
+const PACK_SIZE = 1;
+const PICKS_PER_PACK = 1;
+const DECK = 12;
+const SLICE = PACK_SIZE * Math.ceil(DECK / PICKS_PER_PACK); // 12 indexes per participant
+const POOL = PLAYERS * SLICE; // 24
 const ASYNC = {
 	draft_method: 'asynchronous',
-	pool_size: 4,
-	number_of_players: 2,
-	pack_size: 1,
-	drafted_deck_size: 2,
-	picks_per_pack: 1
+	pool_size: POOL,
+	number_of_players: PLAYERS,
+	pack_size: PACK_SIZE,
+	drafted_deck_size: DECK,
+	picks_per_pack: PICKS_PER_PACK
 };
-const CUBES = Array.from({ length: 4 }, (_, index) => ({ card_id: CARD_ID, index }));
+const CUBES = Array.from({ length: POOL }, (_, index) => ({ card_id: CARD_ID, index }));
 
 let server;
 
@@ -128,16 +135,18 @@ async function main() {
 	const u1 = await signIn();
 	const u2 = await signIn();
 
-	// 1. Inconsistent async combo (pool 3 < required 4) → 400, no draft created.
+	// 1. Inconsistent async combo (pool 24 < required 26) → 400, no draft created.
 	{
 		const { res, body } = await createDraft(
-			{ ...ASYNC, pool_size: 3 },
-			CUBES.slice(0, 3),
+			{ ...ASYNC, drafted_deck_size: DECK + 1 },
+			CUBES,
 			u1.cookie
 		);
 		assert.equal(res.status, 400, `inconsistent async -> 400 (got ${res.status})`);
 		assert(body?.error, 'inconsistent async returns an error message');
-		console.log(`PASS  async invariant: pool 3 < required 4 rejected 400 (${body.error})`);
+		console.log(
+			`PASS  async invariant: pool ${POOL} < required ${PLAYERS * (DECK + 1)} rejected 400 (${body.error})`
+		);
 	}
 
 	// 2. Same numbers, a non-async method → unaffected (201).
@@ -161,34 +170,47 @@ async function main() {
 	const pick = (index, cookie) =>
 		http(`/api/drafts/${id}/pick`, { method: 'POST', cookie, body: pretty({ index }) });
 
-	// u1 owns [0,1].
+	// u1 owns [0,11].
 	assert.equal((await pick(0, u1.cookie)).res.status, 200, 'u1 pick 0 (in slice) -> 200');
 	assert.equal((await pick(1, u1.cookie)).res.status, 200, 'u1 pick 1 (in slice) -> 200');
-	const out1 = await pick(2, u1.cookie); // participant 1's slice
-	assert.equal(out1.res.status, 403, `u1 pick 2 (out of slice) -> 403 (got ${out1.res.status})`);
+	const out1 = await pick(SLICE, u1.cookie); // participant 1's slice
+	assert.equal(
+		out1.res.status,
+		403,
+		`u1 pick ${SLICE} (out of slice) -> 403 (got ${out1.res.status})`
+	);
 	console.log('PASS  pick range: in-slice 200, out-of-slice 403');
 
-	// u2 owns [2,3].
-	assert.equal((await pick(2, u2.cookie)).res.status, 200, 'u2 pick 2 (in slice) -> 200');
-	const dup = await pick(2, u2.cookie);
-	assert.equal(dup.res.status, 409, `u2 duplicate pick 2 -> 409 (got ${dup.res.status})`);
+	// u2 owns [12,23].
+	assert.equal((await pick(SLICE, u2.cookie)).res.status, 200, 'u2 pick in-slice -> 200');
+	const dup = await pick(SLICE, u2.cookie);
+	assert.equal(dup.res.status, 409, `u2 duplicate pick -> 409 (got ${dup.res.status})`);
 	const out2 = await pick(0, u2.cookie); // participant 0's slice
 	assert.equal(out2.res.status, 403, `u2 pick 0 (out of slice) -> 403 (got ${out2.res.status})`);
-	assert.equal((await pick(3, u2.cookie)).res.status, 200, 'u2 pick 3 (in slice) -> 200');
+	assert.equal((await pick(SLICE + 1, u2.cookie)).res.status, 200, 'u2 pick in-slice -> 200');
 	console.log('PASS  duplicate pick 409; atomic claim preserved');
 
-	// 5. Both users completed: every cube picked, split by owner.
+	// 5. Both users complete their slice: every cube picked, split by owner.
+	for (let index = 0; index < POOL; index++) {
+		const cookie = index < SLICE ? u1.cookie : u2.cookie;
+		const { res } = await pick(index, cookie);
+		assert(
+			res.status === 200 || res.status === 409,
+			`pick ${index} -> 200/409 (got ${res.status})`
+		);
+	}
 	const { res: getRes, body: got } = await http(`/api/drafts/${id}`);
 	assert.equal(getRes.status, 200, 'GET draft -> 200');
 	const picked = got.cubes.filter((c) => c.picked === true);
-	assert.equal(picked.length, 4, 'all 4 cubes picked');
+	assert.equal(picked.length, POOL, `all ${POOL} cubes picked`);
 	const owners = Object.fromEntries(picked.map((c) => [c.index, c.owner]));
-	assert.deepEqual(
-		owners,
-		{ 0: u1.id, 1: u1.id, 2: u2.id, 3: u2.id },
-		'each slice owned by its user'
+	const expected = Object.fromEntries(
+		Array.from({ length: POOL }, (_, i) => [i, i < SLICE ? u1.id : u2.id])
 	);
-	console.log('PASS  completion: 4/4 cubes picked, split 0-1 → u1, 2-3 → u2');
+	assert.deepEqual(owners, expected, 'each slice owned by its user');
+	console.log(
+		`PASS  completion: ${POOL}/${POOL} cubes picked, split 0-${SLICE - 1} → u1, ${SLICE}-${POOL - 1} → u2`
+	);
 
 	console.log('\nALL PASS');
 }

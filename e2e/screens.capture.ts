@@ -133,8 +133,8 @@ test('create-draft form (uploaded cube)', async ({ browser }, testInfo) => {
 		mimeType: 'text/csv',
 		buffer: Buffer.from(csv)
 	});
-	// 12 single-copy cards: rochester pool = deck_size × players, so 6 × 2 = 12.
-	await page.locator('#drafted-deck-size').fill('6');
+	// 24 single-copy cards: rochester pool = deck_size × players, so 12 × 2 = 24.
+	await page.locator('#drafted-deck-size').fill('12');
 	await page.locator('#pack-size').fill('3');
 	await expect(start).toBeEnabled();
 	await capture(page, 'create-draft', testInfo);
@@ -206,19 +206,19 @@ test('results screen (played to completion)', async ({ browser }, testInfo) => {
 test('async draft', async ({ browser }, testInfo) => {
 	const ctx = await browser.newContext();
 	await signIn(ctx);
-	// 1 player, 9 cards, packs of 3, 1 pick each, target deck 3 → pool covers the slices.
+	// 1 player, 24 cards, packs of 3, 1 pick each, target deck 8 → pool covers the slices.
 	const res = await ctx.request.post('/api/drafts', {
 		headers: { origin: BASE },
 		data: {
 			draft: {
 				draft_method: 'asynchronous',
-				pool_size: 9,
+				pool_size: 24,
 				number_of_players: 1,
 				pack_size: 3,
 				picks_per_pack: 1,
-				drafted_deck_size: 3
+				drafted_deck_size: 8
 			},
-			cubes: CARDS.slice(0, 9).map((c, index) => ({ card_id: c.id, index }))
+			cubes: CARDS.slice(0, 24).map((c, index) => ({ card_id: c.id, index }))
 		}
 	});
 	expect(res.status(), 'create async draft').toBe(201);

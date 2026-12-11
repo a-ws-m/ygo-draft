@@ -15,8 +15,8 @@ export const BASE = process.env.BASE_URL ?? 'http://localhost:4173';
 /** Turnstile's always-pass test token (matches the server's test secret). */
 const CAPTCHA = 'XXXX.DUMMY.TOKEN.XXXX';
 
-/** 12 distinct cards: enough for a playable 2-player micro-draft (any method). */
-export const CARDS = Array.from({ length: 12 }, (_, i) => ({
+/** 24 distinct cards: the app-wide `pool_size ≥ 24` minimum for a 2-player micro-draft. */
+export const CARDS = Array.from({ length: 24 }, (_, i) => ({
 	id: 90000000 + i,
 	name: `E2E Card ${i}`
 }));
@@ -62,7 +62,7 @@ export async function signIn(context: BrowserContext): Promise<string> {
 	return id!;
 }
 
-/** Create a 12-card micro-draft as `context`'s user (the creator). */
+/** Create a 24-card micro-draft (the app-wide minimum) as `context`'s user (the creator). */
 export async function createDraft(
 	context: BrowserContext,
 	method: 'winston' | 'rochester' | 'grid',
@@ -73,11 +73,11 @@ export async function createDraft(
 		data: {
 			draft: {
 				draft_method: method,
-				pool_size: 12,
+				pool_size: 24,
 				number_of_players: players,
 				number_of_piles: 3,
 				pack_size: 3,
-				drafted_deck_size: 3
+				drafted_deck_size: 8
 			},
 			cubes: CARDS.map((c, index) => ({ card_id: c.id, index }))
 		}

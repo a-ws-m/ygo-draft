@@ -98,6 +98,9 @@
 	// Constants for limits
 	const MAX_POOL_SIZE = 15000;
 	const MAX_PLAYERS = 10;
+	// App-wide minimums, mirrored from `api/drafts/+server.ts` (owner decision).
+	const MIN_POOL_SIZE = 24;
+	const MIN_DRAFTED_DECK_SIZE = 8;
 	const MAX_GRID_SIZE = 5; // Maximum grid size
 	const MIN_GRID_SIZE = 2; // Minimum grid size
 
@@ -262,6 +265,16 @@
 		optionErrorMessage = '';
 		showUnevenPoolWarning = false; // Reset the warning flag
 
+		// App-wide minimums, enforced server-side too: block an undersized cube here
+		// and say which field is short.
+		if (
+			['rochester', 'grid', 'asynchronous'].includes(draftMethod) &&
+			draftedDeckSize < MIN_DRAFTED_DECK_SIZE
+		) {
+			optionErrorMessage = `Drafted deck size must be at least ${MIN_DRAFTED_DECK_SIZE}.`;
+			return;
+		}
+
 		// First check database limits
 		if (draftMethod === 'rochester' || draftMethod === 'grid' || draftMethod === 'asynchronous') {
 			// For Rochester, calculate pool size from drafted deck size
@@ -274,6 +287,11 @@
 				// For Asynchronous, calculate from deck size and picks per pack
 				poolSize = asyncTotalPoolSize;
 			}
+		}
+
+		if (poolSize < MIN_POOL_SIZE) {
+			optionErrorMessage = `Pool size must be at least ${MIN_POOL_SIZE} cards.`;
+			return;
 		}
 
 		if (poolSize > MAX_POOL_SIZE) {
@@ -646,7 +664,7 @@
 				id="drafted-deck-size"
 				type="number"
 				bind:value={draftedDeckSize}
-				min="1"
+				min={MIN_DRAFTED_DECK_SIZE}
 				max={maxDraftedDeckSize}
 				oninput={validateOptions}
 			/>
@@ -676,7 +694,7 @@
 				id="pool-size"
 				type="number"
 				bind:value={poolSize}
-				min="1"
+				min={MIN_POOL_SIZE}
 				max={MAX_POOL_SIZE}
 				oninput={validateOptions}
 			/>

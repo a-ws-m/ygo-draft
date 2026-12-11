@@ -10,6 +10,9 @@ export const prerender = false;
 const MAX_DRAFTS_PER_DAY = 100; // was `check_user_draft_limit`
 const MAX_POOL_SIZE = 15000; // the whole `cards` table; was `max_pool_size` CHECK + `enforce_max_cards_per_draft`
 const MAX_PLAYERS = 10; // was `max_players_limit` CHECK
+// App-wide minimums (owner decision): an undersized cube isn't a real draft.
+const MIN_POOL_SIZE = 24;
+const MIN_DRAFTED_DECK_SIZE = 8;
 const DRAFT_METHODS = new Set(['winston', 'rochester', 'grid', 'asynchronous']);
 // D1 caps a statement at 100 bound params. Drizzle binds 5 per cube row
 // (draft_id, card_id, index, picked, custom_rarity) → 20 rows per insert.
@@ -50,6 +53,7 @@ export const POST = async ({ request, locals }) => {
 		return fail(400, `draft_method must be one of ${[...DRAFT_METHODS].join(', ')}`);
 	if (!Number.isInteger(d.pool_size) || d.pool_size < 1 || d.pool_size > MAX_POOL_SIZE)
 		return fail(400, `pool_size must be 1..${MAX_POOL_SIZE}`);
+	if (d.pool_size < MIN_POOL_SIZE) return fail(400, `pool_size must be at least ${MIN_POOL_SIZE}`);
 	if (
 		!Number.isInteger(d.number_of_players) ||
 		d.number_of_players < 1 ||
@@ -64,6 +68,8 @@ export const POST = async ({ request, locals }) => {
 		const err = sizeError(value, name);
 		if (err) return fail(400, err);
 	}
+	if (d.drafted_deck_size != null && d.drafted_deck_size < MIN_DRAFTED_DECK_SIZE)
+		return fail(400, `drafted_deck_size must be at least ${MIN_DRAFTED_DECK_SIZE}`);
 	// Async drafts slice the pool into one disjoint contiguous range per participant
 	// (asyncDraftManager.ts). The pool must cover every slice or the later
 	// participants read past the end and get empty packs. Mirrors the client formula.
