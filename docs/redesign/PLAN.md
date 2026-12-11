@@ -104,3 +104,14 @@ Source design: the Google Stitch export `stitch_yu_gi_oh_draft_room.zip`
 1. The exact daisyUI behaviour/effect list to port (owner approves the audit-proposed list).
 2. Fonts hosting (self-host vs Google Fonts CDN).
 3. Whether to add visual-regression snapshots as part of the redesign.
+
+## Implementation status
+
+F0-F4 are complete on the `redesign` branch - F0 diagnostic screenshot harness,
+F1 design tokens + self-hosted fonts (additive), F2 component primitives, F3
+screen-by-screen re-skin onto the primitives + daisyUI removal, F4 behaviours
+(amber/green/link buttons, Modal focus-trap/transitions, Tabs/Switch/Skeleton/
+Toast/Divider/Join, and the 3D card hover on the grid). F5 (the new screens:
+Popular Cubes, My Cubes / Draft History, standalone Deck Builder analytics and
+Cube Creator) remains spec-only in `DESIGN-SPEC.md`. The temporary
+`src/routes/dev/ui` preview route has been removed.
