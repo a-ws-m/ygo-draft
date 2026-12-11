@@ -1,4 +1,8 @@
 @import 'tailwindcss';
+/* F2: the redesign docs under /docs contain verbatim Tailwind class strings in
+   prose + fenced blocks; Tailwind's auto-scan picks them up and leaks unused
+   utilities into the bundle. Exclude them (path relative to this stylesheet). */
+@source not '../docs';
 @plugin '@tailwindcss/typography';
 @plugin 'daisyui' {
 	themes:
@@ -211,6 +215,23 @@
 	color-scheme: dark;
 }
 
+/* =============================================================
+   F2 — additions for the component-primitive layer (ADDITIVE).
+   New tokens only; nothing F1 declared is re-pointed, so no existing
+   component changes. The former daisy utilities stay live until F3.
+   ============================================================= */
+@theme {
+	/* 12px card radius. F1 deferred `--radius-md` (Tailwind's live `rounded-md`
+	   is 6px and one existing component uses it), so expose it under a fresh
+	   name the primitives use. F3 aliases this to `--radius-md`. */
+	--radius-card: 12px;
+
+	/* The design's mono stack. F1 deferred `--font-mono` (Tailwind's live
+	   `font-mono`, one usage) — same reasoning: give the primitives their own
+	   name instead of repainting that usage. */
+	--font-brand-mono: 'Azeret Mono', ui-monospace, 'SFMono-Regular', monospace;
+}
+
 /* ------------------ self-hosted fonts ------------------ */
 /* Fraunces + Commissioner are variable (wght 100–900); one file covers the
    weights the type scale uses. Azeret Mono 500 is a static instance. */
@@ -247,6 +268,16 @@
 
 .tippy-box[data-theme~='daisy'] {
 	@apply bg-base-100 text-base-content rounded-lg shadow-md;
+}
+
+/* F2: the new ink tooltip theme used by `ui/Tooltip.svelte`. Additive — the
+   `daisy` theme above is untouched, so every existing tippy instance keeps the
+   contract it has today. Sourced from the F1 tokens. */
+.tippy-box[data-theme~='ink'] {
+	@apply border-ink bg-surface-lowest text-on-surface font-body rounded-base shadow-ink-sm border-2;
+}
+.tippy-box[data-theme~='ink'] .tippy-content {
+	@apply p-gutter-sm text-body-md;
 }
 
 .icon {
