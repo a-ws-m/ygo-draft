@@ -1,9 +1,14 @@
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.ts';
-import { cubeUpvotes, publicCubes } from '#lib/server/db/schema.ts';
+import { cubeFavourites, cubeUpvotes, publicCubes } from '#lib/server/db/schema.ts';
 import { fail } from '#lib/server/api.ts';
 import { isDisplayNameAllowed } from '#lib/server/profanity.ts';
-import { launchCountSql, toPublicCube, upvoteCountSql } from '#lib/server/cubes.ts';
+import {
+	launchCountSql,
+	prepareCubeContent,
+	toPublicCube,
+	upvoteCountSql
+} from '#lib/server/cubes.ts';
 import type { CubePatch } from '#lib/api/types.ts';
 
 export const prerender = false;
@@ -11,7 +16,7 @@ export const prerender = false;
 const NAME_MAX = 80;
 const DESC_MAX = 2000;
 
-/** Public detail: cube + all-time counts + the caller's upvote state. */
+/** Public detail: cube + all-time counts + the caller's upvote/favourite state. */
 export const GET = async ({ params, locals }) => {
 	const db = getDb();
 	const [cube] = await db
@@ -38,20 +43,32 @@ export const GET = async ({ params, locals }) => {
 	if (!cube || cube.status === 'removed') return fail(404, 'Cube not found');
 
 	let hasUpvoted = false;
+	let hasFavourited = false;
 	if (locals.user) {
 		const [vote] = await db
 			.select({ cubeId: cubeUpvotes.cubeId })
 			.from(cubeUpvotes)
 			.where(and(eq(cubeUpvotes.cubeId, params.id), eq(cubeUpvotes.userId, locals.user.id)));
 		hasUpvoted = !!vote;
+
+		const [favourite] = await db
+			.select({ cubeId: cubeFavourites.cubeId })
+			.from(cubeFavourites)
+			.where(and(eq(cubeFavourites.cubeId, params.id), eq(cubeFavourites.userId, locals.user.id)));
+		hasFavourited = !!favourite;
 	}
 
 	return Response.json({
-		cube: { ...toPublicCube(cube, cube), cards: cube.cards, has_upvoted: hasUpvoted }
+		cube: {
+			...toPublicCube(cube, cube),
+			cards: cube.cards,
+			has_upvoted: hasUpvoted,
+			has_favourited: hasFavourited
+		}
 	});
 };
 
-/** Author-only edit of name/description/visibility; obscenity re-checked. */
+/** Author-only edit of name/description/visibility and/or the card list. */
 export const PATCH = async ({ params, request, locals }) => {
 	if (!locals.user) return fail(401, 'Unauthorized');
 
@@ -89,6 +106,28 @@ export const PATCH = async ({ params, request, locals }) => {
 		set.visibility = body.visibility;
 		touched = true;
 	}
+	if (body.cards !== undefined) {
+		// Same validation + content hash + aggregates as publish; the duplicate
+		// check excludes this cube so it doesn't flag itself.
+		const prepared = await prepareCubeContent(db, body.cards, {
+			excludeId: params.id,
+			allowDuplicate: body.allowDuplicate === true
+		});
+		if (prepared.kind === 'error') return fail(400, prepared.error);
+		if (prepared.kind === 'duplicate')
+			return Response.json(
+				{ error: 'An identical cube already exists', existingCube: prepared.existingCube },
+				{ status: 409 }
+			);
+		set.cards = prepared.content.cards;
+		set.cardCount = prepared.content.cardCount;
+		set.cardsHash = prepared.content.cardsHash;
+		set.cardIdMin = prepared.content.cardIdMin;
+		set.cardIdMax = prepared.content.cardIdMax;
+		set.tcgDateMin = prepared.content.tcgDateMin;
+		set.tcgDateMax = prepared.content.tcgDateMax;
+		touched = true;
+	}
 	if (!touched) return fail(400, 'No cube fields to update');
 
 	await db.update(publicCubes).set(set).where(eq(publicCubes.id, params.id));
@@ -119,8 +158,18 @@ export const PATCH = async ({ params, request, locals }) => {
 		.from(cubeUpvotes)
 		.where(and(eq(cubeUpvotes.cubeId, params.id), eq(cubeUpvotes.userId, locals.user.id)));
 
+	const [favourite] = await db
+		.select({ cubeId: cubeFavourites.cubeId })
+		.from(cubeFavourites)
+		.where(and(eq(cubeFavourites.cubeId, params.id), eq(cubeFavourites.userId, locals.user.id)));
+
 	return Response.json({
-		cube: { ...toPublicCube(updated, updated), cards: updated.cards, has_upvoted: !!vote }
+		cube: {
+			...toPublicCube(updated, updated),
+			cards: updated.cards,
+			has_upvoted: !!vote,
+			has_favourited: !!favourite
+		}
 	});
 };
 

@@ -116,12 +116,17 @@ export type CubeStatus = 'published' | 'removed';
 export type CubeSort = 'upvotes' | 'uses' | 'recent';
 export type CubeWindow = 'all' | '7d' | '30d';
 
-/** `POST /api/cubes` body. `visibility` defaults to `unlisted`; `cards` is the draft cube shape. */
+/**
+ * `POST /api/cubes` body. `visibility` defaults to `unlisted`; `cards` is the
+ * draft cube shape. Set `allowDuplicate: true` to publish despite an identical
+ * public cube (otherwise the server answers `409` with `existingCube`).
+ */
 export interface CreateCubeRequest {
 	name: string;
 	description?: string;
 	visibility?: CubeVisibility;
 	cards: CubeInput[];
+	allowDuplicate?: boolean;
 }
 
 /** `PATCH /api/cubes/:id` body — send only the fields being changed. */
@@ -129,6 +134,15 @@ export interface CubePatch {
 	name?: string;
 	description?: string;
 	visibility?: CubeVisibility;
+	/** Replace the card list (re-validated + re-hashed like publish). */
+	cards?: CubeInput[];
+	allowDuplicate?: boolean;
+}
+
+/** `409` body from publish / card-list update when an identical cube exists. */
+export interface DuplicateCubeResponse {
+	error: string;
+	existingCube: { id: string; name: string };
 }
 
 /** A cube in `GET /api/cubes` (no card blob) — counts are windowed per the request. */
@@ -153,6 +167,7 @@ export interface PublicCubeRow {
 export interface PublicCubeDetail extends PublicCubeRow {
 	cards: CubeInput[];
 	has_upvoted: boolean;
+	has_favourited: boolean;
 }
 
 export interface CubeListResponse {
@@ -166,4 +181,9 @@ export interface CubeDetailResponse {
 export interface UpvoteResponse {
 	upvoted: boolean;
 	count: number;
+}
+
+/** `POST /api/cubes/:id/favourite` response — private, so no count. */
+export interface FavouriteResponse {
+	favourited: boolean;
 }

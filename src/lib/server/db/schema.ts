@@ -135,6 +135,20 @@ export const publicCubes = sqliteTable(
 		status: text('status').default('published').notNull(), // 'published' | 'removed'
 		cardCount: integer('card_count'),
 		cards: text('cards', { mode: 'json' }).$type<CubeCard[]>().notNull(),
+		// Deterministic sha-256 of the sorted card list (see `cardsHash` in
+		// `src/lib/server/cubes.ts`) — powers duplicate detection. Nullable: rows
+		// published before this column exists have no hash.
+		cardsHash: text('cards_hash'),
+		// Range aggregates for the indexed card-id / TCG-release-date search
+		// filters (PLAN F5-7), written from the card list at publish/update so a
+		// range filter is a comparison, never a blob scan. `card_id_min/max` span
+		// the cube's card ids. `tcg_date_min/max` (ISO `YYYY-MM-DD`, so lexical
+		// order is chronological) are NULL when **any** card lacks `api_data.tcg_date`
+		// — such a cube is excluded from date-range filters (see `cubeAggregates`).
+		cardIdMin: integer('card_id_min'),
+		cardIdMax: integer('card_id_max'),
+		tcgDateMin: text('tcg_date_min'),
+		tcgDateMax: text('tcg_date_max'),
 		isFeatured: integer('is_featured', { mode: 'boolean' }).default(false).notNull(),
 		createdAt: integer('created_at', { mode: 'timestamp' })
 			.default(sql`(unixepoch())`)
@@ -144,7 +158,12 @@ export const publicCubes = sqliteTable(
 			.$onUpdate(() => /* @__PURE__ */ new Date())
 			.notNull()
 	},
-	(t) => [index('public_cubes_author_idx').on(t.authorId, t.createdAt)]
+	(t) => [
+		index('public_cubes_author_idx').on(t.authorId, t.createdAt),
+		index('public_cubes_cards_hash_idx').on(t.cardsHash),
+		index('public_cubes_card_id_range_idx').on(t.cardIdMin, t.cardIdMax),
+		index('public_cubes_tcg_date_range_idx').on(t.tcgDateMin, t.tcgDateMax)
+	]
 );
 
 /**
@@ -167,6 +186,31 @@ export const cubeUpvotes = sqliteTable(
 	(t) => [
 		primaryKey({ columns: [t.cubeId, t.userId] }),
 		index('cube_upvotes_cube_idx').on(t.cubeId, t.createdAt)
+	]
+);
+
+/**
+ * One row per favourite — like `cube_upvotes`, the row IS the state (PK
+ * `(cube_id, user_id)`), so a toggle is an insert/delete. Favourites are
+ * **private**: there is no public count, so the index serves only the owner's
+ * `?favourites=1` list.
+ */
+export const cubeFavourites = sqliteTable(
+	'cube_favourites',
+	{
+		cubeId: text('cube_id')
+			.notNull()
+			.references(() => publicCubes.id, { onDelete: 'cascade' }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.default(sql`(unixepoch())`)
+			.notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.cubeId, t.userId] }),
+		index('cube_favourites_cube_idx').on(t.cubeId, t.createdAt)
 	]
 );
 

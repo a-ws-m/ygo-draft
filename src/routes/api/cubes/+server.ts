@@ -1,13 +1,16 @@
-import { and, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, eq, gte, like, lte, or, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.ts';
-import { cards, publicCubes, type CubeCard } from '#lib/server/db/schema.ts';
+import { publicCubes } from '#lib/server/db/schema.ts';
 import { fail } from '#lib/server/api.ts';
 import { canPublish } from '#lib/server/cubes-guard.ts';
 import { isDisplayNameAllowed } from '#lib/server/profanity.ts';
 import {
 	CUBE_SORTS,
 	CUBE_WINDOWS,
+	containsAllCardsSql,
+	hasArchetypeSql,
 	launchCountSql,
+	prepareCubeContent,
 	toPublicCube,
 	upvoteCountSql,
 	windowCutoff,
@@ -20,12 +23,17 @@ export const prerender = false;
 
 const NAME_MAX = 80;
 const DESC_MAX = 2000;
-const MAX_CARDS = 15000; // mirrors the draft pool ceiling
-const ID_CHUNK = 100; // D1 caps a statement at 100 bound params
 const LIST_LIMIT = 200;
 // Per-account publish quota (F7): a total cap plus a daily rate.
 const MAX_PUBLISHED = 20;
 const MAX_PUBLISHED_PER_DAY = 3;
+// Search param bounds. D1 rejects a LIKE pattern over 50 bytes, so the `q` term
+// is clamped to 40 (the `%…%` pattern adds one byte per side). `cards` stays well
+// under D1's 100-bound-param statement cap.
+const MAX_Q_BYTES = 40;
+const MAX_SEARCH_CARDS = 50;
+const MAX_ARCHETYPE = 100;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Publish a cube to the public library. Verified accounts only. */
 export const POST = async ({ request, locals }) => {
@@ -50,35 +58,20 @@ export const POST = async ({ request, locals }) => {
 	if (visibility !== 'public' && visibility !== 'unlisted')
 		return fail(400, "visibility must be 'public' or 'unlisted'");
 
-	const input = body.cards;
-	if (!Array.isArray(input) || input.length === 0)
-		return fail(400, 'cards must be a non-empty array');
-	if (input.length > MAX_CARDS) return fail(400, `cards must contain at most ${MAX_CARDS} entries`);
-	const indexes = new Set<number>();
-	const cubeCards: CubeCard[] = [];
-	for (const c of input) {
-		if (!Number.isInteger(c.card_id) || c.card_id <= 0)
-			return fail(400, 'Each card needs an integer card_id > 0');
-		if (!Number.isInteger(c.index)) return fail(400, 'Each card needs an integer index');
-		if (indexes.has(c.index)) return fail(400, 'Card indexes must be unique');
-		indexes.add(c.index);
-		cubeCards.push({ card_id: c.card_id, index: c.index, custom_rarity: c.custom_rarity ?? null });
-	}
-
 	const db = getDb();
 
-	// Every card_id must exist; chunked to stay under D1's 100-param cap.
-	const cardIds = [...new Set(cubeCards.map((c) => c.card_id))];
-	const known = new Set<number>();
-	for (let i = 0; i < cardIds.length; i += ID_CHUNK) {
-		const rows = await db
-			.select({ id: cards.id })
-			.from(cards)
-			.where(inArray(cards.id, cardIds.slice(i, i + ID_CHUNK)));
-		for (const r of rows) known.add(r.id);
-	}
-	const unknown = cardIds.find((id) => !known.has(id));
-	if (unknown !== undefined) return fail(400, `card_id ${unknown} does not exist`);
+	// Validate the card list, compute the content hash + range aggregates, and
+	// check for an identical published+public cube (warn-and-allow via
+	// `allowDuplicate`). All shared with the card-list PATCH.
+	const prepared = await prepareCubeContent(db, body.cards, {
+		allowDuplicate: body.allowDuplicate === true
+	});
+	if (prepared.kind === 'error') return fail(400, prepared.error);
+	if (prepared.kind === 'duplicate')
+		return Response.json(
+			{ error: 'An identical cube already exists', existingCube: prepared.existingCube },
+			{ status: 409 }
+		);
 
 	// Per-account quota: total published cap, then the daily publish rate.
 	const [total] = await db
@@ -112,8 +105,7 @@ export const POST = async ({ request, locals }) => {
 		authorHandle: locals.user.handle ?? null,
 		visibility,
 		status: 'published',
-		cardCount: cubeCards.length,
-		cards: cubeCards
+		...prepared.content
 	});
 
 	return Response.json({ id }, { status: 201 });
@@ -122,7 +114,11 @@ export const POST = async ({ request, locals }) => {
 /**
  * Public list. Sort/window are whitelisted (defaults `upvotes`/`30d`); counts are
  * windowed correlated sub-selects. `mine=1` returns the caller's own cubes
- * (unlisted + removed included) and requires a session.
+ * (unlisted + removed included); `favourites=1` returns the caller's favourites —
+ * both require a session. Search params (all optional, all validated):
+ * `q` (name/description LIKE), `cards` (comma ids → cubes containing all),
+ * `archetype`, `card_id_min`/`card_id_max` and `tcg_date_min`/`tcg_date_max`
+ * (cubes whose cards all fall in the range, via the publish-time aggregates).
  */
 export const GET = async ({ url, locals }) => {
 	const sortParam = url.searchParams.get('sort') ?? 'upvotes';
@@ -134,7 +130,72 @@ export const GET = async ({ url, locals }) => {
 		? (windowParam as CubeWindow)
 		: '30d';
 	const mine = url.searchParams.get('mine') === '1';
-	if (mine && !locals.user) return fail(401, 'Unauthorized');
+	const favourites = url.searchParams.get('favourites') === '1';
+	if ((mine || favourites) && !locals.user) return fail(401, 'Unauthorized');
+
+	const conditions: SQL[] = [];
+	if (mine) {
+		conditions.push(eq(publicCubes.authorId, locals.user!.id));
+	} else {
+		conditions.push(eq(publicCubes.status, 'published'), eq(publicCubes.visibility, 'public'));
+	}
+	if (favourites) {
+		conditions.push(
+			sql`exists (select 1 from cube_favourites f where f.cube_id = ${publicCubes.id} and f.user_id = ${locals.user!.id})`
+		);
+	}
+
+	const q = (url.searchParams.get('q') ?? '').trim();
+	if (q) {
+		let term = q;
+		while (new TextEncoder().encode(term).length > MAX_Q_BYTES) term = term.slice(0, -1);
+		const pattern = `%${term}%`;
+		conditions.push(or(like(publicCubes.name, pattern), like(publicCubes.description, pattern))!);
+	}
+
+	const cardsParam = (url.searchParams.get('cards') ?? '').trim();
+	if (cardsParam) {
+		const ids = cardsParam.split(',').map((s) => Number(s.trim()));
+		if (
+			ids.length === 0 ||
+			ids.length > MAX_SEARCH_CARDS ||
+			ids.some((n) => !Number.isInteger(n) || n <= 0)
+		)
+			return fail(400, `cards must be 1..${MAX_SEARCH_CARDS} comma-separated positive card ids`);
+		conditions.push(containsAllCardsSql(ids));
+	}
+
+	const archetype = (url.searchParams.get('archetype') ?? '').trim();
+	if (archetype) {
+		if (archetype.length > MAX_ARCHETYPE)
+			return fail(400, `archetype must be at most ${MAX_ARCHETYPE} characters`);
+		conditions.push(hasArchetypeSql(archetype));
+	}
+
+	const cardIdMin = url.searchParams.get('card_id_min');
+	if (cardIdMin !== null) {
+		const n = Number(cardIdMin);
+		if (!Number.isInteger(n) || n < 0)
+			return fail(400, 'card_id_min must be a non-negative integer');
+		conditions.push(gte(publicCubes.cardIdMin, n));
+	}
+	const cardIdMax = url.searchParams.get('card_id_max');
+	if (cardIdMax !== null) {
+		const n = Number(cardIdMax);
+		if (!Number.isInteger(n) || n < 0)
+			return fail(400, 'card_id_max must be a non-negative integer');
+		conditions.push(lte(publicCubes.cardIdMax, n));
+	}
+	const tcgDateMin = url.searchParams.get('tcg_date_min');
+	if (tcgDateMin !== null) {
+		if (!DATE_RE.test(tcgDateMin)) return fail(400, 'tcg_date_min must be YYYY-MM-DD');
+		conditions.push(gte(publicCubes.tcgDateMin, tcgDateMin));
+	}
+	const tcgDateMax = url.searchParams.get('tcg_date_max');
+	if (tcgDateMax !== null) {
+		if (!DATE_RE.test(tcgDateMax)) return fail(400, 'tcg_date_max must be YYYY-MM-DD');
+		conditions.push(lte(publicCubes.tcgDateMax, tcgDateMax));
+	}
 
 	const db = getDb();
 	const cutoff = windowCutoff(window);
@@ -142,10 +203,6 @@ export const GET = async ({ url, locals }) => {
 	const uses = launchCountSql(cutoff);
 	const orderCol =
 		sort === 'uses' ? uses : sort === 'recent' ? sql`${publicCubes.createdAt}` : upvotes;
-
-	const where = mine
-		? eq(publicCubes.authorId, locals.user!.id)
-		: and(eq(publicCubes.status, 'published'), eq(publicCubes.visibility, 'public'));
 
 	const rows = await db
 		.select({
@@ -165,7 +222,7 @@ export const GET = async ({ url, locals }) => {
 			uses
 		})
 		.from(publicCubes)
-		.where(where)
+		.where(and(...conditions))
 		.orderBy(sql`is_featured desc`, sql`${orderCol} desc`, sql`created_at desc`)
 		.limit(LIST_LIMIT);
 
