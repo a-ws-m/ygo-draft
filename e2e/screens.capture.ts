@@ -7,11 +7,11 @@
  * so `pnpm test:e2e` stays at its 12 tests. Writes PNGs to the gitignored
  * `e2e/__screens__/`.
  *
- * Theming mirrors the app: `ThemeChanger` writes daisyUI's `data-theme` name
- * (`fantasy` light / `dracula` dark) onto `document.documentElement` and persists
- * the choice in `localStorage.storedUseDark`. We set both the same way, so the
- * capture needs no app-side hook (and no reliance on CSS class names — waits use
- * the app's `data-testid` contract).
+ * Theming mirrors the app: `ThemeChanger` toggles the `.dark` class on
+ * `document.documentElement` (the F1 tokens key off it) and persists the choice
+ * in `localStorage.storedUseDark`. We set both the same way, so the capture
+ * needs no app-side hook (and no reliance on CSS class names for waits — waits
+ * use the app's `data-testid` contract).
  */
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -27,17 +27,17 @@ const fileFor = (screen: string, dark: boolean, testInfo: TestInfo) =>
 		`${screen}-${dark ? 'dark' : 'light'}${testInfo.project.name === 'mobile' ? '-mobile' : ''}.png`
 	);
 
-/** Apply the app's theme mechanism (daisyUI theme name + persisted flag). */
+/** Apply the app's theme mechanism (`.dark` class + persisted flag). */
 async function setTheme(page: Page, dark: boolean) {
 	await page.evaluate((d) => {
 		try {
 			localStorage.setItem('storedUseDark', String(d));
 		} catch {
-			// storage can be unavailable in rare contexts; the attribute alone suffices
+			// storage can be unavailable in rare contexts; the class alone suffices
 		}
-		document.documentElement.setAttribute('data-theme', d ? 'dracula' : 'fantasy');
+		document.documentElement.classList.toggle('dark', d);
 	}, dark);
-	// Wait two frames so the attribute-driven CSS has definitely applied.
+	// Wait two frames so the class-driven CSS has definitely applied.
 	await page.evaluate(
 		() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
 	);

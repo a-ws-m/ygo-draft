@@ -4,23 +4,13 @@
    utilities into the bundle. Exclude them (path relative to this stylesheet). */
 @source not '../docs';
 @plugin '@tailwindcss/typography';
-@plugin 'daisyui' {
-	themes:
-		fantasy --default,
-		dracula --prefersdark;
-	base: true;
-	styled: true;
-	utils: true;
-}
 
-/* Tailwind's `dark:` variant follows the `.dark` class the app already toggles
-   (ThemeChanger), NOT daisyUI's `data-theme`. daisyUI is left untouched. */
+/* Tailwind's `dark:` variant follows the `.dark` class the app toggles
+   (ThemeChanger), not any `data-theme`. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* =============================================================
-   F1 — DraftTable design tokens (ADDITIVE).
-   Defined here but not yet applied to any component; the app must
-   still render exactly as before while daisyUI remains in charge.
+   F1 — DraftTable design tokens.
    ============================================================= */
 
 /* ---- static brand tokens (theme-independent) ---- */
@@ -30,9 +20,7 @@
 
 	--font-display: 'Fraunces', ui-serif, Georgia, serif;
 	--font-body: 'Commissioner', ui-sans-serif, system-ui, sans-serif;
-	/* `--font-mono` is deliberately NOT overridden in F1: Tailwind's `font-mono`
-	   utility is live (one usage) and repointing it to Azeret Mono would change
-	   pixels. The design's mono stack is applied to `--font-mono` in F2. */
+	--font-mono: 'Azeret Mono', ui-monospace, 'SFMono-Regular', monospace;
 
 	/* type scale from the doc's YAML */
 	--text-display-lg: 52px;
@@ -96,8 +84,8 @@
 	   is exposed as `rounded-base`. */
 	--radius-sm: 4px; /* rounded-sm — same 4px as Tailwind's default */
 	--radius-base: 8px; /* rounded-base (was bare `rounded`) */
-	/* `--radius-md` (12px) / `--radius-lg` (16px) are deferred to F2: Tailwind's
-	   live `rounded-md` (6px) / `rounded-lg` (8px) would visibly change now. */
+	--radius-md: 12px; /* rounded-md — the 12px card radius */
+	--radius-lg: 16px; /* rounded-lg */
 	--radius-full: 9999px; /* renders identically to Tailwind's existing pill */
 
 	/* the "Card-Edge" flat offset shadows — zero blur, hard ink */
@@ -115,13 +103,7 @@
 
 /* ---- semantic, theme-swappable tokens ----
    Mapped through `@theme inline` so utilities resolve `var(--…)`, which the
-   `.dark` block below overrides — one class flip re-themes everything.
-   NOTE: `--color-primary`, `--color-secondary` and `--color-error` are
-   intentionally NOT mapped here in F1: daisyUI already owns those utility
-   names (`text-primary`, `text-error`, `ring-primary`, …) and mapping them to
-   the new palette would repaint live pixels. Their values are still declared
-   as `:root`/`.dark` custom properties below; the utility mapping lands in F2
-   once daisyUI is removed. */
+   `.dark` block below overrides — one class flip re-themes everything. */
 @theme inline {
 	--color-background: var(--surface);
 	--color-surface: var(--surface);
@@ -135,9 +117,11 @@
 	--color-on-surface-variant: var(--on-surface-variant);
 	--color-outline: var(--outline);
 	--color-outline-variant: var(--outline-variant);
+	--color-primary: var(--primary);
 	--color-on-primary: var(--on-primary);
 	--color-primary-container: var(--primary-container);
 	--color-on-primary-container: var(--on-primary-container);
+	--color-secondary: var(--secondary);
 	--color-on-secondary: var(--on-secondary);
 	--color-secondary-container: var(--secondary-container);
 	--color-on-secondary-container: var(--on-secondary-container);
@@ -145,6 +129,7 @@
 	--color-on-tertiary: var(--on-tertiary);
 	--color-tertiary-container: var(--tertiary-container);
 	--color-on-tertiary-container: var(--on-tertiary-container);
+	--color-error: var(--error);
 	--color-on-error: var(--on-error);
 	--color-error-container: var(--error-container);
 	--color-on-error-container: var(--on-error-container);
@@ -216,20 +201,16 @@
 }
 
 /* =============================================================
-   F2 — additions for the component-primitive layer (ADDITIVE).
-   New tokens only; nothing F1 declared is re-pointed, so no existing
-   component changes. The former daisy utilities stay live until F3.
+   F2 — additions for the component-primitive layer.
    ============================================================= */
 @theme {
-	/* 12px card radius. F1 deferred `--radius-md` (Tailwind's live `rounded-md`
-	   is 6px and one existing component uses it), so expose it under a fresh
-	   name the primitives use. F3 aliases this to `--radius-md`. */
-	--radius-card: 12px;
+	/* 12px card radius, named for the primitives. Points at the F1
+	   `--radius-md` (12px) rather than restating the value. */
+	--radius-card: var(--radius-md);
 
-	/* The design's mono stack. F1 deferred `--font-mono` (Tailwind's live
-	   `font-mono`, one usage) — same reasoning: give the primitives their own
-	   name instead of repainting that usage. */
-	--font-brand-mono: 'Azeret Mono', ui-monospace, 'SFMono-Regular', monospace;
+	/* The design's mono stack, named for the primitives; the same stack as
+	   the F1 `--font-mono`. */
+	--font-brand-mono: var(--font-mono);
 }
 
 /* ------------------ self-hosted fonts ------------------ */
@@ -266,20 +247,54 @@
 		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-.tippy-box[data-theme~='daisy'] {
-	@apply bg-base-100 text-base-content rounded-lg shadow-md;
+/* =============================================================
+   F3 — base layer.
+   The removed component plugin supplied the page background/
+   foreground from its `--color-base-*` palette and a generic
+   font-family. This reproduces that from the F1 tokens so the
+   app's base surface and typography stand on their own.
+   Base only — no component styles.
+   ============================================================= */
+@layer base {
+	html {
+		font-family: var(--font-body);
+		background-color: var(--surface);
+		color: var(--on-surface);
+		-webkit-tap-highlight-color: transparent;
+		scrollbar-color: color-mix(in oklch, currentColor 35%, transparent) transparent;
+	}
+	body {
+		background-color: var(--surface);
+		color: var(--on-surface);
+	}
+	/* Editorial display face on headings. Any explicit `font-body` /
+	   `font-display` utility still wins (utilities layer). */
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6 {
+		font-family: var(--font-display);
+	}
+	table {
+		font-variant-numeric: tabular-nums;
+	}
+	:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 2px;
+	}
+	::selection {
+		background-color: var(--secondary-container);
+		color: var(--on-secondary-container);
+	}
 }
 
-/* F2: the new ink tooltip theme used by `ui/Tooltip.svelte`. Additive — the
-   `daisy` theme above is untouched, so every existing tippy instance keeps the
-   contract it has today. Sourced from the F1 tokens. */
+/* The tippy `ink` theme used by `ui/Tooltip.svelte` and every in-app tippy
+   instance. Sourced from the F1 tokens. */
 .tippy-box[data-theme~='ink'] {
 	@apply border-ink bg-surface-lowest text-on-surface font-body rounded-base shadow-ink-sm border-2;
 }
 .tippy-box[data-theme~='ink'] .tippy-content {
 	@apply p-gutter-sm text-body-md;
-}
-
-.icon {
-	@apply inline-block align-middle;
 }

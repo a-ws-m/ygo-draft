@@ -7,15 +7,8 @@
 		themeStore.useDarkMode = !themeStore.useDarkMode;
 		window.localStorage.setItem('storedUseDark', String(themeStore.useDarkMode));
 		document.documentElement.classList.toggle('dark', themeStore.useDarkMode);
-	}
-
-	$effect(() => {
-		document.documentElement.setAttribute(
-			'data-theme',
-			themeStore.useDarkMode ? 'dracula' : 'fantasy'
-		);
 		setContentColors();
-	});
+	}
 </script>
 
 <label class="gap-gutter-sm p-gutter-sm flex cursor-pointer items-center select-none">
