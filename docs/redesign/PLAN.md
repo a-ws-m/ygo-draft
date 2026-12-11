@@ -222,3 +222,10 @@ UI notes: the builder is a **client-side working set** (search-add, import, remo
 - **archetype** (from the card data's `archetype` field).
 
 Implementation note: the `cards` **JSON blob stays the source of truth** for a cube's contents, but searching _by card_ against a blob is an unindexed `LIKE` scan. The clean answer is a derived **`public_cube_cards(cube_id, card_id)`** (plus optional archetype) index table written from the blob at publish/update — it powers card/archetype search while the blob stays authoritative. Decide at build time; a blob `LIKE` is also fine at a few thousand cubes.
+
+**Range filters (owner, added 2026-12-11).** The public search must also support:
+
+- **card-number (card id) ranges** — cubes whose cards fall within a given id range;
+- **card release-date ranges** — cubes containing cards released only between two dates (from the card data's `tcg_date`).
+
+Implementation: compute per-cube aggregates at publish/update and store them on `public_cubes` — `card_id_min`, `card_id_max`, `tcg_date_min`, `tcg_date_max` — so range filters are indexed comparisons and never scan the blob. Cards with no `tcg_date` (OCG-only/unreleased) need an explicit, documented rule. The derived `public_cube_cards(cube_id, card_id)` table (if built) also answers membership; the blob stays the source of truth.
