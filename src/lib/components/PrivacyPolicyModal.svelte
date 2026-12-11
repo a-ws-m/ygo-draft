@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
+	import IconButton from '#lib/ui/IconButton.svelte';
 
 	// Define the onClose prop
 	let { onClose }: { onClose: () => void } = $props();
@@ -25,26 +26,30 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <div
-	class="modal modal-open modal-bottom sm:modal-middle"
+	class="bg-ink/40 p-gutter-md fixed inset-0 z-50 flex items-end justify-center backdrop-blur-sm sm:items-center"
 	onclick={handleBackdropClick}
 	onkeydown={(e) => e.key === 'Enter' && handleBackdropClick(e)}
 	role="dialog"
 	aria-modal="true"
 	tabindex="-1"
 >
-	<div class="modal-box relative max-h-[90vh] max-w-3xl overflow-y-auto">
-		<button
-			class="btn btn-sm btn-circle btn-ghost absolute top-2 right-2"
+	<div
+		class="rounded-card border-ink bg-surface-lowest p-gutter-lg shadow-ink-lg relative max-h-[90vh] w-full max-w-2xl overflow-y-auto border-2"
+	>
+		<IconButton
+			icon="x"
+			label="Close"
+			size="sm"
+			class="top-gutter-sm right-gutter-sm absolute"
 			onclick={closeModal}
-			aria-label="Close"
-		>
-			<Icon name="x" size="16" />
-		</button>
+		/>
 
-		<div class="pr-6">
-			<h2 class="mb-4 text-2xl font-bold">Privacy Policy</h2>
+		<div class="pr-gutter-lg">
+			<h2 class="mb-gutter-md font-display text-headline-md text-on-surface">Privacy Policy</h2>
 
-			<div class="prose prose-sm text-base-content max-w-none">
+			<div
+				class="prose prose-sm prose-headings:font-display prose-headings:text-on-surface prose-p:text-on-surface-variant prose-li:text-on-surface-variant prose-strong:text-on-surface prose-a:text-[var(--primary)] max-w-none"
+			>
 				<p>
 					Your privacy is important to us. This policy outlines what information we collect and how
 					we use it.
@@ -61,20 +66,20 @@
 					We only use your email address for account identification. We do <strong>not:</strong>
 				</p>
 				<ul class="list-none space-y-2 pl-0">
-					<li class="text-error flex items-center">
-						<span class="text-error mr-2 flex-shrink-0" aria-hidden="true">
+					<li class="flex items-center text-[var(--error)]">
+						<span class="mr-2 flex-shrink-0 text-[var(--error)]" aria-hidden="true">
 							<Icon name="x" size="16" />
 						</span>
 						<span>Send marketing emails</span>
 					</li>
-					<li class="text-error flex items-center">
-						<span class="text-error mr-2 flex-shrink-0" aria-hidden="true">
+					<li class="flex items-center text-[var(--error)]">
+						<span class="mr-2 flex-shrink-0 text-[var(--error)]" aria-hidden="true">
 							<Icon name="x" size="16" />
 						</span>
 						<span>Share your information with third parties</span>
 					</li>
-					<li class="text-error flex items-center">
-						<span class="text-error mr-2 flex-shrink-0" aria-hidden="true">
+					<li class="flex items-center text-[var(--error)]">
+						<span class="mr-2 flex-shrink-0 text-[var(--error)]" aria-hidden="true">
 							<Icon name="x" size="16" />
 						</span>
 						<span>Use your data for analytics beyond basic usage metrics</span>
@@ -97,7 +102,7 @@
 						href="https://www.cloudflare.com/privacypolicy/"
 						target="_blank"
 						rel="noopener noreferrer"
-						class="link link-primary"
+						class="text-[var(--primary)]"
 					>
 						here
 					</a>.
@@ -116,7 +121,7 @@
 						href="https://github.com/a-ws-m/ygo-draft/issues"
 						target="_blank"
 						rel="noopener noreferrer"
-						class="link link-primary"
+						class="text-[var(--primary)]"
 					>
 						GitHub repository
 					</a>.

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Field from '#lib/ui/Field.svelte';
+	import Select from '#lib/ui/Select.svelte';
 	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
 	import { Chart, ArcElement, Tooltip, Legend, DoughnutController } from 'chart.js';
 	import chroma from 'chroma-js';
@@ -629,53 +631,47 @@
 	});
 </script>
 
-<div class="collapse-arrow bg-base-300 rounded-box collapse w-full">
-	<input type="checkbox" class="peer" />
-	<div class="collapse-title flex items-center justify-center gap-2 font-medium">
-		<span class="flex items-center gap-1">
-			<Icon name="pie-chart" size="18" />
-			Card Distribution Graph
-		</span>
-	</div>
-	<div class="collapse-content">
-		<div class="card-distribution w-full rounded-lg p-4">
+<div
+	class="group rounded-card border-outline-variant bg-surface-low ease-surface-enter grid grid-rows-[auto_0fr] overflow-hidden border transition-[grid-template-rows] duration-200 has-[input:checked]:grid-rows-[auto_1fr]"
+>
+	<label class="relative col-start-1 row-start-1 block cursor-pointer">
+		<input type="checkbox" class="sr-only" />
+		<div
+			class="gap-gutter-sm p-gutter-md text-on-surface flex items-center justify-center font-medium"
+		>
+			<span class="gap-gutter-xs flex items-center">
+				<Icon name="pie-chart" size="18" />
+				Card Distribution Graph
+			</span>
+			<Icon
+				name="arrow-down"
+				size="16"
+				class="ease-surface-enter transition-transform duration-200 group-has-[input:checked]:rotate-180"
+			/>
+		</div>
+	</label>
+	<div class="col-start-1 row-start-2 min-h-0 overflow-hidden">
+		<div class="gap-gutter-md p-gutter-md flex flex-col pt-0">
 			<!-- Chart Title with Property Selector -->
 			{#if chartProperties && chartProperties.length > 0}
-				<div class="chart-title mb-4 text-center">
-					<fieldset class="fieldset">
-						<span class="label">View by</span>
-						<select bind:value={selectedProperty} class="select select-lg h-full w-full">
+				<div class="text-center">
+					<Field label="View by">
+						<Select bind:value={selectedProperty}>
 							{#each chartProperties as option (option.value)}
 								<option value={option.value}>{option.label}</option>
 							{/each}
-						</select>
-					</fieldset>
+						</Select>
+					</Field>
 				</div>
 			{:else}
-				<div class="chart-title mb-4 text-center">
-					<span class="font-bold">{title}</span>
-				</div>
+				<div class="font-display text-title-md text-on-surface text-center">{title}</div>
 			{/if}
 
-			<div class="chart-layout flex flex-col gap-6">
-				<div class="chart-wrapper flex items-center justify-center">
-					<div class="chart-container aspect-square w-full max-w-md">
-						<canvas bind:this={chartCanvas}></canvas>
-					</div>
+			<div class="flex flex-col items-center justify-center">
+				<div class="relative aspect-square w-full max-w-md">
+					<canvas bind:this={chartCanvas}></canvas>
 				</div>
 			</div>
 		</div>
 	</div>
 </div>
-
-<style>
-	.card-distribution {
-		width: 100%;
-		display: flex;
-		flex-direction: column;
-	}
-
-	.chart-container {
-		position: relative;
-	}
-</style>

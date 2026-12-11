@@ -39,7 +39,16 @@
 		onclose?.();
 	}
 	function onKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape' && open) close();
+		if (event.key === 'Escape' && open) {
+			// Consume it so the window-level fallback below cannot fire twice.
+			event.preventDefault();
+			close();
+		}
+	}
+	// Safety net for focus outside the dialog; skips if the in-dialog handler
+	// already consumed this event.
+	function onWindowKeydown(event: KeyboardEvent) {
+		if (!event.defaultPrevented) onKeydown(event);
 	}
 	// Backdrop click only: a click on the panel bubbles here with a different
 	// target, so `currentTarget`'s equality is the guard (no stopPropagation).
@@ -52,7 +61,7 @@
 	}
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onWindowKeydown} />
 
 {#if open}
 	<div

@@ -3,7 +3,10 @@
 	import { signInAnonymous } from '#lib/stores/authStore.svelte.ts';
 	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
 	import PrivacyPolicyModal from '#lib/components/PrivacyPolicyModal.svelte';
-	import Icon from '#lib/components/Icon.svelte';
+	import Card from '#lib/ui/Card.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import Alert from '#lib/ui/Alert.svelte';
+	import Loading from '#lib/ui/Loading.svelte';
 
 	let { onLogin = undefined }: { onLogin?: () => void } = $props();
 
@@ -13,6 +16,9 @@
 	let turnstileLoaded = $state(false);
 	let turnstileError = $state(false);
 	let showPrivacyPolicy = $state(false);
+
+	const link =
+		'text-[var(--primary)] underline underline-offset-2 hover:text-primary-container focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded-sm focus-visible:outline-none';
 
 	// The public sitekey lives in the Worker env (`.dev.vars` is not inlined by
 	// `vite build`), so fetch `/api/public-config` at runtime; fall back to a
@@ -132,52 +138,54 @@
 	}
 </script>
 
-<div class="card bg-base-200 mx-auto w-full max-w-md shadow-xl">
-	<div class="card-body items-center text-center">
-		<h2 class="card-title text-xl">Login to Start Drafting</h2>
-		<p class="text-base-content/70">
+<Card class="mx-auto w-full max-w-md">
+	<div class="gap-gutter-md flex flex-col items-center text-center">
+		<h2 class="font-display text-title-lg text-on-surface">Login to Start Drafting</h2>
+		<p class="font-body text-body-md text-on-surface-variant">
 			You need to login to create and participate in drafts. Sign in with one of the methods below
 			to get started.
 		</p>
 
-		<div class="mt-4 w-full space-y-4">
+		<div class="gap-gutter-md mt-gutter-md flex w-full flex-col">
 			<!-- Turnstile container with loading/error states -->
-			<div class="my-4">
+			<div class="my-gutter-md">
 				{#if turnstileError}
-					<div class="alert alert-error mb-2">
-						<div>
-							<Icon name="alert-triangle" class="h-5 w-5" />
-							<span>Failed to load captcha. Please refresh the page and try again.</span>
-						</div>
+					<div class="mb-gutter-sm">
+						<Alert variant="error">
+							Failed to load captcha. Please refresh the page and try again.
+						</Alert>
 					</div>
 				{:else if !turnstileLoaded}
-					<div class="flex h-[78px] items-center justify-center">
-						<span class="loading loading-spinner loading-md text-primary"></span>
-						<span class="ml-2">Loading captcha...</span>
+					<div class="gap-gutter-sm flex h-[78px] items-center justify-center">
+						<Loading size="md" />
+						<span class="font-body text-body-md text-on-surface-variant">Loading captcha...</span>
 					</div>
 				{/if}
 				<div id="turnstile-container" class="flex justify-center"></div>
 
 				<!-- Turnstile privacy warning -->
-				<div class="mt-2 text-xs opacity-70">
-					This site is protected by Cloudflare Turnstile and its
-					<a
-						href="https://www.cloudflare.com/privacypolicy/"
-						class="link link-primary"
-						target="_blank"
-						rel="noopener noreferrer">Privacy Policy</a
-					>
-					and
-					<a
-						href="https://www.cloudflare.com/website-terms/"
-						class="link link-primary"
-						target="_blank"
-						rel="noopener noreferrer">Terms of Service</a
-					> apply.
-				</div>
+				<p class="mt-gutter-sm font-body text-label-sm text-on-surface-variant">
+					<span>
+						This site is protected by Cloudflare Turnstile and its
+						<a
+							href="https://www.cloudflare.com/privacypolicy/"
+							class={link}
+							target="_blank"
+							rel="noopener noreferrer">Privacy Policy</a
+						>
+						and
+						<a
+							href="https://www.cloudflare.com/website-terms/"
+							class={link}
+							target="_blank"
+							rel="noopener noreferrer">Terms of Service</a
+						>
+						apply.
+					</span>
+				</p>
 
 				<!-- Privacy notice -->
-				<div class="mt-3 text-sm opacity-80">
+				<p class="mt-gutter-sm font-body text-label-sm text-on-surface-variant">
 					By signing in, you agree to our
 					<a
 						href="#privacy"
@@ -185,32 +193,32 @@
 							e.preventDefault();
 							togglePrivacyPolicy();
 						}}
-						class="link link-primary"
+						class={link}
 					>
 						Privacy Policy
 					</a>
-				</div>
+				</p>
 			</div>
 
-			<button
-				type="button"
+			<Button
+				variant="primary"
+				icon="user"
+				class="w-full"
 				onclick={handleAnonymousLogin}
 				disabled={isProcessing || !turnstileToken}
-				class="btn btn-success w-full"
 			>
-				<Icon name="user" class="mr-2 h-5 w-5" />
 				Continue Anonymously
-			</button>
+			</Button>
 		</div>
 
 		{#if isProcessing}
-			<div class="mt-4 flex items-center justify-center">
-				<span class="loading loading-spinner loading-md text-primary mr-2"></span>
-				<span>Processing...</span>
+			<div class="gap-gutter-sm mt-gutter-md flex items-center justify-center">
+				<Loading size="md" />
+				<span class="font-body text-body-md text-on-surface-variant">Processing...</span>
 			</div>
 		{/if}
 	</div>
-</div>
+</Card>
 
 {#if showPrivacyPolicy}
 	<PrivacyPolicyModal onClose={togglePrivacyPolicy} />
