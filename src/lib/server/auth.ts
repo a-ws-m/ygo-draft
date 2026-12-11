@@ -6,8 +6,10 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { anonymous, captcha } from 'better-auth/plugins';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { getRequestEvent } from '$app/server';
+import { sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import * as schema from '#lib/server/db/schema.ts';
+import { sendEmail } from '#lib/server/email.ts';
 
 /**
  * Cloudflare's always-passing Turnstile *test* secret. Used only when no real
@@ -36,11 +38,46 @@ export const auth = betterAuth({
 	// `db` is the lazy D1 proxy from `./db` — it resolves the per-request binding
 	// on use, so nothing touches D1 at module load (build/CLI generate).
 	database: drizzleAdapter(db, { provider: 'sqlite', schema, transaction: false }),
+	emailAndPassword: {
+		enabled: true
+		// Deliberately no `requireEmailVerification`: anonymous guests must keep
+		// drafting as soon as they upgrade to a permanent account. Verification
+		// gates *publishing* (see `cubes-guard.ts`), not signing in.
+	},
 	user: {
 		// Self-serve account deletion (GDPR). Anonymous users also have the
 		// built-in `/api/auth/delete-anonymous-user`; this gives real accounts the
 		// same right through `/api/auth/delete-user` (with a password/token later).
-		deleteUser: { enabled: true }
+		deleteUser: { enabled: true },
+		// Confirm an email change from the OLD mailbox before it applies. Without
+		// `sendChangeEmailConfirmation`, better-auth emails the link to the NEW
+		// address and applies it on click — so a hijacked session could move the
+		// account to an attacker's address. Here the old mailbox must confirm.
+		changeEmail: {
+			enabled: true,
+			sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {
+				void sendEmail({
+					to: user.email,
+					subject: 'Confirm your new email',
+					text: `Hi ${user.name},\n\nSomeone asked to change your DraftTable email to ${newEmail}. If that was you, confirm it here:\n\n${url}\n\nIf you didn't ask for this, ignore this email — your address stays unchanged.`
+				});
+			}
+		}
+	},
+	emailVerification: {
+		sendOnSignUp: true,
+		autoSignInAfterVerification: true,
+		expiresIn: 3600,
+		sendVerificationEmail: async ({ user, url }) => {
+			// `void`, not `await`: better-auth documents awaiting the send as a
+			// timing side-channel, and `advanced.backgroundTasks` already routes
+			// deferred work through the request's `waitUntil`.
+			void sendEmail({
+				to: user.email,
+				subject: 'Verify your email for DraftTable',
+				text: `Hi ${user.name},\n\nConfirm this address to publish cubes and upvote with your DraftTable account:\n\n${url}\n\nThe link expires in one hour. If you didn't create this account, you can ignore this email.`
+			});
+		}
 	},
 	advanced: {
 		// Workers don't set X-Forwarded-For; the runtime reports the client IP on
@@ -57,13 +94,30 @@ export const auth = betterAuth({
 		instrumentation: { enabled: false }
 	},
 	plugins: [
-		anonymous(),
-		// Bot protection for the anonymous sign-in endpoint. The browser sends the
+		anonymous({
+			// better-auth deletes the anonymous `user` row immediately after this
+			// callback returns (its post-link cleanup). Every row keyed on that id
+			// must be re-pointed at the permanent account first, or the guest's
+			// drafts, cubes and participants silently lose their owner.
+			onLinkAccount: async ({ anonymousUser, newUser }) => {
+				const from = anonymousUser.user.id;
+				const to = newUser.user.id;
+				await db.run(sql`UPDATE drafts SET created_by = ${to} WHERE created_by = ${from}`);
+				await db.run(sql`UPDATE cubes SET owner = ${to} WHERE owner = ${from}`);
+				// `participants` is a JSON text array; uuids are unambiguous
+				// substrings, so a plain `replace()` is safe. `LIKE` keeps the scan
+				// to rows that actually mention the id.
+				await db.run(
+					sql`UPDATE drafts SET participants = replace(participants, ${from}, ${to}) WHERE participants LIKE ${'%' + from + '%'}`
+				);
+			}
+		}),
+		// Bot protection for the endpoints a bot could farm. The browser sends the
 		// Turnstile token in the `x-captcha-response` header.
 		captcha({
 			provider: 'cloudflare-turnstile',
 			secretKey: TURNSTILE_SECRET_KEY || TURNSTILE_TEST_SECRET,
-			endpoints: ['/sign-in/anonymous']
+			endpoints: ['/sign-in/anonymous', '/sign-up/email']
 		}),
 		sveltekitCookies(getRequestEvent) // make sure this is the last plugin in the array
 	]

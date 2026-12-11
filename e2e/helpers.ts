@@ -62,6 +62,46 @@ export async function signIn(context: BrowserContext): Promise<string> {
 	return id!;
 }
 
+/**
+ * Sign up a permanent (email + password) account into this context.
+ *
+ * No real email sender exists locally, so the account would stay unverified and
+ * `canPublish()` would reject it. This marks it verified directly in local D1 with
+ * the same command you'd run by hand (use a lowercase email — better-auth stores
+ * addresses lowercased):
+ *
+ *   pnpm exec wrangler d1 execute ygo-draft --local --command \
+ *     "update user set email_verified=1 where email='<email>'"
+ */
+export async function signUpPermanent(
+	context: BrowserContext,
+	email: string,
+	password: string
+): Promise<string> {
+	const res = await context.request.post('/api/auth/sign-up/email', {
+		headers: { origin: BASE, 'x-captcha-response': CAPTCHA },
+		data: { email, password, name: email }
+	});
+	expect(res.status(), 'permanent sign-up').toBe(200);
+	const body = (await res.json()) as { user?: { id?: string } };
+	const id = body.user?.id;
+	expect(id, 'sign-up returns a user id').toBeTruthy();
+
+	// No mailer locally — flip the verified flag by hand so `canPublish()` passes.
+	const r = spawnSync('pnpm', [
+		'exec',
+		'wrangler',
+		'd1',
+		'execute',
+		'ygo-draft',
+		'--local',
+		'--command',
+		`update user set email_verified = 1 where email = '${email}'`
+	]);
+	if (r.status !== 0) throw new Error(`marking ${email} verified failed (${r.status})`);
+	return id!;
+}
+
 /** Create a 24-card micro-draft (the app-wide minimum) as `context`'s user (the creator). */
 export async function createDraft(
 	context: BrowserContext,

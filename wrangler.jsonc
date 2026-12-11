@@ -27,6 +27,15 @@
 	// `cards/{id}_small`), served publicly via the `img.ygo.moriarty-media.uk`
 	// custom domain (attached with `wrangler r2 bucket domain add`).
 	"r2_buckets": [{ "binding": "IMAGES", "bucket_name": "ygo-draft-images" }],
+	// Transactional email (verification / email change) via Cloudflare Email
+	// Sending. Deliberately WITHOUT `remote: true`: that flag makes `wrangler dev`
+	// send real mail instead of logging it to a temp file, so it must never be
+	// committed. The deployed Worker always sends for real.
+	//
+	// OPS PREREQUISITE: the sending domain must be onboarded for Email Sending
+	// (Compute → Email Service → Email Sending → Onboard Domain), which creates the
+	// cf-bounce MX/SPF/DKIM records + `_dmarc`. Until then, mail does not flow.
+	"send_email": [{ "name": "EMAIL" }],
 	// Card-image delta: `refreshCardData` produces one message per new card id;
 	// the Worker's `queue` consumer re-hosts the images into R2.
 	"queues": {
@@ -68,7 +77,9 @@
 	//    npx wrangler secret put LIVE_TICKET_SECRET   (HMAC key for WS ticket signing)
 	"vars": {
 		"BETTER_AUTH_URL": "https://ygo.moriarty-media.uk",
-		"TURNSTILE_SITEKEY": "0x4AAAAAAGqGFD66wvs0yp9e"
+		"TURNSTILE_SITEKEY": "0x4AAAAAAGqGFD66wvs0yp9e",
+		// `from` address for outbound mail (must be on an onboarded sending domain).
+		"EMAIL_FROM": "noreply@ygo.moriarty-media.uk"
 	},
 	// Disable the workers.dev host: it serves identical content to the custom
 	// domain, so leaving it indexed splits ranking signals.

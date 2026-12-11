@@ -1,11 +1,20 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { signInAnonymous } from '#lib/stores/authStore.svelte.ts';
+	import {
+		signInAnonymous,
+		signInWithEmail,
+		signUpWithEmail,
+		resendVerificationEmail
+	} from '#lib/stores/authStore.svelte.ts';
 	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
 	import PrivacyPolicyModal from '#lib/components/PrivacyPolicyModal.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
+	import Tabs from '#lib/ui/Tabs.svelte';
+	import Field from '#lib/ui/Field.svelte';
+	import Input from '#lib/ui/Input.svelte';
+	import Divider from '#lib/ui/Divider.svelte';
 
 	let { onLogin = undefined }: { onLogin?: () => void } = $props();
 
@@ -15,6 +24,14 @@
 	let turnstileLoaded = $state(false);
 	let turnstileError = $state(false);
 	let showPrivacyPolicy = $state(false);
+
+	// Email auth: which sub-form is showing, its fields, an error line (surfaced
+	// through Alert), and the post-sign-up "check your email" state.
+	let mode = $state('signin');
+	let email = $state('');
+	let password = $state('');
+	let errorMessage = $state('');
+	let verificationSent = $state(false);
 
 	const link =
 		'text-[var(--primary)] underline underline-offset-2 hover:text-primary-container focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded-sm focus-visible:outline-none';
@@ -107,9 +124,14 @@
 		};
 	});
 
+	function resetTurnstile() {
+		if ((window as any).turnstile) (window as any).turnstile.reset(turnstileWidget);
+	}
+
 	async function handleAnonymousLogin() {
+		errorMessage = '';
 		if (!turnstileToken) {
-			alert('Please complete the captcha verification first');
+			errorMessage = 'Please complete the captcha verification first.';
 			return;
 		}
 
@@ -119,14 +141,72 @@
 			if (result.success) {
 				onLogin?.();
 			} else {
-				alert('Anonymous login failed. Please try again.');
-				// Reset Turnstile
-				if ((window as any).turnstile) {
-					(window as any).turnstile.reset(turnstileWidget);
-				}
+				errorMessage = 'Anonymous login failed. Please try again.';
+				resetTurnstile();
 			}
 		} catch (error) {
 			console.error('Error signing in anonymously:', error);
+			errorMessage = 'Anonymous login failed. Please try again.';
+		} finally {
+			isProcessing = false;
+		}
+	}
+
+	async function handleEmailSubmit() {
+		if (mode === 'signup') return handleEmailSignUp();
+		return handleEmailLogin();
+	}
+
+	async function handleEmailLogin() {
+		errorMessage = '';
+		if (!email || !password) {
+			errorMessage = 'Enter your email and password.';
+			return;
+		}
+
+		isProcessing = true;
+		try {
+			const result = await signInWithEmail(email, password);
+			if (result.success) {
+				onLogin?.();
+			} else {
+				errorMessage = 'Sign in failed. Check your email and password.';
+			}
+		} finally {
+			isProcessing = false;
+		}
+	}
+
+	async function handleEmailSignUp() {
+		errorMessage = '';
+		if (!email || !password) {
+			errorMessage = 'Enter an email and a password.';
+			return;
+		}
+		if (!turnstileToken) {
+			errorMessage = 'Please complete the captcha verification first.';
+			return;
+		}
+
+		isProcessing = true;
+		try {
+			const result = await signUpWithEmail(email, password, turnstileToken);
+			if (result.success) {
+				verificationSent = true;
+			} else {
+				errorMessage = 'Could not create your account. Please try again.';
+			}
+		} finally {
+			isProcessing = false;
+		}
+	}
+
+	async function handleResendVerification() {
+		errorMessage = '';
+		isProcessing = true;
+		try {
+			const result = await resendVerificationEmail(email);
+			if (!result.success) errorMessage = 'Could not resend the verification email.';
 		} finally {
 			isProcessing = false;
 		}
@@ -148,76 +228,135 @@
 		</p>
 
 		<div class="gap-gutter-md mt-gutter-md flex w-full flex-col">
-			<!-- Turnstile container with loading/error states -->
-			<div class="my-gutter-md">
-				{#if turnstileError}
-					<div class="mb-gutter-sm">
-						<Alert variant="error">
-							Failed to load captcha. Please refresh the page and try again.
-						</Alert>
-					</div>
-				{:else if !turnstileLoaded}
-					<div class="gap-gutter-sm flex h-[78px] items-center justify-center">
-						<Loading size="md" />
-						<span class="font-body text-body-md text-on-surface-variant">Loading captcha...</span>
-					</div>
-				{/if}
-				<div id="turnstile-container" class="flex justify-center"></div>
+			{#if errorMessage}
+				<Alert variant="error">{errorMessage}</Alert>
+			{/if}
 
-				<!-- Turnstile privacy warning -->
-				<p class="mt-gutter-sm font-body text-label-sm text-on-surface-variant">
-					<span>
-						This site is protected by Cloudflare Turnstile and its
-						<a
-							href="https://www.cloudflare.com/privacypolicy/"
-							class={link}
-							target="_blank"
-							rel="noopener noreferrer">Privacy Policy</a
-						>
-						and
-						<a
-							href="https://www.cloudflare.com/website-terms/"
-							class={link}
-							target="_blank"
-							rel="noopener noreferrer">Terms of Service</a
-						>
-						apply.
-					</span>
-				</p>
-
-				<!-- Privacy notice -->
-				<p class="mt-gutter-sm font-body text-label-sm text-on-surface-variant">
-					By signing in, you agree to our
-					<a
-						href="#privacy"
-						onclick={(e) => {
-							e.preventDefault();
-							togglePrivacyPolicy();
-						}}
-						class={link}
+			{#if verificationSent}
+				<Alert variant="success" title="Check your email">
+					We sent a verification link to <strong>{email}</strong>. Follow it to verify your account
+					— you can keep drafting in the meantime.
+				</Alert>
+				<div class="gap-gutter-sm flex w-full flex-col">
+					<Button
+						variant="secondary"
+						class="w-full"
+						loading={isProcessing}
+						onclick={handleResendVerification}
 					>
-						Privacy Policy
-					</a>
-				</p>
-			</div>
+						Resend verification email
+					</Button>
+					<Button variant="primary" class="w-full" onclick={() => onLogin?.()}>
+						Continue drafting
+					</Button>
+				</div>
+			{:else}
+				<Tabs
+					items={[
+						{ value: 'signin', label: 'Sign in' },
+						{ value: 'signup', label: 'Create account' }
+					]}
+					bind:value={mode}
+					label="Email account"
+				/>
 
-			<Button
-				variant="primary"
-				icon="user"
-				class="w-full"
-				onclick={handleAnonymousLogin}
-				disabled={isProcessing || !turnstileToken}
-			>
-				Continue Anonymously
-			</Button>
+				<form
+					class="gap-gutter-md flex w-full flex-col items-stretch text-left"
+					onsubmit={(e) => {
+						e.preventDefault();
+						handleEmailSubmit();
+					}}
+				>
+					<Field label="Email" id="login-email">
+						<Input
+							id="login-email"
+							type="email"
+							autocomplete="email"
+							placeholder="you@example.com"
+							required
+							bind:value={email}
+						/>
+					</Field>
+					<Field label="Password" id="login-password">
+						<Input
+							id="login-password"
+							type="password"
+							autocomplete={mode === 'signup' ? 'new-password' : 'current-password'}
+							required
+							bind:value={password}
+						/>
+					</Field>
+					<Button type="submit" variant="primary" class="w-full" loading={isProcessing}>
+						{mode === 'signup' ? 'Create account' : 'Sign in'}
+					</Button>
+				</form>
+
+				<!-- Turnstile container with loading/error states -->
+				<div class="my-gutter-md w-full">
+					{#if turnstileError}
+						<div class="mb-gutter-sm">
+							<Alert variant="error">
+								Failed to load captcha. Please refresh the page and try again.
+							</Alert>
+						</div>
+					{:else if !turnstileLoaded}
+						<div class="gap-gutter-sm flex h-[78px] items-center justify-center">
+							<Loading size="md" />
+							<span class="font-body text-body-md text-on-surface-variant">Loading captcha...</span>
+						</div>
+					{/if}
+					<div id="turnstile-container" class="flex justify-center"></div>
+
+					<!-- Turnstile privacy warning -->
+					<p class="mt-gutter-sm font-body text-label-sm text-on-surface-variant">
+						<span>
+							This site is protected by Cloudflare Turnstile and its
+							<a
+								href="https://www.cloudflare.com/privacypolicy/"
+								class={link}
+								target="_blank"
+								rel="noopener noreferrer">Privacy Policy</a
+							>
+							and
+							<a
+								href="https://www.cloudflare.com/website-terms/"
+								class={link}
+								target="_blank"
+								rel="noopener noreferrer">Terms of Service</a
+							>
+							apply.
+						</span>
+					</p>
+				</div>
+
+				<Divider label="or" />
+
+				<Button
+					variant="secondary"
+					icon="user"
+					class="w-full"
+					onclick={handleAnonymousLogin}
+					disabled={isProcessing || !turnstileToken}
+				>
+					Continue Anonymously
+				</Button>
+			{/if}
 		</div>
 
-		{#if isProcessing}
-			<div class="gap-gutter-sm mt-gutter-md flex items-center justify-center">
-				<Loading size="md" />
-				<span class="font-body text-body-md text-on-surface-variant">Processing...</span>
-			</div>
-		{/if}
+		<!-- Privacy notice -->
+		<p class="font-body text-label-sm text-on-surface-variant">
+			By signing in, you agree to our
+			<a
+				href="#privacy"
+				onclick={(e) => {
+					e.preventDefault();
+					togglePrivacyPolicy();
+				}}
+				class={link}
+			>
+				Privacy Policy
+			</a>
+		</p>
 	</div>
 </div>
 
