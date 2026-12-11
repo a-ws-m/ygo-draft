@@ -173,7 +173,7 @@
 	<meta property="og:description" content={description} />
 	<meta property="og:url" content={canonical} />
 	<meta property="og:image" content={ogImage} />
-	{#if cube.visibility === 'unlisted'}
+	{#if cube.visibility !== 'public'}
 		<meta name="robots" content="noindex" />
 	{/if}
 </svelte:head>

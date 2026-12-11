@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { cards, publicCubes, type CubeCard } from '#lib/server/db/schema.ts';
 import type { Db } from '#lib/server/db/index.ts';
 import type { PublicCubeRow } from '#lib/api/types.ts';
@@ -82,6 +82,23 @@ export function toPublicCube(
 		upvotes: counts.upvotes,
 		uses: counts.uses
 	};
+}
+
+/**
+ * Sitemap feed: id + last-modified of every published, public cube, newest
+ * first. Same published+public filter as `GET /api/cubes`, bounded by `limit` so
+ * the sitemap's URL set can't grow without limit.
+ */
+export async function listPublicCubeUrls(
+	db: Db,
+	limit: number
+): Promise<{ id: string; updatedAt: Date }[]> {
+	return db
+		.select({ id: publicCubes.id, updatedAt: publicCubes.updatedAt })
+		.from(publicCubes)
+		.where(and(eq(publicCubes.status, 'published'), eq(publicCubes.visibility, 'public')))
+		.orderBy(desc(publicCubes.updatedAt))
+		.limit(limit);
 }
 
 // ── Content hash, range aggregates, duplicate detection, search (F5-7) ───────
