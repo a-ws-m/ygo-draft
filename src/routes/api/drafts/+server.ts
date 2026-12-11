@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import { getDb, type Db } from '#lib/server/db/index.ts';
-import { cards, cubes, drafts } from '#lib/server/db/schema.ts';
+import { cards, cubes, drafts, publicCubes } from '#lib/server/db/schema.ts';
 import { fail } from '#lib/server/api.ts';
 import type { CreateDraftRequest } from '#lib/api/types.ts';
 
@@ -106,6 +106,18 @@ export const POST = async ({ request, locals }) => {
 
 	const db = getDb();
 
+	// Optional launch source: must be a live public cube. The launch itself is
+	// recorded only when the draft finishes (see `recordCubeLaunch`).
+	if (d.source_cube_id != null) {
+		if (typeof d.source_cube_id !== 'string' || d.source_cube_id.length === 0)
+			return fail(400, 'source_cube_id must be a non-empty string');
+		const [cube] = await db
+			.select({ id: publicCubes.id })
+			.from(publicCubes)
+			.where(and(eq(publicCubes.id, d.source_cube_id), eq(publicCubes.status, 'published')));
+		if (!cube) return fail(400, `cube ${d.source_cube_id} does not exist`);
+	}
+
 	// Every card_id must exist in `cards`; the checks are grouped into `db.batch`
 	// round-trips (each statement still ≤100 bound params).
 	const cardIds = [...new Set(cubeInput.map((c) => c.card_id))];
@@ -144,7 +156,8 @@ export const POST = async ({ request, locals }) => {
 		numberOfPiles: d.number_of_piles ?? null,
 		packSize: d.pack_size ?? null,
 		draftedDeckSize: d.drafted_deck_size ?? null,
-		picksPerPack: d.picks_per_pack ?? 1
+		picksPerPack: d.picks_per_pack ?? 1,
+		sourceCubeId: d.source_cube_id ?? null
 	});
 
 	try {

@@ -43,6 +43,13 @@
 			"when": 1797003813283,
 			"tag": "0005_closed_triton",
 			"breakpoints": true
+		},
+		{
+			"idx": 6,
+			"version": "6",
+			"when": 1797004809887,
+			"tag": "0006_rare_brood",
+			"breakpoints": true
 		}
 	]
 }

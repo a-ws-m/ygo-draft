@@ -48,6 +48,8 @@ export interface DraftInput {
 	picks_per_pack?: number | null;
 	participants?: string[];
 	status?: string;
+	/** Public cube this draft launches from, if any. Validated on create. */
+	source_cube_id?: string;
 }
 
 export interface CubeInput {
@@ -105,4 +107,63 @@ export interface CardSearchResult {
 	id: number;
 	name: string;
 	type: string;
+}
+
+// ── Public cube library (F5-3) ───────────────────────────────────────────────
+
+export type CubeVisibility = 'public' | 'unlisted';
+export type CubeStatus = 'published' | 'removed';
+export type CubeSort = 'upvotes' | 'uses' | 'recent';
+export type CubeWindow = 'all' | '7d' | '30d';
+
+/** `POST /api/cubes` body. `visibility` defaults to `unlisted`; `cards` is the draft cube shape. */
+export interface CreateCubeRequest {
+	name: string;
+	description?: string;
+	visibility?: CubeVisibility;
+	cards: CubeInput[];
+}
+
+/** `PATCH /api/cubes/:id` body — send only the fields being changed. */
+export interface CubePatch {
+	name?: string;
+	description?: string;
+	visibility?: CubeVisibility;
+}
+
+/** A cube in `GET /api/cubes` (no card blob) — counts are windowed per the request. */
+export interface PublicCubeRow {
+	id: string;
+	name: string;
+	description: string;
+	author_id: string | null;
+	author_name: string | null;
+	author_handle: string | null;
+	visibility: string;
+	status: string;
+	card_count: number | null;
+	is_featured: boolean;
+	created_at: number;
+	updated_at: number;
+	upvotes: number;
+	uses: number;
+}
+
+/** A cube in `GET /api/cubes/:id` — includes the card blob and all-time counts. */
+export interface PublicCubeDetail extends PublicCubeRow {
+	cards: CubeInput[];
+	has_upvoted: boolean;
+}
+
+export interface CubeListResponse {
+	cubes: PublicCubeRow[];
+}
+
+export interface CubeDetailResponse {
+	cube: PublicCubeDetail;
+}
+
+export interface UpvoteResponse {
+	upvoted: boolean;
+	count: number;
 }

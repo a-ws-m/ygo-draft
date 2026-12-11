@@ -1,39 +1,6 @@
-<script module lang="ts">
-	import type { ProfileCrop } from '#lib/api/types.ts';
-
-	/*
-	 * Crop semantics — the single definition shared by `ProfileEditor` (which
-	 * produces a crop) and this component (which renders it), so the editor
-	 * preview and the live avatar always agree.
-	 *
-	 *   x / y  — the image point to keep at the centre of the circular crop,
-	 *            as a % of the image's own width/height (CSS `background-position`).
-	 *   scale  — a zoom multiplier driving `background-size` (`scale * 100%`).
-	 *
-	 * At `scale = 1` a portrait card fills the circle's width, so `x` is moot.
-	 */
-
-	/** Parse a stored crop (object, or its JSON string form from the session). */
-	export function normalizeCrop(value: unknown): ProfileCrop | null {
-		if (value == null) return null;
-		let raw: unknown = value;
-		if (typeof value === 'string') {
-			try {
-				raw = JSON.parse(value);
-			} catch {
-				return null;
-			}
-		}
-		if (typeof raw !== 'object' || raw === null) return null;
-		const { x, y, scale } = raw as Record<string, unknown>;
-		if (typeof x !== 'number' || typeof y !== 'number' || typeof scale !== 'number') return null;
-		if (!Number.isFinite(x) || !Number.isFinite(y) || !(scale > 0)) return null;
-		return { x, y, scale };
-	}
-</script>
-
 <script lang="ts">
 	import { cardImageUrl } from '#lib/card-image.ts';
+	import { cropToStyle, normalizeCrop } from '#lib/utils/pfp-crop.ts';
 	import Icon from './Icon.svelte';
 
 	interface Props {
@@ -61,8 +28,7 @@
 		cardId
 			? [
 					`background-image:url(${cardImageUrl(cardId, true)})`,
-					`background-size:${c.scale * 100}%`,
-					`background-position:${c.x}% ${c.y}%`,
+					cropToStyle(c),
 					'background-repeat:no-repeat'
 				].join(';')
 			: ''

@@ -1,7 +1,9 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import { env } from 'cloudflare:workers';
 import { getDb } from '#lib/server/db/index.ts';
 import { cubes, drafts } from '#lib/server/db/schema.ts';
 import { fail } from '#lib/server/api.ts';
+import { recordCubeLaunch } from '#lib/server/cube-launches.ts';
 
 export const prerender = false;
 
@@ -40,6 +42,28 @@ export const POST = async ({ params, request, locals }) => {
 		.where(and(eq(cubes.draftId, params.id), eq(cubes.index, index), eq(cubes.picked, false)))
 		.returning({ id: cubes.id });
 	if (claimed.length === 0) return fail(409, 'Card already picked');
+
+	// Async drafts have no DO, so whole-draft completion is detected here: every
+	// participant must have filled their target deck. The status flip is the race
+	// guard — only the winner of `active → finished` records the launch.
+	const target =
+		draft.draftedDeckSize ?? Math.floor((draft.poolSize ?? 0) / (draft.numberOfPlayers ?? 1));
+	const counts = await db
+		.select({ owner: cubes.owner, n: sql<number>`count(*)` })
+		.from(cubes)
+		.where(and(eq(cubes.draftId, params.id), eq(cubes.picked, true)))
+		.groupBy(cubes.owner);
+	const picked = new Map(counts.map((r) => [r.owner, r.n]));
+	const allDone =
+		participants.length > 0 && participants.every((p) => (picked.get(p) ?? 0) >= target);
+	if (allDone) {
+		const finished = await db
+			.update(drafts)
+			.set({ status: 'finished' })
+			.where(and(eq(drafts.id, params.id), eq(drafts.status, 'active')))
+			.returning({ id: drafts.id });
+		if (finished.length > 0) await recordCubeLaunch(env.DB, params.id);
+	}
 
 	return Response.json({ ok: true });
 };

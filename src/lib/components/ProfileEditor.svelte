@@ -5,9 +5,10 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
-	import Avatar, { normalizeCrop } from '#lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { normalizeCrop, percentToCrop } from '#lib/utils/pfp-crop.ts';
 	import Cropper from 'svelte-easy-crop';
-	import type { CropArea, OnCropCompleteEvent } from 'svelte-easy-crop';
+	import type { OnCropCompleteEvent } from 'svelte-easy-crop';
 	import { cardImageUrl } from '#lib/card-image.ts';
 	import { ApiError, patchProfile, searchCards } from '#lib/api/index.ts';
 	import type { CardSearchResult, ProfileCrop, ProfilePatch } from '#lib/api/types.ts';
@@ -82,34 +83,6 @@
 
 	let saving = $state(false);
 	let error = $state<string | null>(null);
-
-	const round2 = (v: number) => Math.round(v * 100) / 100;
-	const clampPct = (v: number) => Math.min(100, Math.max(0, v));
-
-	/*
-	 * Editor → store. svelte-easy-crop reports the crop window as `percent`
-	 * (top-left and size, in % of the image). This is the exact inverse of the
-	 * CSS `Avatar` renders (`background-size: scale*100%`,
-	 * `background-position: x% y%`):
-	 *
-	 *   scale = 100 / percent.width
-	 *   x     = (percent.x + percent.width  / 2 − 50·w) / (1 − w),  w = percent.width  / 100
-	 *   y     = (percent.y + percent.height / 2 − 50·h) / (1 − h),  h = percent.height / 100
-	 *
-	 * An axis whose window already spans the whole image (w or h = 1) has no
-	 * slack, so its position is pinned to 50%.
-	 */
-	function percentToCrop({ x, y, width, height }: CropArea): ProfileCrop {
-		const w = width / 100;
-		const h = height / 100;
-		const px = w >= 1 ? 50 : (x + width / 2 - 50 * w) / (1 - w);
-		const py = h >= 1 ? 50 : (y + height / 2 - 50 * h) / (1 - h);
-		return {
-			x: round2(clampPct(px)),
-			y: round2(clampPct(py)),
-			scale: Math.min(10, round2(100 / width))
-		};
-	}
 
 	function onCropComplete(e: OnCropCompleteEvent) {
 		liveCrop = percentToCrop(e.percent);

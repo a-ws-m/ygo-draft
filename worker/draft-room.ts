@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { recordCubeLaunch } from '../src/lib/server/cube-launches';
 import {
 	applyAction,
 	init,
@@ -250,6 +251,8 @@ export class DraftRoom extends DurableObject {
 				await this.env.DB.prepare(`UPDATE drafts SET status = 'finished' WHERE id = ?`)
 					.bind(state.draftId)
 					.run();
+				// Analytics: one launch row per finished draft (guarded + never throws).
+				await recordCubeLaunch(this.env.DB, state.draftId);
 				// One-shot alarm: reclaim this DO's storage ~7 days after the draft
 				// ends. Reconnect (see your deck) keeps working inside the window.
 				await this.ctx.storage.setAlarm(Date.now() + STATE_TTL_MS);
