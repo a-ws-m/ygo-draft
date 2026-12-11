@@ -4,7 +4,8 @@
 	type Size = 'sm' | 'md' | 'lg';
 
 	interface Props extends Omit<HTMLInputAttributes, 'size'> {
-		value?: string;
+		/** `string | number` so numeric state binds without a cast. */
+		value?: string | number;
 		size?: Size;
 		invalid?: boolean;
 	}

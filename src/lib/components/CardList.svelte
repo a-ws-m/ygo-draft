@@ -263,6 +263,24 @@
 		showConfirmModal = false;
 	}
 
+	// F4-B: pointer-tracked 3D tilt for the grid tiles. Writes --rx/--ry on the
+	// hovered tile only (no shared state); the transform itself lives in CSS and
+	// is motion-safe, so reduced-motion users get a flat card. Touch is skipped
+	// (coarse pointer → static hover lift only).
+	function trackTileTilt(e: PointerEvent) {
+		if (e.pointerType === 'touch') return;
+		const el = e.currentTarget as HTMLElement;
+		const r = el.getBoundingClientRect();
+		el.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 12}deg`);
+		el.style.setProperty('--rx', `${-((e.clientY - r.top) / r.height - 0.5) * 12}deg`);
+	}
+
+	function resetTileTilt(e: PointerEvent) {
+		const el = e.currentTarget as HTMLElement;
+		el.style.removeProperty('--rx');
+		el.style.removeProperty('--ry');
+	}
+
 	// Confirm multiple selections
 	async function confirmSelections() {
 		if (selectedCardIndices.length > selectMultiple) {
@@ -497,13 +515,13 @@
 					{#each cube as card, index (index)}
 						<div
 							class={[
-								'flex w-full max-w-[271px] flex-col items-center',
+								'flex w-full max-w-[271px] flex-col items-center [perspective:1000px]',
 								isFiltered && !filteredIndices.includes(index) && 'hidden'
 							]}
 						>
 							<button
 								class={[
-									'rounded-card shadow-ink-sm bg-surface-lowest ease-surface-enter hover:shadow-ink-lg relative w-full overflow-hidden border-2 transition-[transform,box-shadow] duration-100 motion-safe:hover:-translate-y-1',
+									'rounded-card shadow-ink-sm bg-surface-lowest ease-surface-enter hover:shadow-ink-lg relative w-full overflow-hidden border-2 transition-[transform,box-shadow] duration-100 motion-safe:[transform:translateY(var(--ty,0px))_rotateX(var(--rx,0deg))_rotateY(var(--ry,0deg))] motion-safe:hover:[--ty:-4px] motion-safe:focus-visible:[--ty:-4px]',
 									isCardSelected(card)
 										? 'bg-surface-variant border-[var(--primary)]'
 										: 'border-ink',
@@ -518,6 +536,8 @@
 								data-testid={clickable ? `card-${card.index ?? index}` : undefined}
 								onclick={() => handleCardClick(card)}
 								onkeydown={(e) => e.key === 'Enter' && handleCardClick(card)}
+								onpointermove={trackTileTilt}
+								onpointerleave={resetTileTilt}
 								{@attach tooltip(card)}
 							>
 								<!-- Card Image -->

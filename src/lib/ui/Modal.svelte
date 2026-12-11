@@ -1,5 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { fade, scale } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import IconButton from './IconButton.svelte';
 
 	type Size = 'sm' | 'md' | 'lg' | 'xl';
@@ -38,11 +41,36 @@
 		open = false;
 		onclose?.();
 	}
+	// Everything focusable that can take part in a Tab cycle.
+	const FOCUSABLE =
+		'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 	function onKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape' && open) {
+		if (!open) return;
+		if (event.key === 'Escape') {
 			// Consume it so the window-level fallback below cannot fire twice.
 			event.preventDefault();
 			close();
+			return;
+		}
+		// Trap Tab inside the dialog. The window fallback passes a non-element
+		// `currentTarget`, so this only runs for the in-dialog handler.
+		if (event.key !== 'Tab' || !(event.currentTarget instanceof HTMLElement)) return;
+		const container = event.currentTarget;
+		const focusables = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE));
+		if (focusables.length === 0) {
+			event.preventDefault();
+			return;
+		}
+		// Index -1 covers the dialog itself (initial focus) and any stray focus
+		// outside; both wrap to the far end of the cycle.
+		const i = focusables.indexOf(document.activeElement as HTMLElement);
+		const last = focusables.length - 1;
+		if (event.shiftKey && i <= 0) {
+			event.preventDefault();
+			focusables[last].focus();
+		} else if (!event.shiftKey && (i === -1 || i === last)) {
+			event.preventDefault();
+			focusables[0].focus();
 		}
 	}
 	// Safety net for focus outside the dialog; skips if the in-dialog handler
@@ -66,6 +94,7 @@
 {#if open}
 	<div
 		{@attach autofocus}
+		transition:fade={{ duration: prefersReducedMotion.current ? 0 : 150, easing: cubicOut }}
 		role="dialog"
 		aria-modal="true"
 		aria-label={labelledby ? undefined : title}
@@ -76,6 +105,12 @@
 		class="bg-ink/40 p-gutter-md fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm focus:outline-none"
 	>
 		<div
+			transition:scale={{
+				duration: prefersReducedMotion.current ? 0 : 200,
+				start: 0.96,
+				opacity: 0.5,
+				easing: cubicOut
+			}}
 			class={[
 				'rounded-card border-ink bg-surface-lowest p-gutter-lg text-on-surface shadow-ink-lg w-full border-2',
 				widths[size],

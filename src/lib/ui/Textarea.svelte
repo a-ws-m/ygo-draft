@@ -2,7 +2,8 @@
 	import type { HTMLTextareaAttributes } from 'svelte/elements';
 
 	interface Props extends HTMLTextareaAttributes {
-		value?: string;
+		/** `string | number` so numeric state binds without a cast. */
+		value?: string | number;
 		invalid?: boolean;
 	}
 

@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
-	 * TEMPORARY (F2): a scratch board that renders every `ui/` primitive in every
-	 * variant so the new component layer can be eyeballed in light + dark while
-	 * daisyUI is still the live styling. Delete at the end of the redesign.
+	 * TEMPORARY (F2/F4): a scratch board that renders every `ui/` primitive in
+	 * every variant so the new component layer can be eyeballed in light + dark
+	 * while daisyUI is gone. Delete at the end of the redesign.
 	 */
 	import { onMount } from 'svelte';
 	import Button from '#lib/ui/Button.svelte';
@@ -26,6 +26,14 @@
 	import ButtonGroup from '#lib/ui/ButtonGroup.svelte';
 	import Join from '#lib/ui/Join.svelte';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
+	import Tabs from '#lib/ui/Tabs.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import Divider from '#lib/ui/Divider.svelte';
+	import Bar from '#lib/ui/Bar.svelte';
+	import Toast from '#lib/ui/Toast.svelte';
+	import ToastContainer from '#lib/ui/ToastContainer.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 
 	let dark = $state(false);
 	let modalOpen = $state(false);
@@ -34,6 +42,12 @@
 	let checked = $state(true);
 	let era = $state('progression');
 	let radio = $state('main');
+	let count = $state(3);
+	let tab = $state('main');
+	let notify = $state(true);
+	let darkSwitch = $state(false);
+	let tipText = $state('Copy the invite link');
+	let showToast = $state(false);
 
 	function toggleDark(next: boolean) {
 		dark = next;
@@ -80,7 +94,7 @@
 
 		<Section
 			title="Buttons"
-			description="Five variants × three sizes, plus loading, disabled, icons."
+			description="Eight variants × three sizes, plus loading, disabled, icons."
 		>
 			<div class="gap-gutter-md flex flex-wrap items-center">
 				<Button variant="primary">Open Room</Button>
@@ -88,6 +102,11 @@
 				<Button variant="tertiary" icon="download">Export .YDK</Button>
 				<Button variant="ghost">Cancel</Button>
 				<Button variant="danger">Leave Pod</Button>
+			</div>
+			<div class="mt-gutter-md gap-gutter-md flex flex-wrap items-center">
+				<Button variant="warning" icon="clock">Waiting</Button>
+				<Button variant="success" icon="check-circle">Ready</Button>
+				<Button variant="link">Forgot password?</Button>
 			</div>
 			<div class="mt-gutter-md gap-gutter-md flex flex-wrap items-center">
 				<Button size="sm" variant="primary">Small</Button>
@@ -187,12 +206,21 @@
 			</div>
 		</Section>
 
-		<Section title="Loading">
+		<Section title="Loading & skeleton">
 			<div class="gap-gutter-lg flex flex-wrap items-center">
 				<Loading size="sm" />
 				<Loading size="md" />
 				<Loading size="lg" />
 				<Loading label="Loading captcha…" />
+			</div>
+			<div class="mt-gutter-md gap-gutter-sm flex max-w-sm flex-col">
+				<Skeleton class="h-4 w-1/2" />
+				<Skeleton class="h-4 w-full" />
+				<Skeleton class="h-4 w-3/4" />
+				<div class="gap-gutter-sm mt-gutter-xs flex items-center">
+					<Skeleton class="h-10 w-10" rounded="full" />
+					<Skeleton class="h-4 w-24" />
+				</div>
 			</div>
 		</Section>
 
@@ -203,7 +231,14 @@
 					<Button variant="ghost" onclick={() => (modalOpen = false)}>Cancel</Button>
 					<Button variant="primary" onclick={() => (modalOpen = false)}>Start anyway</Button>
 				{/snippet}
-				<p>Only 2 of the 6 seats are filled. You can start now and leave the rest empty.</p>
+				<p class="mb-gutter-md">
+					Only 2 of the 6 seats are filled. You can start now and leave the rest empty. Tab cycles
+					within these controls; Escape and backdrop-click close.
+				</p>
+				<Join class="max-w-xs">
+					<Input placeholder="Room code" class="min-w-0 flex-1" />
+					<Button variant="secondary">Join</Button>
+				</Join>
 			</Modal>
 		</Section>
 
@@ -214,6 +249,9 @@
 				</Field>
 				<Field label="Invite code" id="f-code">
 					<Input id="f-code" bind:value={text} />
+				</Field>
+				<Field label="Players" hint="Numeric bind, no cast." id="f-count">
+					<Input id="f-count" type="number" min="2" max="8" bind:value={count} />
 				</Field>
 				<Field label="Notes" hint="Optional deck notes." id="f-notes">
 					<Textarea id="f-notes" bind:value={area} placeholder="Add notes…"></Textarea>
@@ -247,6 +285,43 @@
 			</div>
 		</Section>
 
+		<Section title="Tabs">
+			<Tabs
+				bind:value={tab}
+				label="Deck zone"
+				items={[
+					{ value: 'main', label: 'Main' },
+					{ value: 'extra', label: 'Extra' },
+					{ value: 'side', label: 'Side' }
+				]}
+			/>
+			<p class="font-brand-mono text-mono-sm text-on-surface-variant">value: {tab}</p>
+		</Section>
+
+		<Section title="Switches">
+			<div class="gap-gutter-lg flex flex-col">
+				<Switch bind:checked={notify} label="Search description" />
+				<Switch bind:checked={darkSwitch} label="Dark mode">
+					<Icon name="sun" size="1rem" />
+				</Switch>
+				<Switch bind:checked={notify} label="Disabled" disabled />
+			</div>
+		</Section>
+
+		<Section title="Divider & bar">
+			<div class="gap-gutter-lg flex max-w-md flex-col">
+				<Divider />
+				<Divider label="or continue with" />
+				<Bar
+					segments={[
+						{ value: 24, variant: 'primary' },
+						{ value: 12, variant: 'secondary' },
+						{ value: 6, variant: 'tertiary' }
+					]}
+				/>
+			</div>
+		</Section>
+
 		<Section title="Button group / Join">
 			<div class="gap-gutter-lg flex flex-wrap items-center">
 				<ButtonGroup>
@@ -262,9 +337,15 @@
 					<Button variant="ghost">Up</Button>
 					<Button variant="ghost">Down</Button>
 				</ButtonGroup>
+			</div>
+			<div class="mt-gutter-md gap-gutter-md flex flex-wrap items-center">
+				<Join class="max-w-sm">
+					<Input bind:value={text} class="min-w-0 flex-1" />
+					<Button variant="primary" icon="clipboard">Copy</Button>
+				</Join>
 				<Join>
-					<Button variant="ghost">One</Button>
-					<Button variant="ghost">Two</Button>
+					<Button variant="secondary">Prev</Button>
+					<Button variant="primary">Next</Button>
 				</Join>
 			</div>
 		</Section>
@@ -280,7 +361,33 @@
 						Sourced from the <code>.tooltip-content</code> child, as tippy does today.
 					</span>
 				</Tooltip>
+				<div class="gap-gutter-sm flex items-center">
+					<Input bind:value={tipText} class="max-w-xs" />
+					<Tooltip content={tipText} interactive placement="top">
+						<Button variant="secondary">Hover (live content)</Button>
+					</Tooltip>
+				</div>
+			</div>
+		</Section>
+
+		<Section title="Toast">
+			<Button variant="primary" onclick={() => (showToast = true)}>Show toast</Button>
+			<div class="mt-gutter-md gap-gutter-md grid max-w-md">
+				<Toast variant="info" title="Invite code">Share the room code to let friends join.</Toast>
+				<Toast variant="success" title="Deck exported">Room YDK is ready to download.</Toast>
+				<Toast variant="warning" title="Waiting on seats">2 of 6 seats are still open.</Toast>
+				<Toast variant="error" title="Upload failed" ondismiss={() => {}}>
+					The CSV could not be parsed.
+				</Toast>
 			</div>
 		</Section>
 	</div>
+
+	{#if showToast}
+		<ToastContainer>
+			<Toast variant="success" title="Deck exported" ondismiss={() => (showToast = false)}>
+				Room YDK is ready to download.
+			</Toast>
+		</ToastContainer>
+	{/if}
 </div>
