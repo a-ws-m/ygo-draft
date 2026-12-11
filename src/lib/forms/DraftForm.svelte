@@ -22,7 +22,11 @@
 
 	// Optional so the form can be embedded where there is nothing to preview
 	// (e.g. the public /create page); the hero page still passes its handler.
-	let { onCubeUploaded = () => {} }: { onCubeUploaded?: (cube: any[]) => void } = $props();
+	// `sourceCubeId` carries the published cube the draft launches from, if any.
+	let {
+		onCubeUploaded = () => {},
+		sourceCubeId
+	}: { onCubeUploaded?: (cube: any[]) => void; sourceCubeId?: string } = $props();
 
 	const labelClass = 'font-body text-label-sm text-on-surface mb-gutter-xs block font-semibold';
 	// Sits inline in a flex row, so it keeps no bottom margin.
@@ -483,7 +487,9 @@
 					: undefined,
 				draftMethod === 'asynchronous' ? picksPerPack : undefined,
 				// Add the new allowOverlap parameter
-				draftMethod === 'asynchronous' ? allowOverlap : undefined
+				draftMethod === 'asynchronous' ? allowOverlap : undefined,
+				// Public cube this draft launches from, when the form was opened with one
+				sourceCubeId
 			);
 
 			// Store draft settings in sessionStorage for additional backup

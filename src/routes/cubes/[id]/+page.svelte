@@ -214,7 +214,7 @@
 				<div
 					class="gap-gutter-md flex shrink-0 flex-col sm:flex-row sm:flex-wrap sm:items-center lg:flex-col lg:items-end"
 				>
-					<a href="/create" class={primaryCta} data-testid="cube-draft-cta">
+					<a href="/create?cube={cube.id}" class={primaryCta} data-testid="cube-draft-cta">
 						<Icon name="play-circle" size="1em" />
 						Draft this cube
 					</a>

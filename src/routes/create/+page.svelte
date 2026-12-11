@@ -5,6 +5,14 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { focusRing, stateChange } from '#lib/ui/shared.ts';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { browser } from '$app/env';
+
+	// Set when arriving from a published cube's "Draft this cube" link.
+	// `url.searchParams` throws during prerender, so read it client-side only.
+	const sourceCubeId = $derived(
+		browser ? (page.url.searchParams.get('cube') ?? undefined) : undefined
+	);
 
 	// Canonical origin is fixed (never window.location): the site is also served
 	// on workers.dev, and crawlers must be pointed at the custom domain.
@@ -84,8 +92,11 @@
 		</div>
 
 		<!-- The cube-creator flow. Sign-in is only required for the create action. -->
+		{#if sourceCubeId}
+			<p class="font-body text-body-md text-on-surface-variant">Drafting from a published cube.</p>
+		{/if}
 		<Card class="w-full max-w-xl">
-			<DraftForm />
+			<DraftForm {sourceCubeId} />
 		</Card>
 
 		<!-- Cross-links -->
