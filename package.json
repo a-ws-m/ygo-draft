@@ -20,6 +20,7 @@
 		"test:e2e": "playwright test",
 		"test:screens": "playwright test --config playwright.screens.config.ts",
 		"test:realtime": "node scripts/draft-realtime-e2e.mjs",
+		"test:cubes": "node scripts/cubes-e2e.mjs",
 		"test:unit": "vitest run",
 		"test": "npm run test:e2e"
 	},

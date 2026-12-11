@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import CardDetails from './CardDetails.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Swiper from 'swiper';
@@ -26,25 +26,46 @@
 	let swiperInstance: Swiper | null = null;
 	let activeCardIndex = $state(0);
 
+	// Track the handed-in set so a page/filter change (not a mere selection
+	// change) resets the carousel to the first slide.
+	let previousFirst: any = null;
+	let previousLength = -1;
+
 	// Function to check if a card is selected
 	function isCardSelected(card: any, index: number) {
 		const cardIndex = card.card_index || card.index || index;
 		return selectedCardIndices.includes(cardIndex);
 	}
 
+	// Swiper runs in virtual mode, so its DOM slides are rendered from
+	// `virtual.slides`. The old non-virtual removeAllSlides/appendSlide calls
+	// don't exist on the core instance, so paging left the previous page's
+	// cards (and images) on screen. Replace the virtual set, drop the render
+	// cache (otherwise the old nodes are reused verbatim), re-render, then
+	// return to slide 0 so the CardDetails preview below matches the new page.
+	//
+	// `filteredCube` must be read before the guard: this effect's first run
+	// happens before onMount assigns `swiperInstance`, and returning early
+	// without reading the prop would leave it untracked, so later page changes
+	// would never re-run the effect.
 	$effect(() => {
-		void selectedCardIndices; // Ensure this effect runs when selectedCardIndices changes
-		if (swiperInstance && filteredCube) {
-			// Update virtual slides when filteredCube changes
-			swiperInstance.removeAllSlides();
-			swiperInstance.appendSlide(filteredCube);
-			swiperInstance.update();
+		const slides = filteredCube;
+		void selectedCardIndices; // Re-render the selected-card styling too
+		if (!swiperInstance || !slides) return;
 
-			// Reset active index if it's out of bounds
-			if (activeCardIndex >= filteredCube.length) {
-				activeCardIndex = filteredCube.length > 0 ? 0 : -1;
-				swiperInstance.slideTo(0, 0);
-			}
+		const setChanged = slides.length !== previousLength || slides[0] !== previousFirst;
+		previousLength = slides.length;
+		previousFirst = slides[0];
+
+		swiperInstance.virtual.slides = slides;
+		swiperInstance.virtual.cache = {};
+		swiperInstance.virtual.update(true);
+
+		// untrack: reading activeCardIndex reactively would re-render the slides
+		// on every swipe (slideChange writes it).
+		if (setChanged || untrack(() => activeCardIndex) >= slides.length) {
+			activeCardIndex = slides.length > 0 ? 0 : -1;
+			swiperInstance.slideTo(0, 0);
 		}
 	});
 
@@ -144,7 +165,7 @@
 <div class="px-gutter-md flex h-full flex-col items-center justify-center">
 	<div class="flex h-full w-full flex-col items-center overflow-x-hidden">
 		{#if filteredCube.length > 0}
-			<div class="relative w-full" style="height: min(70%, calc(100% - 200px));">
+			<div class="relative isolate w-full" style="height: min(70%, calc(100% - 200px));">
 				<div bind:this={swiperContainer} class="swiper py-gutter-xs mx-auto h-auto max-w-[30%]">
 					<div class="swiper-wrapper pb-gutter-sm h-full">
 						<!-- Slides will be rendered by Swiper Virtual -->

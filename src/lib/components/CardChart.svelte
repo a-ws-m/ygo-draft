@@ -1,14 +1,17 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
+	import { classifyCard, type CardCategory } from '#lib/utils/card-types.ts';
 	import { Chart, ArcElement, Tooltip, Legend, DoughnutController } from 'chart.js';
 	import chroma from 'chroma-js';
 
 	// Register required Chart.js components
 	Chart.register(ArcElement, Tooltip, Legend, DoughnutController);
+
+	const CATEGORY_ORDER: CardCategory[] = ['Monster', 'Spell', 'Trap'];
 
 	let {
 		cube = [],
@@ -40,9 +43,15 @@
 	} = $props();
 
 	let chartCanvas = $state<HTMLCanvasElement | null>(null);
-	let chartInstance = $state<Chart | null>(null);
+	let chartInstance: Chart | null = null;
 	let selectedProperty = $state(untrack(() => property));
-	let oldProperty = $state(untrack(() => property));
+
+	// Drill-down state for the type mode: a top-level category, or a single
+	// subtype. Both `null` means "show everything".
+	let focusCategory = $state<CardCategory | null>(null);
+	let focusSubtype = $state<string | null>(null);
+	// The hierarchical dropdown's current value ('' = all, category name, or a subtype).
+	let focusValue = $state('');
 
 	// Generate a colorPalette based on the selected property
 	let colorPalette = $derived.by((): Record<string, string | string[]> => {
@@ -106,42 +115,6 @@
 		}
 	});
 
-	let distributionData = $derived<{
-		[k: string]: Promise<{ category: string; count: number }[]>;
-	}>(calculateAllDistributions());
-
-	let chartData = $derived.by(async () => {
-		const data = distributionData[selectedProperty];
-		if (!data) {
-			return Promise.resolve({ labels: [], datasets: [] });
-		}
-
-		// Special handling for type and race with multi-layer charts
-		if (selectedProperty === 'type' || selectedProperty === 'race') {
-			return getMultiSeriesChartData(selectedProperty);
-		}
-
-		// Standard single-layer doughnut chart for other properties
-		return data.then((distribution) => {
-			// Get appropriate colors based on categories
-			const colors = distribution.map((item, index) => {
-				return getColorForCategory(item.category, index)[0];
-			});
-
-			return {
-				labels: distribution.map((item) => item.category),
-				datasets: [
-					{
-						data: distribution.map((item) => item.count),
-						backgroundColor: colors,
-						borderWidth: 1,
-						borderColor: themeStore.baseContentColor
-					}
-				]
-			};
-		});
-	});
-
 	function getColorForCategory(category: string, index: number): [string, boolean] {
 		// Get the color for a specific category from the color palette
 		if (colorPalette[category]) {
@@ -160,169 +133,211 @@
 		return [defaultColors[index % defaultColors.length], false];
 	}
 
-	let mainCategoryData: { category: string; count: number }[] = [];
-	let specificTypeData: { category: string; count: number; mainCategory: string }[] = [];
+	// The cards the chart visualises: the filtered slice when the list filters,
+	// otherwise the whole cube.
+	let baseCards = $derived(filteredIndices.length > 0 ? filteredIndices.map((i) => cube[i]) : cube);
 
-	// Process data for multi-series pie/doughnut chart (type and race)
-	async function getMultiSeriesChartData(prop: string) {
-		// Map to track card counts for both main categories and specific types
-		const mainCategoryCounts: Record<string, number> = {};
-		const specificTypeCounts: Record<
-			string,
-			{ category: string; count: number; mainCategory: string }
-		> = {};
-
-		// Process cards
-		const filteredCube = filteredIndices.length > 0 ? filteredIndices.map((i) => cube[i]) : cube;
-		filteredCube.forEach((card: any) => {
-			const cardType = card.apiData?.type || card.type;
-			if (!cardType) return;
-
+	// Type/subtype distribution of the current data, via the shared classifier.
+	let typeDistribution = $derived.by(() => {
+		const byCategory = new Map<CardCategory, Map<string, number>>();
+		let total = 0;
+		for (const card of baseCards) {
+			const { category, subtype } = classifyCard(
+				card.apiData?.type || card.type,
+				card.apiData?.race
+			);
+			if (!category || !subtype) continue;
 			const quantity = card.quantity || 1;
+			total += quantity;
+			const subtypes = byCategory.get(category) ?? new Map<string, number>();
+			subtypes.set(subtype, (subtypes.get(subtype) ?? 0) + quantity);
+			byCategory.set(category, subtypes);
+		}
+		return { byCategory, total };
+	});
 
-			// Determine main category (Monster, Spell, Trap)
-			let mainCategory = '';
-			if (cardType.includes('Monster')) {
-				mainCategory = 'Monster';
-			} else if (cardType.includes('Spell')) {
-				mainCategory = 'Spell';
-			} else if (cardType.includes('Trap')) {
-				mainCategory = 'Trap';
-			}
-
-			// Add to main category count
-			if (mainCategory) {
-				mainCategoryCounts[mainCategory] = (mainCategoryCounts[mainCategory] || 0) + quantity;
-			}
-
-			// If we're looking at race/type, handle the specific values
-			if (prop === 'type') {
-				const key = cardType;
-				if (!specificTypeCounts[key]) {
-					specificTypeCounts[key] = { category: cardType, count: 0, mainCategory };
-				}
-				specificTypeCounts[key].count += quantity;
-			} else if (prop === 'race') {
-				const race = card.apiData?.race;
-				if (race) {
-					const key = race + '-' + mainCategory;
-					if (!specificTypeCounts[key]) {
-						specificTypeCounts[key] = { category: race, count: 0, mainCategory };
-					}
-					specificTypeCounts[key].count += quantity;
-				}
-			}
-		});
-
-		// Convert to arrays for Chart.js
-		mainCategoryData = Object.entries(mainCategoryCounts)
-			.map(([category, count]) => ({ category, count }))
-			.sort((a, b) => b.count - a.count);
-
-		// Group specific types by their main category
-		const specificTypesByMainCategory: Record<string, (typeof specificTypeCounts)[string][]> = {};
-
-		// Organize specific types by their main category
-		Object.values(specificTypeCounts).forEach((item) => {
-			if (!specificTypesByMainCategory[item.mainCategory]) {
-				specificTypesByMainCategory[item.mainCategory] = [];
-			}
-			specificTypesByMainCategory[item.mainCategory].push(item);
-		});
-
-		// Sort main categories first, then specific types within each category
-		const orderedSpecificTypeData: (typeof specificTypeCounts)[string][] = [];
-
-		// For each main category (in the order they'll appear in the chart)
-		mainCategoryData.forEach((mainCategory) => {
-			// Get the specific types for this main category
-			const typesInCategory = specificTypesByMainCategory[mainCategory.category] || [];
-
-			// Sort the specific types within this category by count
-			typesInCategory.sort((a, b) => b.count - a.count);
-
-			// Add them to our ordered array
-			orderedSpecificTypeData.push(...typesInCategory);
-		});
-
-		// Now specificTypeData is ordered to match main categories
-		specificTypeData = orderedSpecificTypeData;
-
-		let paletteIndex = 0;
-		// Prepare datasets for multi-layer pie/doughnut chart
-		// Generate colors for main categories
-		const mainCategoryColors = mainCategoryData.map((item) => {
-			const [color, isSpecific] = getColorForCategory(item.category, paletteIndex);
-			if (!isSpecific) {
-				paletteIndex++;
-			}
-			return color;
-		});
-
-		// Generate colors for specific types
-		const specificTypeColors = specificTypeData.map((item) => {
-			const [color, isSpecific] = getColorForCategory(item.category, paletteIndex);
-			if (!isSpecific) {
-				paletteIndex++;
-			}
-			return color;
-		});
-
+	// Every subtype present in the cube, grouped by category — the dropdown tree.
+	let typeOptions = $derived.by(() => {
+		const groups: Record<CardCategory, Set<string>> = {
+			Monster: new Set(),
+			Spell: new Set(),
+			Trap: new Set()
+		};
+		for (const card of cube) {
+			const { category, subtype } = classifyCard(
+				card.apiData?.type || card.type,
+				card.apiData?.race
+			);
+			if (category && subtype) groups[category].add(subtype);
+		}
 		return {
-			labels: [
-				...mainCategoryData.map((item) => item.category),
-				...specificTypeData.map((item) => item.category)
-			],
+			Monster: [...groups.Monster].sort(),
+			Spell: [...groups.Spell].sort(),
+			Trap: [...groups.Trap].sort()
+		};
+	});
+
+	function categoryOfSubtype(subtype: string): CardCategory | null {
+		for (const category of CATEGORY_ORDER) {
+			if (typeOptions[category].includes(subtype)) return category;
+		}
+		return null;
+	}
+
+	function subtypesFor(category: CardCategory): { label: string; count: number }[] {
+		const subtypes = typeDistribution.byCategory.get(category);
+		if (!subtypes) return [];
+		return [...subtypes.entries()]
+			.map(([label, count]) => ({ label, count }))
+			.sort((a, b) => b.count - a.count);
+	}
+
+	function countFor(subtype: string): number {
+		for (const subtypes of typeDistribution.byCategory.values()) {
+			if (subtypes.has(subtype)) return subtypes.get(subtype)!;
+		}
+		return 0;
+	}
+
+	// When the data (or the focus) resolves to a single type, show a count
+	// instead of a one-segment doughnut.
+	let countInfo = $derived.by(() => {
+		if (selectedProperty !== 'type') return null;
+		if (focusSubtype) {
+			return {
+				label: focusSubtype,
+				category: categoryOfSubtype(focusSubtype),
+				count: countFor(focusSubtype)
+			};
+		}
+		const labels = [...typeDistribution.byCategory.values()].flatMap((subtypes) => [
+			...subtypes.keys()
+		]);
+		if (labels.length !== 1) return null;
+		const label = labels[0];
+		return { label, category: categoryOfSubtype(label), count: countFor(label) };
+	});
+
+	// Ring descriptor for the doughnut datasets.
+	function ring(data: number[], backgroundColor: string[]) {
+		return { data, backgroundColor, borderWidth: 1, borderColor: themeStore.baseContentColor };
+	}
+
+	function typeChartData(): any {
+		const categories = CATEGORY_ORDER.filter((c) => typeDistribution.byCategory.has(c)).map(
+			(c) => ({
+				category: c,
+				count: subtypesFor(c).reduce((sum, item) => sum + item.count, 0),
+				subtypes: subtypesFor(c)
+			})
+		);
+		if (categories.length === 0) return { labels: [], datasets: [] };
+
+		// Drill into one category (clicked, or the only one left). A stale focus
+		// on a category the current data no longer holds is ignored.
+		const drilled =
+			focusCategory && typeDistribution.byCategory.has(focusCategory)
+				? focusCategory
+				: categories.length === 1
+					? categories[0].category
+					: null;
+		if (drilled) {
+			const subtypes = subtypesFor(drilled);
+			return {
+				labels: subtypes.map((item) => item.label),
+				datasets: [
+					ring(
+						subtypes.map((item) => item.count),
+						subtypes.map((item, index) => getColorForCategory(item.label, index)[0])
+					)
+				]
+			};
+		}
+
+		// Two rings: categories outside, their subtypes inside.
+		const subtypes = categories.flatMap((item) => item.subtypes);
+		return {
+			labels: [...categories.map((item) => item.category), ...subtypes.map((item) => item.label)],
 			datasets: [
-				{
-					// Outer ring - main categories (Monster, Spell, Trap)
-					label: 'Card Categories',
-					data: mainCategoryData.map((item) => item.count),
-					backgroundColor: mainCategoryColors,
-					borderWidth: 1,
-					borderColor: themeStore.baseContentColor
-				},
-				{
-					// Inner ring - specific types
-					label: 'Specific Types',
-					data: specificTypeData.map((item) => item.count),
-					backgroundColor: specificTypeColors,
-					borderWidth: 1,
-					borderColor: themeStore.baseContentColor
-				}
+				ring(
+					categories.map((item) => item.count),
+					categories.map((item, index) => getColorForCategory(item.category, index)[0])
+				),
+				ring(
+					subtypes.map((item) => item.count),
+					subtypes.map((item, index) => getColorForCategory(item.label, index)[0])
+				)
 			]
 		};
 	}
 
-	function calculateAllDistributions(): {
-		[k: string]: Promise<{ category: string; count: number }[]>;
-	} {
-		// Return property information with a promise for each distribution
-		return Object.fromEntries(
-			chartProperties.map((prop: { value: string; label: string }) => [
-				prop.value,
-				getDistribution(
-					filteredIndices.map((i) => cube[i]),
-					prop.value
-				)
-			])
+	function raceChartData(): any {
+		const categoryCounts = new Map<CardCategory, number>();
+		const raceCounts = new Map<string, { label: string; count: number; category: CardCategory }>();
+		for (const card of baseCards) {
+			const race = card.apiData?.race;
+			if (!race) continue;
+			const { category } = classifyCard(card.apiData?.type || card.type, race);
+			if (!category) continue;
+			const quantity = card.quantity || 1;
+			categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + quantity);
+			const key = `${category}:${race}`;
+			const entry = raceCounts.get(key) ?? { label: race, count: 0, category };
+			entry.count += quantity;
+			raceCounts.set(key, entry);
+		}
+		const categories = CATEGORY_ORDER.filter((c) => categoryCounts.has(c)).map((c) => ({
+			category: c,
+			count: categoryCounts.get(c)!
+		}));
+		const races = [...raceCounts.values()].sort(
+			(a, b) =>
+				CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category) || b.count - a.count
 		);
+		return {
+			labels: [...categories.map((item) => item.category), ...races.map((item) => item.label)],
+			datasets: [
+				ring(
+					categories.map((item) => item.count),
+					categories.map((item, index) => getColorForCategory(item.category, index)[0])
+				),
+				ring(
+					races.map((item) => item.count),
+					races.map((item, index) => getColorForCategory(item.label, index)[0])
+				)
+			]
+		};
 	}
 
+	function simpleChartData(): any {
+		const distribution = getDistribution(baseCards, selectedProperty);
+		return {
+			labels: distribution.map((item) => item.category),
+			datasets: [
+				ring(
+					distribution.map((item) => item.count),
+					distribution.map((item, index) => getColorForCategory(item.category, index)[0])
+				)
+			]
+		};
+	}
+
+	let chartData = $derived.by((): any => {
+		if (countInfo) return null;
+		if (selectedProperty === 'type') return typeChartData();
+		if (selectedProperty === 'race') return raceChartData();
+		return simpleChartData();
+	});
+
 	// Process data to get distribution based on the selected property
-	async function getDistribution(
-		cards: any[],
-		prop: string
-	): Promise<{ category: string; count: number }[]> {
+	function getDistribution(cards: any[], prop: string): { category: string; count: number }[] {
 		const distribution: Record<string, number> = {};
 
 		cards.forEach((card) => {
 			let value;
 
 			// Extract the property value based on the property name
-			if (prop === 'type') {
-				value = card.apiData?.type || card.type || null;
-			} else if (prop === 'archetype') {
+			if (prop === 'archetype') {
 				value = card.apiData?.archetype || 'Non-Archetype';
 			} else if (prop === 'attribute') {
 				value = card.apiData?.attribute || null;
@@ -347,11 +362,7 @@
 
 		// If we're filtering by level, sort by level
 		if (prop === 'level') {
-			result.sort((a, b) => {
-				const levelA = parseInt(a.category, 10);
-				const levelB = parseInt(b.category, 10);
-				return levelA - levelB; // Sort by level ascending
-			});
+			result.sort((a, b) => parseInt(a.category, 10) - parseInt(b.category, 10));
 		}
 		// If we're filtering by rarity, sort by rarity
 		else if (prop === 'rarity') {
@@ -383,250 +394,169 @@
 		return result;
 	}
 
-	// Create chart when data changes
-	async function initializeChart() {
-		if (!chartCanvas) return;
+	// --- focus handling -------------------------------------------------------
 
-		const ctx = chartCanvas.getContext('2d');
-		if (!ctx) return;
+	function setFocus(category: CardCategory | null, subtype: string | null) {
+		focusCategory = category;
+		focusSubtype = subtype;
+		focusValue = subtype ?? category ?? '';
 
-		// Always use doughnut chart regardless of whether it's multi-series or not
-		const isMultiSeries = selectedProperty === 'type' || selectedProperty === 'race';
-		const chartType = 'doughnut';
-
-		// If there's an existing chart, destroy it
-		if (chartInstance) {
-			chartInstance.destroy();
+		if (subtype) {
+			// A subtype is a real filter value: monsters filter by `type`, Spells
+			// and Traps by `race`.
+			const parent = categoryOfSubtype(subtype);
+			filteredProperty = parent === 'Monster' ? 'type' : 'race';
+			filteredValue = subtype;
+		} else if (!filteredValue || categoryOfSubtype(filteredValue)) {
+			// A category can't be expressed as a list filter. Drop a type filter
+			// this chart set, but leave the user's own filters (attribute, …) alone.
+			filteredProperty = '';
+			filteredValue = '';
 		}
+	}
 
-		const config: any = {
-			type: chartType,
-			data: await chartData,
-			options: {
-				animation: {
-					duration: 0
+	function handleFocusChange(event: Event) {
+		const value = (event.currentTarget as HTMLSelectElement).value;
+		if (!value) return setFocus(null, null);
+		if (value === 'Monster' || value === 'Spell' || value === 'Trap') return setFocus(value, null);
+		setFocus(null, value);
+	}
+
+	// Keep the dropdown in step when the list filters drive the chart from outside.
+	$effect(() => {
+		if (selectedProperty !== 'type') return;
+		const value = filteredValue;
+		if (value && categoryOfSubtype(value)) setFocus(null, value);
+	});
+
+	function categoryOfSubtypeFromLabel(label: string): CardCategory | null {
+		return label === 'Monster' || label === 'Spell' || label === 'Trap' ? label : null;
+	}
+
+	// The label a dataset point maps to; multi-ring charts offset the inner ring.
+	function labelFor(chart: Chart, datasetIndex: number, index: number): string {
+		const outerLength = Number(chart.data.datasets[0]?.data.length ?? 0);
+		const offset = datasetIndex === 0 ? 0 : outerLength;
+		return String(chart.data.labels?.[offset + index] ?? '');
+	}
+
+	function handleFocus(datasetIndex: number, index: number) {
+		const chart = chartInstance;
+		if (!chart) return;
+		const label = labelFor(chart, datasetIndex, index);
+		if (!label) return;
+
+		if (selectedProperty === 'type') {
+			const singleRing = chart.data.datasets.length === 1;
+			if (singleRing || datasetIndex === 1) {
+				setFocus(null, label);
+			} else {
+				const category = categoryOfSubtypeFromLabel(label);
+				if (category) setFocus(category, null);
+			}
+		} else if (selectedProperty === 'race') {
+			if (datasetIndex === 1) {
+				filteredProperty = 'race';
+				filteredValue = label;
+			}
+		} else {
+			filteredProperty = selectedProperty;
+			filteredValue = label;
+		}
+	}
+
+	// "128 cards — all Effect Monsters"
+	function countPhrase(info: {
+		label: string;
+		category: CardCategory | null;
+		count: number;
+	}): string {
+		const noun = info.count === 1 ? 'card' : 'cards';
+		const what =
+			info.category === 'Monster'
+				? `${info.label}s`
+				: info.category === 'Spell'
+					? `${info.label} Spells`
+					: info.category === 'Trap'
+						? `${info.label} Traps`
+						: info.label;
+		return `${noun} — all ${what}`;
+	}
+
+	// --- chart.js -------------------------------------------------------------
+
+	function generateLabels(chart: any): any[] {
+		const outerLength = Number(chart.data.datasets[0]?.data.length ?? 0);
+		const labels: any[] = [];
+		chart.data.datasets.forEach((dataset: any, datasetIndex: number) => {
+			const offset = datasetIndex === 0 ? 0 : outerLength;
+			dataset.data.forEach((_: any, index: number) => {
+				const backgroundColor = dataset.backgroundColor;
+				labels.push({
+					text: String(chart.data.labels?.[offset + index] ?? ''),
+					fillStyle: Array.isArray(backgroundColor) ? backgroundColor[index] : backgroundColor,
+					strokeStyle: themeStore.baseContentColor,
+					lineWidth: 1,
+					index,
+					datasetIndex
+				});
+			});
+		});
+		return labels;
+	}
+
+	function buildOptions() {
+		return {
+			animation: { duration: 0 },
+			responsive: true,
+			maintainAspectRatio: true,
+			plugins: {
+				legend: {
+					display: showLegend,
+					position: 'bottom',
+					labels: {
+						color: themeStore.baseContentColor,
+						generateLabels,
+						onClick: (_event: any, legendItem: any) => {
+							if (legendItem) handleFocus(legendItem.datasetIndex ?? 0, legendItem.index);
+						}
+					}
 				},
-				responsive: true,
-				maintainAspectRatio: true,
-				borderColor: themeStore.baseContentColor,
-				plugins: {
-					legend: {
-						display: showLegend,
-						position: 'bottom',
-						labels: {
-							color: themeStore.baseContentColor,
-							generateLabels: function (chart: any) {
-								// Get the default label list
-								const original = Chart.overrides.doughnut.plugins.legend.labels.generateLabels;
-								const labelsOriginal = original.call(this, chart);
-
-								// Build an array of colors used in the datasets of the chart
-								let datasetColors = chart.data.datasets.map(function (e: any) {
-									return e.backgroundColor;
-								});
-								datasetColors = datasetColors.flat();
-
-								// Modify the color and hide state of each label
-								labelsOriginal.forEach((label) => {
-									// Change the color to match the dataset
-									label.fillStyle = datasetColors[label.index as number];
-								});
-
-								return labelsOriginal;
-							}
+				tooltip: {
+					callbacks: {
+						title: (items: any) => {
+							const item = items[0];
+							return labelFor(item.chart, item.datasetIndex, item.dataIndex);
 						},
-						onClick: (event: any, legendItem: any, _legend: any) => {
-							if (legendItem && legendItem.text) {
-								// For multi-series charts, check if we're clicking on main category legend item
-								const isMultiSeries = selectedProperty === 'type' || selectedProperty === 'race';
-
-								if (isMultiSeries && legendItem.datasetIndex === 0) {
-									// Don't apply filtering for main categories (outer ring)
-									return;
-								}
-
-								// Extract the category name without the count
-								const categoryName = legendItem.text.replace(/\s*\(\d+\)$/, '');
-								filteredValue = categoryName;
-								filteredProperty = selectedProperty;
-
-								// Update chart visibility
-								if (chartInstance) {
-									chartInstance.update();
-								}
-							}
-						}
-					},
-					tooltip: {
-						callbacks: {
-							// Customize tooltip to show the correct label and value
-							title: function (context: any) {
-								const labelIndex = context[0].dataIndex;
-								const datasetIndex = context[0].datasetIndex;
-								const label = context[0].chart.data.labels[labelIndex];
-
-								// For multi-series chart, add more context to the tooltip
-								if (isMultiSeries) {
-									// Get the value to check if this is a placeholder (zero) segment
-									const value = context[0].raw;
-									if (value === 0) return null;
-
-									// For outer ring (main categories)
-									if (datasetIndex === 0 && labelIndex < mainCategoryData.length) {
-										return `${label} Cards`;
-									}
-									// For inner ring (specific types)
-									else if (datasetIndex === 1) {
-										const specificIndex = labelIndex;
-										if (specificIndex >= 0 && specificIndex < specificTypeData.length) {
-											const specificType = specificTypeData[specificIndex];
-											if (specificType) {
-												return specificType.category;
-											}
-										}
-									}
-								}
-
-								return label;
-							},
-							label: function (context: any) {
-								const value = context.raw;
-								if (value === 0) return null; // Don't show tooltip for placeholder values
-								return `Count: ${value}`;
-							}
-						}
+						label: (context: any) => `Count: ${context.raw}`
 					}
 				}
+			},
+			onClick: (_event: any, elements: any[]) => {
+				if (elements?.length) handleFocus(elements[0].datasetIndex, elements[0].index);
 			}
 		};
-
-		// Special settings for multi-series charts
-		config.options.onClick = async (event: any, elements: any) => {
-			if (elements && elements.length > 0) {
-				const index = elements[0].index;
-				const datasetIndex = elements[0].datasetIndex;
-				filteredProperty = selectedProperty;
-
-				if (isMultiSeries) {
-					// For multi-series charts, check if we're clicking on main category (outer ring)
-					// or specific type (inner ring)
-
-					// Main categories are in datasetIndex 0 and specific types are in datasetIndex 1
-					// Only apply filter if clicking on specific types (inner ring, datasetIndex 1)
-					if (datasetIndex === 1) {
-						const value = chartInstance?.data.datasets[datasetIndex].data[index];
-						if (value && Number(value) > 0) {
-							filteredValue = specificTypeData[index].category;
-						}
-					}
-					// Clicking on main categories (outer ring) doesn't do anything
-				} else {
-					// For regular pie charts, get the value from distributionData
-					const propertyData = await distributionData[selectedProperty];
-					filteredValue = propertyData[index].category;
-				}
-			}
-		};
-
-		chartInstance = new Chart(ctx, config);
 	}
 
 	$effect(() => {
-		if (!chartInstance) return;
+		const canvas = chartCanvas;
+		const data = chartData;
 
-		const updateChart = async () => {
-			if (selectedProperty !== oldProperty) {
-				oldProperty = selectedProperty;
-				// Re-initialize the chart when property changes
-				initializeChart();
-				return;
-			}
+		if (!canvas || !data) return;
 
-			// At this point we know chartInstance is not null
-			const chart = chartInstance!;
+		const context = canvas.getContext('2d');
+		if (!context) return;
 
-			// Update the chart data
-			chart.data = await chartData;
-			chart.update();
-
-			// For multi-series charts (type and race), handle visibility differently
-			const isMultiSeries = selectedProperty === 'type' || selectedProperty === 'race';
-
-			if (isMultiSeries) {
-				// For multi-series, update visibility based on dataset and index
-				if (filteredValue && filteredProperty === selectedProperty) {
-					// Find the index of the filtered value in the labels array
-					const labelIndex = chart.data.labels?.indexOf(filteredValue) ?? -1;
-
-					if (labelIndex >= 0) {
-						// For each dataset, hide all data points except the matching one
-						chart.data.datasets.forEach((dataset, datasetIndex) => {
-							const meta = chart.getDatasetMeta(datasetIndex);
-							meta.data.forEach((dataPoint, index) => {
-								// Only show the selected segment and hide others
-								const value = Number(dataset.data[index]);
-								// @ts-expect-error Chart.js types don't expose the internal `hidden` flag on data points
-								dataPoint.hidden = index !== labelIndex && value > 0;
-							});
-						});
-					}
-				} else {
-					// If no filter is applied, show all segments
-					chart.data.datasets.forEach((dataset, datasetIndex) => {
-						const meta = chart.getDatasetMeta(datasetIndex);
-						meta.data.forEach((dataPoint, index) => {
-							const value = Number(dataset.data[index]);
-							// @ts-expect-error Chart.js types don't expose the internal `hidden` flag on data points
-							dataPoint.hidden = value === 0; // Hide only placeholder values
-						});
-					});
-				}
-			} else {
-				// Original handling for single-series charts
-				const meta = chart.getDatasetMeta(0);
-				if (!meta) return;
-				const legendItems = chart.legend?.legendItems;
-				if (!legendItems) return;
-
-				// Set the hidden property for each data point
-				legendItems.forEach((item, index) => {
-					const labelText = item.text;
-					// Extract the category name without the count for comparison
-					const categoryName = labelText.replace(/\s*\(\d+\)$/, '');
-					const isHidden =
-						filteredValue && filteredProperty == selectedProperty && categoryName !== filteredValue;
-
-					// @ts-expect-error Chart.js types don't expose the internal `hidden` flag on data points
-					meta.data[index].hidden = isHidden;
-				});
-			}
-
-			// Update colors
-			if (chart.options.plugins?.legend?.labels) {
-				chart.options.plugins.legend.labels.color = themeStore.baseContentColor;
-			}
-
-			chart.options.borderColor = themeStore.baseContentColor;
-			chart.update();
-		};
-
-		updateChart();
-	});
-
-	onMount(() => {
-		// Initialize chart after data is loaded
-		if (selectedProperty === 'type' || selectedProperty === 'race') {
-			// For multi-series charts, we can initialize right away
-			initializeChart();
-		} else {
-			// For regular pie charts, wait for data to load
-			distributionData[selectedProperty].then(initializeChart);
-		}
+		const chart = new Chart(context, {
+			type: 'doughnut',
+			data,
+			options: buildOptions() as any
+		});
+		chartInstance = chart;
 
 		return () => {
-			if (chartInstance) {
-				chartInstance.destroy();
-			}
+			chart.destroy();
+			if (chartInstance === chart) chartInstance = null;
 		};
 	});
 </script>
@@ -667,10 +597,44 @@
 				<div class="font-display text-title-md text-on-surface text-center">{title}</div>
 			{/if}
 
-			<div class="flex flex-col items-center justify-center">
-				<div class="relative aspect-square w-full max-w-md">
-					<canvas bind:this={chartCanvas}></canvas>
+			<!-- Hierarchical card-type filter (type mode only) -->
+			{#if selectedProperty === 'type'}
+				<div class="text-center">
+					<Field label="Card type">
+						<Select bind:value={focusValue} onchange={handleFocusChange}>
+							<option value="">All card types</option>
+							{#each CATEGORY_ORDER as category (category)}
+								{#if typeOptions[category].length > 0}
+									<optgroup label={category}>
+										<option value={category}>{category} — all</option>
+										{#each typeOptions[category] as subtype (subtype)}
+											<option value={subtype}>{subtype}</option>
+										{/each}
+									</optgroup>
+								{/if}
+							{/each}
+						</Select>
+					</Field>
 				</div>
+			{/if}
+
+			<div class="flex flex-col items-center justify-center">
+				{#if countInfo}
+					<div class="py-gutter-lg gap-gutter-xs flex flex-col items-center text-center">
+						<span class="font-display text-headline-lg text-on-surface">
+							{countInfo.count.toLocaleString()}
+						</span>
+						<span class="font-body text-title-md text-on-surface-variant">
+							{countPhrase(countInfo)}
+						</span>
+					</div>
+				{:else if selectedProperty === 'type' && typeDistribution.total === 0}
+					<p class="text-on-surface-variant py-gutter-xl text-center">No cards to chart.</p>
+				{:else}
+					<div class="relative aspect-square w-full max-w-md">
+						<canvas bind:this={chartCanvas}></canvas>
+					</div>
+				{/if}
 			</div>
 		</div>
 	</div>

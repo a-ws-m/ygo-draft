@@ -2,6 +2,7 @@
 	import TextCard from '#lib/components/TextCard.svelte';
 	import CardDetails from '#lib/components/CardDetails.svelte';
 	import { convertToYdk, downloadYdkFile } from '#lib/utils/ydkExporter.ts';
+	import { classifyCard, type CardCategory } from '#lib/utils/card-types.ts';
 	import { onMount, untrack } from 'svelte';
 	import FuzzySearch from 'fuzzy-search';
 	import Icon from '#lib/components/Icon.svelte';
@@ -61,9 +62,6 @@
 	let searchText = $state('');
 	let selectedFilterProperty = $state('');
 	let selectedFilterValue = $state('');
-
-	// Track previous filter property to detect changes
-	let previousFilterProperty = $state('');
 
 	// DOM pagination: cap how many cards are rendered at once so very large
 	// pools (~15k) don't build 15k tile/list nodes. Search + filters still run
@@ -151,6 +149,65 @@
 	// Available filter values based on selected property
 	const availableFilterValues = $derived(getUniquePropertyValues(selectedFilterProperty));
 
+	// Hierarchical card-type filter values (the `type` property only). Monster
+	// labels are full `type` strings; Spell/Trap labels are their `race` — the
+	// same values `CardChart` writes to filteredProperty/filteredValue.
+	const CATEGORY_ORDER: CardCategory[] = ['Monster', 'Spell', 'Trap'];
+	// A Spell/Trap `type` ("Spell Card"/"Trap Card") covers its whole category;
+	// a monster has no single `type` value, so there is no "all monsters" option.
+	const CATEGORY_ALL_VALUE: Partial<Record<CardCategory, string>> = {
+		Spell: 'Spell Card',
+		Trap: 'Trap Card'
+	};
+
+	const typeOptions = $derived.by(() => {
+		const groups: Record<CardCategory, Set<string>> = {
+			Monster: new Set(),
+			Spell: new Set(),
+			Trap: new Set()
+		};
+		for (const card of cube) {
+			const { category, subtype } = classifyCard(
+				card.apiData?.type || card.type,
+				card.apiData?.race
+			);
+			if (category && subtype) groups[category].add(subtype);
+		}
+		return {
+			Monster: [...groups.Monster].sort(),
+			Spell: [...groups.Spell].sort(),
+			Trap: [...groups.Trap].sort()
+		};
+	});
+
+	const typeFilterGroups = $derived.by(
+		(): { category: CardCategory; all?: string; subtypes: string[] }[] =>
+			CATEGORY_ORDER.flatMap((category) => {
+				const all = CATEGORY_ALL_VALUE[category];
+				const subtypes = typeOptions[category].filter((subtype) => subtype !== all);
+				if (subtypes.length === 0 && !all) return [];
+				return [{ category, all, subtypes }];
+			})
+	);
+
+	function categoryOfTypeValue(value: string): CardCategory | null {
+		return CATEGORY_ORDER.find((category) => typeOptions[category].includes(value)) ?? null;
+	}
+
+	// A Spell/Trap subtype filters on `race`, a Monster subtype on `type` — the
+	// property `CardChart` picks when a slice is focused. Whole-category values
+	// stay on `type`.
+	function handleFilterValueChange(event: Event) {
+		const value = (event.currentTarget as HTMLSelectElement).value;
+		if (selectedFilterProperty === 'type' && value) {
+			const category = Object.values(CATEGORY_ALL_VALUE).includes(value)
+				? null
+				: categoryOfTypeValue(value);
+			selectedFilterProperty = category === 'Spell' || category === 'Trap' ? 'race' : 'type';
+		}
+		selectedFilterValue = value;
+	}
+
 	// Filter cards based on search and filters
 	function filterCards(cards: any[]) {
 		let filteredResults = cards;
@@ -183,14 +240,6 @@
 				sort: true
 			});
 		}
-	});
-
-	// Clear selected filter value only when property changes from a previous value
-	$effect(() => {
-		if (selectedFilterProperty !== previousFilterProperty && previousFilterProperty !== '') {
-			selectedFilterValue = '';
-		}
-		previousFilterProperty = selectedFilterProperty;
 	});
 
 	// Clear all filters
@@ -461,7 +510,7 @@
 		<div class="gap-gutter-sm mt-gutter-xs flex flex-wrap items-center">
 			<!-- Filter dropdown -->
 			<div class="max-w-xs min-w-[200px] flex-1">
-				<Select bind:value={selectedFilterProperty}>
+				<Select bind:value={selectedFilterProperty} onchange={() => (selectedFilterValue = '')}>
 					<option value="">Filter by property</option>
 					{#each filterProperties as property (property.value)}
 						<option value={property.value}>{property.label}</option>
@@ -472,12 +521,28 @@
 			<!-- Filter value dropdown -->
 			{#if selectedFilterProperty}
 				<div class="max-w-xs min-w-[200px] flex-1">
-					<Select bind:value={selectedFilterValue}>
-						<option value="">Select value</option>
-						{#each availableFilterValues as value (value)}
-							<option {value}>{value}</option>
-						{/each}
-					</Select>
+					{#if selectedFilterProperty === 'type'}
+						<Select bind:value={selectedFilterValue} onchange={handleFilterValueChange}>
+							<option value="">Select value</option>
+							{#each typeFilterGroups as group (group.category)}
+								<optgroup label={group.category}>
+									{#if group.all}
+										<option value={group.all}>{group.category} — all</option>
+									{/if}
+									{#each group.subtypes as subtype (subtype)}
+										<option value={subtype}>{subtype}</option>
+									{/each}
+								</optgroup>
+							{/each}
+						</Select>
+					{:else}
+						<Select bind:value={selectedFilterValue}>
+							<option value="">Select value</option>
+							{#each availableFilterValues as value (value)}
+								<option {value}>{value}</option>
+							{/each}
+						</Select>
+					{/if}
 				</div>
 			{/if}
 
