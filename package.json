@@ -58,7 +58,9 @@
 		"chroma-js": "^3.1.2",
 		"drizzle-orm": "^0.45.2",
 		"fuzzy-search": "^3.2.1",
+		"obscenity": "^0.4.6",
 		"papaparse": "^5.5.3",
+		"svelte-easy-crop": "^5.0.1",
 		"swiper": "^12.1.2",
 		"tippy.js": "^6.3.7"
 	},

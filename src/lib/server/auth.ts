@@ -45,6 +45,15 @@ export const auth = betterAuth({
 		// gates *publishing* (see `cubes-guard.ts`), not signing in.
 	},
 	user: {
+		// Profile fields we own. `input: false` on every one is the whole point:
+		// better-auth then rejects them on `/api/auth/update-user`, so the only
+		// way to write them is our own `PATCH /api/profile`, which re-validates
+		// each value itself. `handle` is unique (a unique index backs it).
+		additionalFields: {
+			handle: { type: 'string', required: false, input: false, unique: true },
+			pfp_card_id: { type: 'number', required: false, input: false },
+			pfp_crop: { type: 'string', required: false, input: false }
+		},
 		// Self-serve account deletion (GDPR). Anonymous users also have the
 		// built-in `/api/auth/delete-anonymous-user`; this gives real accounts the
 		// same right through `/api/auth/delete-user` (with a password/token later).

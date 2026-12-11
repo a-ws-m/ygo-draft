@@ -26,9 +26,15 @@ importers:
       fuzzy-search:
         specifier: ^3.2.1
         version: 3.2.1
+      obscenity:
+        specifier: ^0.4.6
+        version: 0.4.6
       papaparse:
         specifier: ^5.5.3
         version: 5.5.3
+      svelte-easy-crop:
+        specifier: ^5.0.1
+        version: 5.0.1(svelte@5.60.2(@typescript-eslint/types@8.42.0))
       swiper:
         specifier: ^12.1.2
         version: 12.1.2
@@ -2639,6 +2645,10 @@ packages:
     resolution: {integrity: sha512-lZJDB8ekFEoJtlzAyNZnUXcMYT+bXeLvC4IwVJf4J1rCUfDlMPphEVPzj9b7ysEJqIglwP5qS92CXFqDCg5VxA==}
     engines: {node: '>=18'}
 
+  obscenity@0.4.6:
+    resolution: {integrity: sha512-pHk7kNN7j3L3zGhhGnwxjvXIGsPpLrcZl2r58fqWh/V/rH6b/dafscj2sMmAY+A/9/wPsocLmimgGk2DKeKsFQ==}
+    engines: {node: '>=18.0.0'}
+
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
@@ -2960,6 +2970,11 @@ packages:
     peerDependencies:
       svelte: ^4.0.0 || ^5.0.0
       typescript: ^5.0.0 || ^6.0.0
+
+  svelte-easy-crop@5.0.1:
+    resolution: {integrity: sha512-Dq2rgmPsSEo+K8k49TFGXZAJwJa537AR6hW1RqKEdYj7QKlc4Ya7l4VlSYWlOV8/uAiQ10VyGRdSVAUcZiMwjg==}
+    peerDependencies:
+      svelte: ^5.0.0
 
   svelte-eslint-parser@1.3.1:
     resolution: {integrity: sha512-0Iztj5vcOVOVkhy1pbo5uA9r+d3yaVoE5XPc9eABIWDOSJZ2mOsZ4D+t45rphWCOr0uMw3jtSG2fh2e7GvKnPg==}
@@ -5306,6 +5321,8 @@ snapshots:
 
   node-releases@2.0.68: {}
 
+  obscenity@0.4.6: {}
+
   obug@3.0.0: {}
 
   open@11.0.4:
@@ -5569,6 +5586,10 @@ snapshots:
       typescript: 6.0.3
     transitivePeerDependencies:
       - picomatch
+
+  svelte-easy-crop@5.0.1(svelte@5.60.2(@typescript-eslint/types@8.42.0)):
+    dependencies:
+      svelte: 5.60.2(@typescript-eslint/types@8.42.0)
 
   svelte-eslint-parser@1.3.1(svelte@5.60.2(@typescript-eslint/types@8.42.0)):
     dependencies:
