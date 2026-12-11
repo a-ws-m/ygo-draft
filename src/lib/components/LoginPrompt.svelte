@@ -40,7 +40,10 @@
 		}
 
 		try {
-			turnstileWidget = turnstile.render('turnstile-container', {
+			// Turnstile's `render` wants an element or a CSS selector (not a bare id).
+			const container = document.getElementById('turnstile-container');
+			if (!container) throw new Error('Turnstile container not found');
+			turnstileWidget = turnstile.render(container, {
 				sitekey,
 				theme: themeStore.useDarkMode ? 'dark' : 'light',
 				callback: (token: string) => {
