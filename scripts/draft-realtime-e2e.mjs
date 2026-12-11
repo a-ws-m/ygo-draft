@@ -287,10 +287,10 @@ function testEngine() {
 }
 
 // Payload weight: the broadcast state must carry ids, not full card bodies.
-// Regression guard for the ~2–4 MB/action bug: a several-hundred-card pool must
-// serialize to a few KB, not hundreds of KB.
+// Regression guard for the ~2–4 MB/action bug: even a 3060-card pool (a realistic
+// large cube) must serialize the wire snapshot to well under 100 KB.
 function measurePayload() {
-	// Realistic body, matching the DO's `loadCards` projection (~500–900 B/card).
+	// A realistic full card body (~500–900 B/card) — the shape the wire must NOT carry.
 	const desc = 'Once per turn, you can Special Summon a Dragon monster. '.repeat(6).slice(0, 340);
 	const makeCard = (index) => ({
 		index,
@@ -323,9 +323,9 @@ function measurePayload() {
 			numberOfPlayers: 2,
 			numberOfPiles: 3,
 			packSize: 15,
-			draftedDeckSize: 240
+			draftedDeckSize: 1530
 		},
-		Array.from({ length: 480 }, (_, i) => makeCard(i))
+		Array.from({ length: 3060 }, (_, i) => makeCard(i))
 	);
 	const before = Buffer.byteLength(JSON.stringify(state));
 	const after = Buffer.byteLength(JSON.stringify(toWireState(state)));
@@ -333,6 +333,8 @@ function measurePayload() {
 		after < before / 10,
 		`wire state must be >10x smaller (before ${before} B, after ${after} B)`
 	);
+	// Absolute ceiling: an id-only wire snapshot for a large pool stays tiny.
+	assert(after < 250_000, `wire state must stay under 250 KB (was ${after} B)`);
 	assert.deepEqual(
 		toWireState(state)
 			.deck.slice(0, 1)
@@ -341,7 +343,7 @@ function measurePayload() {
 		'wire cards are { id, index } only'
 	);
 	console.log(
-		`PASS  payload (480-card pool): state ${before} B -> wire ${after} B ` +
+		`PASS  payload (3060-card pool): state ${before} B -> wire ${after} B ` +
 			`(${(100 * (after / before)).toFixed(2)}%, ${(before / after).toFixed(0)}x smaller)`
 	);
 }
@@ -919,6 +921,35 @@ async function runAdmission() {
 	);
 }
 
+// >500-card create smoke: exercises the chunked client card fetch path's server
+// side and the batched D1 writes. 600 cubes span 30 inserts (CUBE_BATCH 20)
+// grouped into `db.batch` round-trips, well past the single-statement limits.
+async function runLargeCubeSmoke() {
+	const u1 = await signIn();
+	const N = 600;
+	const { res, body } = await http('/api/drafts', {
+		method: 'POST',
+		cookie: u1.cookie,
+		body: pretty({
+			draft: {
+				draft_method: 'winston',
+				pool_size: N,
+				number_of_players: 2,
+				number_of_piles: 3,
+				pack_size: 15,
+				drafted_deck_size: N / 2
+			},
+			cubes: Array.from({ length: N }, (_, index) => ({ card_id: CARD_ID, index }))
+		})
+	});
+	assert.equal(res.status, 201, `large cube create -> 201 (got ${res.status})`);
+	assert(body?.id, 'large cube create returns an id');
+	const { res: getRes, body: got } = await http(`/api/drafts/${body.id}`, { cookie: u1.cookie });
+	assert.equal(getRes.status, 200, `large cube get -> 200 (got ${getRes.status})`);
+	assert.equal(got?.cubes?.length, N, `large cube read back has all ${N} cubes`);
+	console.log(`PASS  large cube: ${N}-cube draft created (batched writes) + read back`);
+}
+
 // ───────────────────────────── server lifecycle ────────────────────────────
 
 function seedLocalDb() {
@@ -1015,6 +1046,7 @@ async function main() {
 	measurePayload();
 	await startServer();
 	await seedCard();
+	await runLargeCubeSmoke();
 	await runDraft('winston');
 	await runDraft('rochester');
 	await runDraft('grid');

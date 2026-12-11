@@ -108,7 +108,9 @@ export const POST = async ({ request, locals }) => {
 		db.select({ id: cards.id }).from(cards).where(inArray(cards.id, part))
 	);
 	for (const group of chunk(idChecks, STATEMENTS_PER_BATCH)) {
-		const results = (await db.batch(group as unknown as BatchItem)) as { id: number }[][];
+		const results = (await db.batch(group as unknown as BatchItem)) as unknown as {
+			id: number;
+		}[][];
 		for (const rows of results) for (const r of rows) knownCardIds.add(r.id);
 	}
 	const unknownCardId = cardIds.find((id) => !knownCardIds.has(id));

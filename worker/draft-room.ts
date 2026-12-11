@@ -1,5 +1,4 @@
 import { DurableObject } from 'cloudflare:workers';
-import { cardImageUrl } from '../src/lib/card-image';
 import {
 	applyAction,
 	init,
@@ -44,7 +43,7 @@ const STATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
  *
  * Start (also an RPC, called by the SvelteKit start route):
  *   getPresence() -> connected user ids, for presence-sourced participants.
- *   start(draftId) -> read cubes+cards from D1, init the engine, persist, and
+ *   start(draftId) -> read cubes from D1, init the engine, persist, and
  *                     broadcast `state` + `draft-started`.
  */
 export class DraftRoom extends DurableObject {
@@ -312,6 +311,3 @@ function parseParticipants(raw: string | null): string[] {
 		return [];
 	}
 }
-
-// Image URLs are derived server-side by the shared helper, so broadcast cards
-// render identically to the client (`src/lib/services/cardService.ts`).

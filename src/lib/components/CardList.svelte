@@ -5,7 +5,7 @@
 	import { onMount, untrack } from 'svelte';
 	import FuzzySearch from 'fuzzy-search';
 	import Icon from '#lib/components/Icon.svelte';
-	import tippy from 'tippy.js';
+	import { delegate } from 'tippy.js';
 	import Button from '#lib/ui/Button.svelte';
 	import ButtonGroup from '#lib/ui/ButtonGroup.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -59,6 +59,12 @@
 
 	// Track previous filter property to detect changes
 	let previousFilterProperty = $state('');
+
+	// DOM pagination: cap how many cards are rendered at once so very large
+	// pools (~15k) don't build 15k tile/list nodes. Search + filters still run
+	// over the full set — only the rendered slice is paged.
+	const pageSize = 200;
+	let page = $state(1);
 
 	// Create a fuzzy searcher instance
 	let searcher = $state<FuzzySearch<any> | null>(null);
@@ -194,28 +200,25 @@
 		return small ? card.smallImageUrl : card.imageUrl;
 	}
 
-	function tooltip(card: any) {
-		// Mount the card details component to the tooltip
-
-		// Create a tooltip instance
-		return (element: Element) => {
-			void card; // Trigger Svelte reactivity when card changes
-
-			const tooltipInstance = tippy(element, {
-				content: element.querySelector('.card-details-content')?.innerHTML,
-				allowHTML: true,
-				maxWidth: 500,
-				interactive: false,
-				trigger: 'mouseenter focus',
-				arrow: false,
-				hideOnClick: false,
-				placement: 'auto',
-				duration: [200, 0],
-				animation: 'shift-away',
-				theme: 'ink'
-			});
-			return tooltipInstance.destroy;
-		};
+	// One delegated tippy over the whole tile grid. Instances are created lazily
+	// on first hover/focus of a card (not eagerly for every card), and the
+	// `.card-details-content` hook + `ink` theme are preserved.
+	function tileTooltips(node: HTMLElement) {
+		const instance = delegate(node, {
+			target: '[data-card-tip]',
+			content: (ref) => ref.querySelector('.card-details-content')?.innerHTML ?? '',
+			allowHTML: true,
+			maxWidth: 500,
+			interactive: false,
+			trigger: 'mouseenter focus',
+			arrow: false,
+			hideOnClick: false,
+			placement: 'auto',
+			duration: [200, 0],
+			animation: 'shift-away',
+			theme: 'ink'
+		});
+		return () => instance.destroy();
 	}
 
 	// Handle card selection for multiselect mode
@@ -321,13 +324,29 @@
 
 	// Derived values
 	const filteredIndices = $derived(filterCards(cube));
-	const isFiltered = $derived(filteredIndices.length < cube.length);
 	const totalCards = $derived(
 		filteredIndices.reduce((sum, index) => sum + (cube[index].quantity || 1), 0)
 	);
 	const hasFilters = $derived(!!searchText || !!selectedFilterValue);
+	// Only one page of the filtered set is rendered (tile/list) or handed to the
+	// carousel at a time; everything else waits behind the pager.
+	const pageCount = $derived(Math.max(1, Math.ceil(filteredIndices.length / pageSize)));
+	const currentPage = $derived(Math.min(page, pageCount));
+	const visibleIndices = $derived(
+		filteredIndices.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+	);
+	const pageStart = $derived((currentPage - 1) * pageSize + 1);
 	// Add dynamic container height class based on view mode
 	const containerHeightClass = $derived(viewMode === 'carousel' ? 'min-h-[60vh]' : 'h-[60vh]');
+
+	// Jump back to the first page whenever the query changes.
+	$effect(() => {
+		void searchText;
+		void selectedFilterProperty;
+		void selectedFilterValue;
+		void matchDescription;
+		page = 1;
+	});
 </script>
 
 <div class="gap-gutter-md relative flex flex-col">
@@ -502,7 +521,7 @@
 			{:else if viewMode === 'carousel'}
 				{#await import('#lib/components/CardCarousel.svelte') then { default: CardCarousel }}
 					<CardCarousel
-						filteredCube={isFiltered ? filteredIndices.map((index) => cube[index]) : cube}
+						filteredCube={visibleIndices.map((index) => cube[index])}
 						clickable={selectMultiple > 0 || clickable}
 						onCardClick={handleCardClick}
 						{selectedCardIndices}
@@ -512,14 +531,11 @@
 				<div
 					class="grid auto-cols-max grid-cols-1 justify-items-center gap-4 p-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
 					style="grid-template-columns: repeat(auto-fill, minmax(min(calc(100% / 3 - 16px), 271px), 1fr));"
+					{@attach tileTooltips}
 				>
-					{#each cube as card, index (index)}
-						<div
-							class={[
-								'flex w-full max-w-[271px] flex-col items-center [perspective:1000px]',
-								isFiltered && !filteredIndices.includes(index) && 'hidden'
-							]}
-						>
+					{#each visibleIndices as index (index)}
+						{@const card = cube[index]}
+						<div class="flex w-full max-w-[271px] flex-col items-center [perspective:1000px]">
 							<button
 								class={[
 									'rounded-card shadow-ink-sm bg-surface-lowest ease-surface-enter hover:shadow-ink-lg relative w-full overflow-hidden border-2 transition-[transform,box-shadow] duration-100 motion-safe:[transform:translateY(var(--ty,0px))_rotateX(var(--rx,0deg))_rotateY(var(--ry,0deg))] motion-safe:hover:[--ty:-4px] motion-safe:focus-visible:[--ty:-4px]',
@@ -535,11 +551,11 @@
 								]}
 								type="button"
 								data-testid={clickable ? `card-${card.index ?? index}` : undefined}
+								data-card-tip
 								onclick={() => handleCardClick(card)}
 								onkeydown={(e) => e.key === 'Enter' && handleCardClick(card)}
 								onpointermove={trackTileTilt}
 								onpointerleave={resetTileTilt}
-								{@attach tooltip(card)}
 							>
 								<!-- Card Image -->
 								<div class="relative aspect-[813/1185] w-full max-w-[271px]">
@@ -593,8 +609,9 @@
 				</div>
 			{:else}
 				<div class="space-y-2 p-2">
-					{#each cube as card, index (index)}
-						<div class={[isFiltered && !filteredIndices.includes(index) && 'hidden']}>
+					{#each visibleIndices as index (index)}
+						{@const card = cube[index]}
+						<div>
 							<TextCard
 								{card}
 								{showDescription}
@@ -610,6 +627,45 @@
 				</div>
 			{/if}
 		</div>
+
+		<!-- Pager: only shown when the filtered set spans more than one page -->
+		{#if pageCount > 1}
+			<div class="gap-gutter-sm mt-gutter-sm flex flex-wrap items-center justify-between">
+				<p class="font-body text-body-md text-on-surface-variant">
+					Showing
+					<span class="text-on-surface font-semibold">
+						{pageStart}–{Math.min(currentPage * pageSize, filteredIndices.length)}
+					</span>
+					of {filteredIndices.length}
+				</p>
+				<ButtonGroup>
+					<Button
+						variant="ghost"
+						size="sm"
+						icon="arrow-right"
+						title="Previous page"
+						aria-label="Previous page"
+						disabled={currentPage <= 1}
+						class="[&_span_svg]:rotate-180"
+						onclick={() => (page = currentPage - 1)}
+					/>
+					<span
+						class="text-on-surface-variant px-gutter-sm font-body text-label-sm inline-flex h-8 items-center tabular-nums"
+					>
+						{currentPage} / {pageCount}
+					</span>
+					<Button
+						variant="ghost"
+						size="sm"
+						icon="arrow-right"
+						title="Next page"
+						aria-label="Next page"
+						disabled={currentPage >= pageCount}
+						onclick={() => (page = currentPage + 1)}
+					/>
+				</ButtonGroup>
+			</div>
+		{/if}
 
 		<!-- Selection confirmation button (for multi-select mode) -->
 		{#if selectMultiple > 0}

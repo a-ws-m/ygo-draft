@@ -115,3 +115,15 @@ Toast/Divider/Join, and the 3D card hover on the grid). F5 (the new screens:
 Popular Cubes, My Cubes / Draft History, standalone Deck Builder analytics and
 Cube Creator) remains spec-only in `DESIGN-SPEC.md`. The temporary
 `src/routes/dev/ui` preview route has been removed.
+
+## F6 — SEO: un-gate the landing page (planned)
+
+**Problem:** the landing (`/`) renders `DraftForm`, which requires auth, so the first paint is the Turnstile sign-in prompt. That gates the public page behind a bot check — bad for SEO/crawlability — and puts a captcha between a visitor and the product.
+
+**Plan:**
+
+- Render the landing's public content (hero, cube preview, draft-method info) with **no auth and no captcha**. Trigger the Turnstile sign-in **only at the point of need** — when the visitor creates, joins, or starts a draft, or on any authenticated API call.
+- Keep Turnstile guarding `POST /api/auth/sign-in/anonymous` and the room create/join/start endpoints; the _page_ is not gated.
+- Give the landing **meaningful initial HTML** for crawlers (prerendered content, not an empty shell) and add `<title>` / meta description / Open Graph / `robots.txt` / `sitemap.xml`.
+
+**Acceptance:** the landing's prerendered HTML contains the hero + key copy with no captcha; anonymous sign-in is requested only on an action; SEO meta + robots/sitemap present; existing e2e stays green.
