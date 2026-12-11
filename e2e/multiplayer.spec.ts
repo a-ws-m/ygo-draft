@@ -121,6 +121,10 @@ async function playToCompletion(s: Session, method: Method) {
 	for (const p of pages) {
 		expect((await wire(p)).allFinished, 'both contexts reached finished').toBe(true);
 	}
+	// Results screen: every player's deck is listed, labelled with their name.
+	await expect(pages[0].getByTestId('results')).toBeVisible();
+	await expect(pages[0].getByTestId('result-deck-0')).toBeVisible();
+	await expect(pages[0].getByTestId('result-deck-1')).toBeVisible();
 }
 
 const dispose = async (s: Session) => {
@@ -265,6 +269,31 @@ test('waiting room: ready only at full roster; third user refused', async ({ bro
 	await expect(C.getByText('Draft room is full')).toBeVisible();
 	await expect(A.getByTestId('presence-count')).toContainText('2/2');
 	await expect(B.getByTestId('presence-count')).toContainText('2/2');
+
+	// The lobby lists players by name and marks the viewer's own seat.
+	await expect(A.getByText('You')).toBeVisible();
+
+	// Start-anyway: a 3-player draft may start early with only the 2 present.
+	const ctxCreator = await browser.newContext();
+	const ctxGuest = await browser.newContext();
+	await signIn(ctxCreator);
+	const earlyId = await createDraft(ctxCreator, 'winston', 3);
+	const P = await openDraft(ctxCreator, earlyId);
+	await expect(P.getByTestId('presence-count')).toContainText('1/3');
+	await expect(P.getByTestId('start-anyway')).toHaveCount(0); // one player cannot start
+
+	await signIn(ctxGuest);
+	const G = await openDraft(ctxGuest, earlyId);
+	await expect(P.getByTestId('presence-count')).toContainText('2/3');
+	await expect(P.getByTestId('start-anyway')).toContainText('2/3');
+
+	await P.getByTestId('start-anyway').click();
+	await P.getByTestId('start-anyway-confirm').click();
+	await expect.poll(async () => (await wire(P)).draftStarted, { timeout: 15_000 }).toBe(true);
+	await expectConverged([P, G], 'started early with 2 of 3');
+
+	await ctxCreator.close();
+	await ctxGuest.close();
 
 	await ctxA.close();
 	await ctxB.close();

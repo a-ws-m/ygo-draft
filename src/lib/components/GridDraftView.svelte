@@ -5,6 +5,7 @@
 	import CardDetails from '#lib/components/CardDetails.svelte';
 	import CardList from '#lib/components/CardList.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import type { DraftCard } from '#lib/types.ts';
 	import tippy from 'tippy.js';
 	import 'tippy.js/dist/tippy.css';
 
@@ -24,13 +25,15 @@
 	let showConfirmationModal = $state(false); // New state for modal
 
 	// Get flat array of selected cards based on row or column
-	let selectedCards = $derived.by(() => {
+	let selectedCards = $derived.by((): DraftCard[] => {
 		if (!grid || grid.length === 0) return [];
 
 		if (selectionType === 'row' && selectedRow >= 0 && selectedRow < grid.length) {
-			return grid[selectedRow].filter((card) => card); // Filter out null/undefined
+			return grid[selectedRow].filter((card): card is DraftCard => card !== null);
 		} else if (selectionType === 'column' && selectedCol >= 0) {
-			const columnCards = grid.map((row) => row[selectedCol]).filter((card) => card); // Filter out null/undefined
+			const columnCards = grid
+				.map((row) => (row ? row[selectedCol] : null))
+				.filter((card): card is DraftCard => card !== null);
 			return columnCards;
 		}
 		return [];
@@ -40,7 +43,7 @@
 	let turnCheckInterval: number;
 
 	// Function to create tooltips for card details
-	function tooltip(card: any) {
+	function tooltip(card: DraftCard) {
 		return (element: Element) => {
 			void card; // Trigger reactivity for card details
 
@@ -75,7 +78,7 @@
 	});
 
 	// Helper function to get card image URL
-	function getCardImage(card: any, small = false) {
+	function getCardImage(card: DraftCard, small = false) {
 		return small ? card.smallImageUrl : card.imageUrl;
 	}
 

@@ -48,7 +48,7 @@ function toDraftCard(wire: WireCard): DraftCard {
 		index: wire.index,
 		name: '',
 		type: '',
-		apiData: { type: '' },
+		apiData: { type: '', desc: '', race: '' },
 		imageUrl: '',
 		smallImageUrl: '',
 		quantity: 1,
@@ -96,6 +96,7 @@ export function applyState(state: DraftState | null) {
 	);
 	draftStore.store.completedPlayers = state.completedPlayers;
 	draftStore.store.draftedDeckSize = state.draftedDeckSize;
+	draftStore.store.draftedDecks = state.draftedDecks.map((deck) => deck.map(toDraftCard));
 	draftStore.store.draftedDeck =
 		myIndex >= 0 ? (state.draftedDecks[myIndex] ?? []).map(toDraftCard) : [];
 
@@ -120,6 +121,7 @@ export function applyState(state: DraftState | null) {
 
 /** Presence from the waiting room: who is connected, and whether the room is full. */
 export function applyPresence(users: PresenceUser[]) {
+	draftStore.store.presenceUsers = users;
 	draftStore.store.connectedUsers = users.length;
 	draftStore.store.draftReady = users.length === draftStore.store.numberOfPlayers;
 }

@@ -62,10 +62,11 @@ export async function signIn(context: BrowserContext): Promise<string> {
 	return id!;
 }
 
-/** Create a 12-card, 2-player micro-draft as `context`'s user (the creator). */
+/** Create a 12-card micro-draft as `context`'s user (the creator). */
 export async function createDraft(
 	context: BrowserContext,
-	method: 'winston' | 'rochester' | 'grid'
+	method: 'winston' | 'rochester' | 'grid',
+	players = 2
 ): Promise<string> {
 	const res = await context.request.post('/api/drafts', {
 		headers: { origin: BASE },
@@ -73,7 +74,7 @@ export async function createDraft(
 			draft: {
 				draft_method: method,
 				pool_size: 12,
-				number_of_players: 2,
+				number_of_players: players,
 				number_of_piles: 3,
 				pack_size: 3,
 				drafted_deck_size: 3

@@ -13,7 +13,7 @@
 		card: {
 			name?: string;
 			type: string;
-			custom_rarity?: string;
+			custom_rarity?: string | null;
 			apiData: {
 				type: string;
 				desc: string;

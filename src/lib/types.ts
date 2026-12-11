@@ -9,7 +9,29 @@
 export type WireCard = { id: number; index: number };
 
 /** One hydrated card as the views consume it (rebuilt from a `WireCard` + the card map). */
-export type DraftCard = { index: number; id: number; [key: string]: unknown };
+export interface DraftCard {
+	/** The cube row index; the engine keys every pick by it. */
+	index: number;
+	/** The D1 card id (used for image URLs). */
+	id: number;
+	name: string;
+	type: string;
+	apiData: {
+		type: string;
+		desc: string;
+		race: string;
+		atk?: number;
+		def?: number;
+		level?: number;
+		attribute?: string;
+		archetype?: string;
+		rarity?: string;
+	};
+	imageUrl: string;
+	smallImageUrl: string;
+	quantity: number;
+	custom_rarity: string | null;
+}
 
 export interface DraftState {
 	draftId: string;

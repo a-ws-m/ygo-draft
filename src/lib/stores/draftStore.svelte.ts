@@ -1,10 +1,11 @@
-import type { DraftCard } from '#lib/types.ts';
+import type { DraftCard, PresenceUser } from '#lib/types.ts';
 
 // Create a store object instead of individual exported states. The DO broadcast
 // `state` is projected into these fields so the existing views read unchanged.
 export const store = $state({
 	draftId: '',
 	connectedUsers: 0,
+	presenceUsers: [] as PresenceUser[], // Connected players + names, for seats/turns
 	currentPileIndex: 0,
 	draftReady: false,
 	participants: [] as string[],
@@ -12,6 +13,7 @@ export const store = $state({
 	piles: [] as DraftCard[][],
 	deck: [] as DraftCard[],
 	draftedDeck: [] as DraftCard[],
+	draftedDecks: [] as DraftCard[][], // Every player's picks (index-aligned to participants)
 	currentPlayer: 0,
 	userId: '',
 	draftMethod: '' as '' | 'winston' | 'rochester' | 'grid' | 'asynchronous',
@@ -24,7 +26,7 @@ export const store = $state({
 	draftedDeckSize: 0, // Add this field to track target deck size per player
 
 	// Grid draft specific fields
-	grid: [] as (any | null)[][], // Grid for the grid draft method
+	grid: [] as (DraftCard | null)[][], // Grid for the grid draft method
 	completedPlayers: [] as number[], // Track players who have completed their drafts
 
 	// Rochester draft specific fields
@@ -69,6 +71,7 @@ export function resetDraftStore() {
 	// Reset all store properties
 	store.draftId = '';
 	store.connectedUsers = 0;
+	store.presenceUsers = [];
 	store.currentPileIndex = 0;
 	store.draftReady = false;
 	store.participants = [];
@@ -76,6 +79,7 @@ export function resetDraftStore() {
 	store.piles = [];
 	store.deck = [];
 	store.draftedDeck = [];
+	store.draftedDecks = [];
 	store.currentPlayer = 0;
 	store.draftMethod = '';
 	store.numberOfPlayers = 0;
@@ -108,4 +112,9 @@ export function getCurrentPack(playerIndex: number) {
 	if (packIndex === undefined || store.currentRound >= store.rounds.length) return null;
 
 	return store.rounds[store.currentRound][packIndex];
+}
+
+/** A player's display name from live presence, falling back to a short id. */
+export function playerName(id: string): string {
+	return store.presenceUsers.find((u) => u.id === id)?.name || id.slice(0, 8);
 }
