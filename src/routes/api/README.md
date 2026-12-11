@@ -1,6 +1,6 @@
 # `/api` endpoints
 
-Worker-side replacement for the Supabase RPCs/RLS. Reads are public; writes require
+Worker-side data API. Reads are public; writes require
 a better-auth session (`event.locals.user`) and enforce authorization in server code
 (D1 has no RLS/triggers/CHECKs).
 
