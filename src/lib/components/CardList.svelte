@@ -10,7 +10,8 @@
 	import ButtonGroup from '#lib/ui/ButtonGroup.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
-	import Checkbox from '#lib/ui/Checkbox.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
+	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
@@ -425,7 +426,7 @@
 				</div>
 
 				<!-- Match description toggle inline with search -->
-				<Checkbox
+				<Switch
 					bind:checked={matchDescription}
 					label="Search description"
 					class="whitespace-nowrap"
@@ -543,7 +544,7 @@
 								<!-- Card Image -->
 								<div class="relative aspect-[813/1185] w-full max-w-[271px]">
 									{#await getCardImage(card, true)}
-										<div class="bg-surface-high absolute inset-0 motion-safe:animate-pulse"></div>
+										<Skeleton class="absolute inset-0" />
 									{:then smallImageUrl}
 										<picture>
 											<source media="(max-width: 296px)" srcset={smallImageUrl} />

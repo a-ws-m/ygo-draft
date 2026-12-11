@@ -5,8 +5,6 @@
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
 	import RarityDistribution from '#lib/components/RarityDistribution.svelte';
-	import Icon from '#lib/components/Icon.svelte';
-	import tippy from 'tippy.js';
 	import CardList from '#lib/components/CardList.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
@@ -16,22 +14,18 @@
 	import FileInput from '#lib/ui/FileInput.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
+	import IconButton from '#lib/ui/IconButton.svelte';
+	import Input from '#lib/ui/Input.svelte';
+	import Divider from '#lib/ui/Divider.svelte';
+	import Tooltip from '#lib/ui/Tooltip.svelte';
 
 	// Define a callback prop for handling cube uploads
 	let { onCubeUploaded }: { onCubeUploaded: (cube: any[]) => void } = $props();
 
-	// ui/Input's `value` is string-typed; the numeric fields below keep their
-	// number `bind:value` state, so they reuse the Input recipe not the primitive.
-	const inputClass =
-		'rounded-base border-ink bg-surface-lowest h-10 w-full border-2 px-gutter-md font-body text-body-md text-on-surface focus:ring-2 focus:ring-[var(--primary)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 	const labelClass = 'font-body text-label-sm text-on-surface mb-gutter-xs block font-semibold';
 	// Sits inline in a flex row, so it keeps no bottom margin.
 	const labelInlineClass = 'font-body text-label-sm text-on-surface font-semibold';
 	const mutedClass = 'font-body text-label-sm text-on-surface-variant';
-	// Mirrors ui/IconButton size="sm": the tippy `.tooltip-content` child must sit
-	// inside the trigger, and the primitive takes no children, so it can't be used.
-	const helpBtnClass =
-		'rounded-base border-ink bg-surface-lowest text-on-surface hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] motion-safe:active:translate-x-px motion-safe:active:translate-y-px inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center border transition-colors duration-100';
 
 	// Use $state for reactive variables in Svelte 5
 	let draftMethod = $state('rochester');
@@ -102,30 +96,6 @@
 	const MAX_PLAYERS = 10;
 	const MAX_GRID_SIZE = 5; // Maximum grid size
 	const MIN_GRID_SIZE = 2; // Minimum grid size
-
-	// Tooltip function for tippy.js
-	function tooltip() {
-		return (element: Element) => {
-			const tooltipInstance = tippy(element, {
-				content: element.querySelector('.tooltip-content')?.innerHTML,
-				allowHTML: true,
-				maxWidth: 300,
-				interactive: true,
-				arrow: false,
-				trigger: 'mouseenter focus',
-				hideOnClick: false,
-				placement: 'auto',
-				duration: [200, 0],
-				animation: 'shift-away',
-				appendTo: document.body,
-				theme: 'ink'
-				// popperOptions: {
-				// 	strategy: 'fixed',
-				// }
-			});
-			return tooltipInstance.destroy;
-		};
-	}
 
 	// Derived value for max drafted deck size
 	let maxDraftedDeckSize = $derived(Math.floor(MAX_POOL_SIZE / numberOfPlayers));
@@ -560,13 +530,8 @@
 			<div class="mb-gutter-xs flex items-center">
 				<label for="cube-file" class={labelInlineClass}> Upload Cube File (.csv) </label>
 				<div class="ml-gutter-sm relative">
-					<button
-						type="button"
-						class={helpBtnClass}
-						aria-label="Cube file information"
-						{@attach tooltip()}
-					>
-						<Icon name="help-circle" size="1em" />
+					<Tooltip interactive>
+						<IconButton icon="help-circle" label="Cube file information" size="sm" />
 						<div class="tooltip-content hidden">
 							<div class="gap-gutter-sm flex flex-col">
 								<h4 class="font-body text-title-md text-on-surface">Cube File Format</h4>
@@ -587,7 +552,7 @@
 								</p>
 							</div>
 						</div>
-					</button>
+					</Tooltip>
 				</div>
 			</div>
 
@@ -599,11 +564,7 @@
 					disabled={isProcessing}
 				/>
 
-				<div class="gap-gutter-md flex items-center">
-					<span class="bg-outline-variant h-px flex-1"></span>
-					<span class={mutedClass}>OR</span>
-					<span class="bg-outline-variant h-px flex-1"></span>
-				</div>
+				<Divider label="OR" />
 
 				<Button
 					variant="secondary"
@@ -641,13 +602,8 @@
 			<div class="mb-gutter-xs flex items-center">
 				<label for="draft-method" class={labelInlineClass}> Draft Method </label>
 				<div class="ml-gutter-sm relative">
-					<button
-						type="button"
-						class={helpBtnClass}
-						aria-label="Draft method information"
-						{@attach tooltip()}
-					>
-						<Icon name="help-circle" size="1em" />
+					<Tooltip>
+						<IconButton icon="help-circle" label="Draft method information" size="sm" />
 						<div class="tooltip-content hidden">
 							<div class="gap-gutter-sm flex flex-col">
 								<h4 class="font-body text-title-md text-on-surface">Draft Methods</h4>
@@ -669,7 +625,7 @@
 								</p>
 							</div>
 						</div>
-					</button>
+					</Tooltip>
 				</div>
 			</div>
 			<Select id="draft-method" bind:value={draftMethod} onchange={validateOptions}>
@@ -688,14 +644,13 @@
 						>(max: {maxDraftedDeckSize})</span
 					>
 				</label>
-				<input
-					type="number"
+				<Input
 					id="drafted-deck-size"
+					type="number"
 					bind:value={draftedDeckSize}
 					min="1"
 					max={maxDraftedDeckSize}
 					oninput={validateOptions}
-					class={inputClass}
 				/>
 				{#if draftMethod === 'rochester'}
 					<p class={['mt-gutter-xs', mutedClass]}>
@@ -719,14 +674,13 @@
 				<label for="pool-size" class={labelClass}>
 					Pool Size <span class="text-on-surface-variant font-normal">(max: {MAX_POOL_SIZE})</span>
 				</label>
-				<input
-					type="number"
+				<Input
 					id="pool-size"
+					type="number"
 					bind:value={poolSize}
 					min="1"
 					max={MAX_POOL_SIZE}
 					oninput={validateOptions}
-					class={inputClass}
 				/>
 			</div>
 		{/if}
@@ -738,14 +692,13 @@
 					>(max: {MAX_PLAYERS})</span
 				>
 			</label>
-			<input
-				type="number"
+			<Input
 				id="number-of-players"
+				type="number"
 				bind:value={numberOfPlayers}
 				min={draftMethod === 'asynchronous' ? 1 : 2}
 				max={MAX_PLAYERS}
 				oninput={validateOptions}
-				class={inputClass}
 			/>
 		</div>
 
@@ -753,13 +706,12 @@
 		{#if draftMethod === 'rochester'}
 			<div>
 				<label for="pack-size" class={labelClass}> Pack Size </label>
-				<input
-					type="number"
+				<Input
 					id="pack-size"
+					type="number"
 					bind:value={packSize}
 					min="1"
 					oninput={validateOptions}
-					class={inputClass}
 				/>
 			</div>
 
@@ -783,13 +735,12 @@
 		{:else if draftMethod === 'winston'}
 			<div>
 				<label for="number-of-piles" class={labelClass}> Number of Piles </label>
-				<input
-					type="number"
+				<Input
 					id="number-of-piles"
+					type="number"
 					bind:value={numberOfPiles}
 					min="1"
 					oninput={validateOptions}
-					class={inputClass}
 				/>
 			</div>
 		{:else if draftMethod === 'grid'}
@@ -799,14 +750,13 @@
 						>({MIN_GRID_SIZE}-{MAX_GRID_SIZE})</span
 					>
 				</label>
-				<input
-					type="number"
+				<Input
 					id="grid-size"
+					type="number"
 					bind:value={gridSize}
 					min={MIN_GRID_SIZE}
 					max={MAX_GRID_SIZE}
 					oninput={validateOptions}
-					class={inputClass}
 				/>
 				<p class={['mt-gutter-xs', mutedClass]}>
 					{gridSize}×{gridSize} grid ({cardsPerGridRound} cards per grid)
@@ -818,26 +768,24 @@
 		{:else if draftMethod === 'asynchronous'}
 			<div>
 				<label for="pack-size" class={labelClass}> Pack Size </label>
-				<input
-					type="number"
+				<Input
 					id="pack-size"
+					type="number"
 					bind:value={packSize}
 					min="1"
 					oninput={validateOptions}
-					class={inputClass}
 				/>
 			</div>
 
 			<div>
 				<label for="picks-per-pack" class={labelClass}> Picks per Pack </label>
-				<input
-					type="number"
+				<Input
 					id="picks-per-pack"
+					type="number"
 					bind:value={picksPerPack}
 					min="1"
 					max={packSize}
 					oninput={validateOptions}
-					class={inputClass}
 				/>
 				<p class={['mt-gutter-xs', mutedClass]}>
 					Each player will select {picksPerPack} cards from every pack of {packSize} cards.
@@ -853,13 +801,8 @@
 					label="Allow overlap in player packs"
 				>
 					<div class="ml-gutter-sm">
-						<button
-							type="button"
-							class={helpBtnClass}
-							aria-label="Overlap option information"
-							{@attach tooltip()}
-						>
-							<Icon name="help-circle" size="1em" />
+						<Tooltip>
+							<IconButton icon="help-circle" label="Overlap option information" size="sm" />
 							<div class="tooltip-content hidden">
 								<div class="gap-gutter-sm flex flex-col">
 									<h4 class="font-body text-title-md text-on-surface">Overlap Option</h4>
@@ -877,7 +820,7 @@
 									</p>
 								</div>
 							</div>
-						</button>
+						</Tooltip>
 					</div>
 				</Checkbox>
 				{#if allowOverlap}
@@ -956,16 +899,17 @@
 								Duel rarities and won't be included in the draft.
 							</span>
 						{/if}
-						<button
-							type="button"
-							class="ml-gutter-xs font-body text-label-sm font-semibold underline hover:no-underline"
+						<Button
+							variant="link"
+							size="sm"
+							class="ml-gutter-xs"
 							onclick={() => {
 								showRarityWarning = true;
 								cardsWithoutRarity = cardsWithoutCustomRarity;
 							}}
 						>
 							View affected cards.
-						</button>
+						</Button>
 					</p>
 				</Alert>
 			{:else}

@@ -35,7 +35,7 @@
 				/>
 				<div class="mt-gutter-md flex justify-between">
 					<Button
-						variant="tertiary"
+						variant="success"
 						icon="check"
 						onclick={handleAcceptPile}
 						data-testid="winston-accept"

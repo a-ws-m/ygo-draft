@@ -40,7 +40,9 @@
 			allowHTML: true,
 			interactive,
 			arrow: false,
-			trigger: 'mouseenter focus',
+			// `focusin` (not `focus`): tippy attaches to this wrapper <span>, so a
+			// nested focusable trigger must bubble focus up to it.
+			trigger: 'mouseenter focusin',
 			hideOnClick: false,
 			placement,
 			duration: [200, 0],

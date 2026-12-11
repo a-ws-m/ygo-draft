@@ -22,6 +22,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import Input from '#lib/ui/Input.svelte';
+	import Join from '#lib/ui/Join.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import SeatBadge from '#lib/ui/SeatBadge.svelte';
@@ -330,7 +331,7 @@
 	</p>
 	{#snippet footer()}
 		<Button variant="ghost" onclick={() => (showStartAnyway = false)}>Cancel</Button>
-		<Button variant="primary" onclick={startDraft} data-testid="start-anyway-confirm">
+		<Button variant="warning" onclick={startDraft} data-testid="start-anyway-confirm">
 			Start Draft
 		</Button>
 	{/snippet}
@@ -391,16 +392,16 @@
 				title="Share this link to invite other players"
 				class="mb-section w-full max-w-xl text-left"
 			>
-				<div class="gap-gutter-sm mt-gutter-xs flex w-full items-center">
+				<Join class="mt-gutter-xs w-full">
 					<Input
 						readonly
 						value={shareableUrl}
 						class="font-brand-mono text-mono-sm min-w-0 flex-1"
 					/>
-					<Button variant="primary" icon="clipboard" onclick={copyShareableLink} class="shrink-0">
+					<Button variant="primary" icon="clipboard" onclick={copyShareableLink}>
 						{linkCopied ? 'Copied!' : 'Copy'}
 					</Button>
-				</div>
+				</Join>
 			</Alert>
 
 			<div class="gap-gutter-md flex w-full max-w-xl flex-col items-center">
@@ -480,7 +481,7 @@
 					</Alert>
 				{:else if isCreator && draftStore.store.connectedUsers >= 2}
 					<Button
-						variant="primary"
+						variant="warning"
 						onclick={() => (showStartAnyway = true)}
 						data-testid="start-anyway"
 						class="w-full"

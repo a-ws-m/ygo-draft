@@ -16,6 +16,9 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
+	import Divider from '#lib/ui/Divider.svelte';
+	import Toast from '#lib/ui/Toast.svelte';
+	import ToastContainer from '#lib/ui/ToastContainer.svelte';
 
 	// Draft state
 	let draftId = $state('');
@@ -329,7 +332,7 @@
 							<h2 class="font-display text-title-lg text-on-surface">
 								Your Drafted Deck ({draftStore.store.draftedDeck.length} cards)
 							</h2>
-							<hr class="border-outline-variant border-t" />
+							<Divider />
 							<CardList
 								cube={draftStore.store.draftedDeck}
 								showYdkDownload={true}
@@ -349,7 +352,7 @@
 								</h2>
 								<Badge variant="primary">Pack {packNumber}/{totalPacks}</Badge>
 							</div>
-							<hr class="border-outline-variant border-t" />
+							<Divider />
 
 							{#if currentPack.length === 0}
 								<Alert variant="warning" title="No Cards Available">
@@ -384,7 +387,7 @@
 									{draftStore.store.draftedDeck.length}/{targetDeckSize}
 								</Badge>
 							</div>
-							<hr class="border-outline-variant border-t" />
+							<Divider />
 							<CardList
 								cube={draftStore.store.draftedDeck}
 								showYdkDownload={true}
@@ -398,8 +401,8 @@
 	{/if}
 
 	{#if showToast}
-		<div class="top-gutter-md right-gutter-md fixed z-50">
-			<Alert variant={toastType === 'success' ? 'success' : 'error'}>{toastMessage}</Alert>
-		</div>
+		<ToastContainer position="top-right">
+			<Toast variant={toastType === 'success' ? 'success' : 'error'}>{toastMessage}</Toast>
+		</ToastContainer>
 	{/if}
 </div>

@@ -2,6 +2,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
+	import Divider from '#lib/ui/Divider.svelte';
 
 	// Props using $props rune
 	const {
@@ -168,7 +169,7 @@
 				{/if}
 			</div>
 
-			<div class="border-outline-variant my-gutter-xs border-t"></div>
+			<Divider class="my-gutter-xs" />
 
 			<div class="text-on-surface-variant relative">
 				<p class="pr-gutter-lg font-body text-body-md">{card.apiData.desc}</p>
