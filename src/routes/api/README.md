@@ -73,8 +73,10 @@ launch is **not** written by `POST /api/drafts`. `POST /api/drafts` accepts an o
 ## Friends + presence (F5-5, server half)
 
 Friends and the friend graph require a **verified** account (`!isAnonymous &&
-emailVerified`, via `requireVerified`). The presence **heartbeat** is only
-session-gated — the client pings it ~once a minute for any signed-in user.
+emailVerified`, via `requireVerified`). The presence **heartbeat** is
+session-gated server-side; the client pings it ~once a minute for signed-in
+**non-anonymous** users only — an anonymous session has no friends, so its
+heartbeat would be a D1 write for nothing.
 
 | Method | Path                       | Auth     | Notes                                                                                                                                                                                                                                                                              |
 | ------ | -------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -20,6 +20,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import { heartbeat } from '#lib/api/friends.ts';
 
 	let { children } = $props();
 	let showPrivacyPolicy = $state(false);
@@ -32,11 +33,29 @@
 		handle?: string | null;
 		pfp_card_id?: number | null;
 		pfp_crop?: unknown;
+		isAnonymous?: boolean;
 	};
 	const profileUser = $derived(authStore.session?.user as ProfileUser | undefined);
 	const profileLabel = $derived(
 		profileUser?.handle ? `@${profileUser.handle}` : profileUser?.name || 'Account'
 	);
+
+	// Presence heartbeat. Pings once when a non-anonymous session exists, then
+	// every 60 s. Signed-out visitors never write, and neither do anonymous
+	// sessions — a presence row would keep an anonymous user alive in the GDPR
+	// sweep, and anonymous accounts cannot hold friends anyway.
+	const HEARTBEAT_MS = 60_000;
+	const shouldHeartbeat = $derived(!!authStore.session && !profileUser?.isAnonymous);
+
+	$effect(() => {
+		if (!shouldHeartbeat) return;
+		// Presence is best-effort: a dropped ping must never surface to the user.
+		const ping = () => heartbeat().catch(() => {});
+		ping();
+		const id = setInterval(ping, HEARTBEAT_MS);
+		// Cleared on sign-out (session → null) and on layout destroy.
+		return () => clearInterval(id);
+	});
 
 	function confirmDeleteAccount() {
 		if (confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
@@ -123,6 +142,12 @@
 						/>
 						<span class="truncate">{profileLabel}</span>
 					</button>
+
+					<!-- Friends / account hub -->
+					<a href="/my" class={ghostLink} data-testid="nav-my">
+						<span aria-hidden="true"><Icon name="users" size="16" /></span>
+						Friends
+					</a>
 
 					<!-- Account dropdown using details/summary -->
 					<details class="relative">
