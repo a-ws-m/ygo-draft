@@ -161,3 +161,11 @@ Extends the F5 library plan (oracle consult in flight):
 - **"Uses / rooms launched" is counted when the draft FINISHES**, not when it starts or when the room is created — the `cube_launches` event is inserted on completion: the `DraftRoom` DO's finish path for live drafts (where it already writes `status='finished'`) and the async pick route's completion path for async drafts. Abandoned or stalled drafts don't count.
 - Sort default: `upvotes` with a `30d` window (owner-tunable constants, whitelisted server-side).
 - Publish gate: `!isAnonymous && emailVerified`, plus per-account quota (total published cap + daily publish rate).
+
+### F5 scoring integrity (owner, 2026-12-11)
+
+**Minimums (app-wide, enforced on draft creation):** `pool_size ≥ 24`, `drafted_deck_size ≥ 8`, `number_of_players ≥ 2` (non-async, already enforced), players ≤ 10 (existing).
+
+**A finished draft counts toward a cube's "uses" only if:** it has **≥ 2 distinct accounts** among its participants (single-account self-play never counts); the cube's author may be one of them but counts at most once; and at most **3 counted launches per user per cube per day** (blunts repeat farming with a second account).
+
+**Cost:** the Playwright/screens fixtures use 12-card 2-player micro-drafts → raise them to **≥ 24 cards / drafted deck ≥ 8** so the e2e suite still creates valid drafts.
