@@ -189,3 +189,36 @@ Extends the F5 library plan (oracle consult in flight):
 **Conflict to verify:** the librarian says `run_worker_first` stays **unset** (SSR pages work); the earlier focused analysis concluded `run_worker_first: ['/cubes','/cubes/*','/sitemap.xml']` is required because asset-first navigation (compat ≥ 2025-04-01) bypasses the Worker. **Resolve empirically on a preview deploy when building F5-4.**
 
 **Ops prerequisites:** Email Sending needs the domain onboarded (Compute → Email Service → Email Sending → Onboard Domain) creating `cf-bounce` MX/SPF/DKIM + `_dmarc`; **any-recipient sending needs Workers Paid** (free = verified destinations only); new accounts start on a conservative daily quota (`E_DAILY_LIMIT_EXCEEDED`); `wrangler dev` writes mail to a temp file unless `remote: true`.
+
+### F5-6 — Cube Builder / Editor UI (owner, 2026-12-11)
+
+Requirements:
+
+- **Create a cube by card search**: a search box with an **autocomplete dropdown** (`GET /api/cards/search`); clicking a result **adds** the card to the working cube. (The Stitch export's `custom_cube_creator` screen is the visual reference.)
+- **Reuse the existing graphs/sidebars** (the `CardChart` analytics + `CardList`/rarity views already in the repo) to show the working cube's composition live.
+- **Import button** — import cards from a **YDK or CSV** file, **additive** (never replaces the current list).
+- **Import from the public library** — copy another public cube's card list into your own working cube (a fork).
+- **Edit an existing cube from the cube list page** — a per-item Edit button (author-only) that opens the same builder; also reachable from the cube detail page.
+
+Server implications (new work beyond F5-3):
+
+- F5-3's `PATCH /api/cubes/[id]` only edits `name`/`description`/`visibility`. The builder needs an endpoint to **update the card list** (e.g. extend `PATCH` to accept `cards`, re-validated exactly like publish: ids exist in `cards`, indexes unique, within the pool cap; recompute `card_count`).
+- `GET /api/cubes/[id]` must expose the `cards` blob so the builder and the detail-page analytics can render it (confirm).
+- Forking a public cube needs no new endpoint if the detail returns `cards` (client-side prefill → publish as a new cube, subject to the verified gate + author quota).
+- Publishing a fork/import still counts against the author quota.
+
+UI notes: the builder is a **client-side working set** (search-add, import, remove) that publishes via `POST /api/cubes`; editing loads the existing blob into the same UI and saves via the card-list endpoint. Styling per the design system + `src/lib/ui` primitives.
+
+### F5-7 — Public library: duplicates, favourites, search (owner, 2026-12-11)
+
+**Duplicate prevention.** On publish (and on card-list update), if an **identical** cube already exists on the public library, do not silently create a second one: **warn the user and link to the existing cube**. Implementation: store a deterministic **content hash** of the card list (e.g. sha-256 over the sorted card ids + custom rarities) in a `cards_hash` column on `public_cubes` (indexed); on publish, look up a `published + public` cube with the same hash and return a warning payload carrying the existing cube's id/name so the UI can link to it. Open decision: warn-and-allow (with the link) vs hard-block — the owner asked for a warning, so default to warn + link with an explicit override.
+
+**Favourites.** A `cube_favourites` table mirroring `cube_upvotes` (PK `(cube_id, user_id)`, toggle = insert/delete, index `(cube_id, created_at)`); `POST /api/cubes/[id]/favourite` toggle (session — recommend the same verified gate as upvotes); a favourite control on cube cards/detail; `GET /api/cubes?favourites=1` for the user's list. Default: favourites are **private** to the user (no public count) unless the owner wants one.
+
+**Public search** on the `/cubes` page, by:
+
+- **name** and **description** (LIKE; FTS5 only if the corpus grows);
+- **cards** — one or more cards → cubes **containing** them;
+- **archetype** (from the card data's `archetype` field).
+
+Implementation note: the `cards` **JSON blob stays the source of truth** for a cube's contents, but searching _by card_ against a blob is an unindexed `LIKE` scan. The clean answer is a derived **`public_cube_cards(cube_id, card_id)`** (plus optional archetype) index table written from the blob at publish/update — it powers card/archetype search while the blob stays authoritative. Decide at build time; a blob `LIKE` is also fine at a few thousand cubes.
