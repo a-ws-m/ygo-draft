@@ -151,7 +151,11 @@ The web app is push-based with private overlays: state changes appear unbidden, 
 
 **Bot territory — no native feature exists:** a **log channel** (message edits/deletes, joins, role changes — the audit-log API exists but there is no feed), and **join-to-create temporary voice channels**.
 
-⚠️ **This interacts with §2:** an interactions-only bot receives **no gateway events at all**, so a logging module _cannot_ be built that way — it needs a gateway connection (which is also the split trigger). Decide logging separately from the draft bot.
+**Already in place (owner, 2026-12-14): the server exists and runs YAGPDB** — the fully-free, MIT-licensed bot. That covers the moderation side this plan was worried about: message/join/mod-action **logging**, automod, warnings and mutes, reaction-role gating (the "agree to the rules before posting" pattern) and custom commands, with no paywalled core. Discord's own **Apply-to-Join** and **Onboarding** handle the member-gate and role-picking steps natively alongside it.
+
+**This answers §2's split question in the comfortable direction.** An interactions-only bot receives no gateway events, so a logging module could never be ours — but logging is not ours to build: it belongs to YAGPDB (or, if it ever fell short, to another third-party bot). **The gateway need does not arise, so the split trigger is not met** — the draft bot stays a pure interactions bot in the same Worker.
+
+**The one remaining gap is join-to-create temporary voice channels**: no native Discord feature, and not something YAGPDB provides. A dedicated bot (e.g. TempVoice, ~€4/mo) is the cheap answer if it's wanted; building it ourselves would require a gateway connection and therefore the §2 split, which isn't worth it for a nicety.
 
 **Common bots** (third-party numbers): Carl-bot — generous free tier, good reputation; Wick — strong anti-raid; Dyno — mainstream; **YAGPDB — fully free and self-hostable (MIT)**, the zero-third-party-trust option, though self-hosting is a long-running process so that half would _not_ live on Cloudflare; TempVoice (~€4/mo) for temporary voice. **Avoid MEE6** — enormous but paywalled to the point of a 2.6★ rating.
 
@@ -198,7 +202,7 @@ Keep the app's name/description clearly "unofficial" (Developer Policy §12 perm
 ## 12. Open decisions (owner)
 
 1. **Whether to build it at all** — the MVP is deliberately small, and the scoping says the _in-Discord picking_ is where the product question actually is.
-2. **Which server bots** to add (§8), and whether logging is wanted at all — if yes, that is a _gateway_ bot, a separate concern from this plan.
+2. ~~**Which server bots** to add (§8), and whether logging is wanted at all~~ — **resolved (owner, 2026-12-14): the server runs YAGPDB**, which covers logging/automod/roles; the gateway concern is therefore moot and no split is triggered (see §8).
 3. **The app's name and description** — keep it plainly unofficial (§8).
 4. **Whether to record this plan in `docs/redesign/PLAN.md` as F10** — done as a pointer entry alongside this document.
 
