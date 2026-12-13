@@ -468,7 +468,13 @@ A greenfield review of the community/auth/queue surface. For social sign-ins see
 - **Pending-friend-request badge** in the nav.
 - **Card-_name_ → cube search** — resolve names via `/api/cards/search`, feed the
   ids to `cards=`.
-- **Card-search dropdown: thumbnails + description (owner, 2026-12-13).** The
+- ~~**Card-search dropdown: thumbnails + description (owner, 2026-12-13).**~~ —
+  **shipped** (commit `5f79eff`, 2026-12-14): one shared `CardSearchDropdown`
+  backs both surfaces — the builder combobox (thumbnails + a **side details
+  panel**) and the avatar picker (thumbnails only). A panel rather than a
+  tooltip because a combobox keeps focus on its input, so rows never receive
+  focus and a hover/focus tooltip could not follow the arrow keys. Rows stay
+  name-first and single-line. Original brief kept below for reference: The
   "Add a card from the database" combobox in `CubeBuilder` — and the same applies
   to the PFP card picker in `ProfileEditor` — should show a **thumbnail per row**
   and the card's **description on hover**, the way hovering a card already
@@ -481,3 +487,21 @@ A greenfield review of the community/auth/queue surface. For social sign-ins see
   description does, because `GET /api/cards/search` returns only
   `{ id, name, type }` — either widen that response (20 rows × ~180 B ≈ 3.6 KB) or
   fetch the focused card from the now edge-cached `/api/cards?ids=`.
+
+---
+
+## F10 — Discord bot (scoped, not started; branch `discord-bot`)
+
+**Full plan: [`docs/discord-bot/PLAN.md`](../discord-bot/PLAN.md).** Scoped 2026-12-14 from an architecture review (oracle) and a Discord/Cloudflare platform briefing (librarian); both read-only, both folded into that document.
+
+**Verdict:** a thin protocol adapter over what already exists — the room is the authoritative engine, identity is already Discord-keyed, images are already a CDN, and the cube library is already a valid draft source. It is **not** a second product, and it will **not** mimic the website UI: **Winston and Grid can be near-lossless in-channel** (their state is public — one message with images plus a few buttons), while **Rochester and async cannot** (simultaneous picks from private per-player packs in a public channel → a per-rotation message carrying an "Open your pack" ephemeral button, or link out to the web). Discord is the lobby; the web is the table.
+
+**Hosting / repo split — decided: same Worker, same repo.** Workers isolate per request, so a bot crash cannot take the site down; and the genuine shared risks _shrink_ by staying together, because the bot calls the same extracted functions the web routes call, so a regression fails both paths in one gate rather than drifting across two codebases. Split only for a gateway/presence connection, accumulated per-guild config, or a second operator — and then it is a _second Worker in this repo_ behind an explicit named-export RPC surface, not a separate repo.
+
+**Shape:** one interaction route (`/api/discord/interactions`; signature verification is native Web Crypto Ed25519, verified by Discord's own Cloudflare sample), one new table (`discord_bindings`: channel → draft), an `act` RPC extracted from the room's socket handler, `createDraft` extracted out of the API route, and an offline command-registration script. **No change to `worker/index.ts`, the draft engine or any UI.**
+
+**MVP:** `/draft create|join|start|status|link` posting the web deep link — proves the identity bridge and the draft lifecycle with zero engine changes and no new dependencies, and stands alone as a discovery funnel even if in-Discord picking never lands.
+
+**Server half:** AutoMod, Apply-to-Join and Onboarding are native; **log channels and join-to-create temporary voice are bot-only**, and a logging module needs a _gateway_ connection — a separate decision from this bot, and the same thing that would trigger the split above.
+
+**Never:** the cube builder in Discord, card-detail tooltips, DM pack push, auto-provisioned accounts, a gateway/presence bot.
