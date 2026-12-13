@@ -1,11 +1,14 @@
 <script lang="ts">
 	import DraftForm from '#lib/forms/DraftForm.svelte';
 	import CubeForm, { processedToCubeInput } from '#lib/components/CubeForm.svelte';
+	import { ApiError, getCards, getCube } from '#lib/api/index.ts';
+	import { formatCardsFromDatabase } from '#lib/services/cardService.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import Pill from '#lib/ui/Pill.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import Loading from '#lib/ui/Loading.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { focusRing, stateChange } from '#lib/ui/shared.ts';
 	import { resolve } from '$app/paths';
@@ -22,6 +25,55 @@
 	let loadedCube = $state<any[] | null>(null);
 	let showPublish = $state(false);
 	let publishedId = $state<string | null>(null);
+
+	// `?cube=<id>`: fetch the cube and hydrate its cards so the form can start
+	// from it. Any failure leaves the plain upload form — never a dead form.
+	let cubeCards = $state<any[] | null>(null);
+	let cubeName = $state<string | null>(null);
+	let cubeError = $state<string | null>(null);
+	let cubeLoading = $state(false);
+
+	$effect(() => {
+		const id = sourceCubeId;
+		if (!id) return;
+		let cancelled = false;
+		cubeLoading = true;
+		cubeCards = null;
+		cubeName = null;
+		cubeError = null;
+
+		(async () => {
+			try {
+				const cube = await getCube(id);
+				if (cancelled) return;
+				// Unlisted cubes stay reachable by link but are not draftable here.
+				if (cube.visibility !== 'public') {
+					cubeError = `“${cube.name}” isn't a public cube, so it can't be drafted from the library.`;
+					return;
+				}
+				// Same hydration the cube detail page uses: ids → card bodies.
+				const rows = await getCards([...new Set(cube.cards.map((c) => c.card_id))]);
+				if (cancelled) return;
+				const byId = new Map(rows.map((row) => [row.id, row]));
+				const merged = [...cube.cards]
+					.sort((a, b) => a.index - b.index)
+					.flatMap((c) => {
+						const row = byId.get(c.card_id);
+						return row ? [{ ...row, custom_rarity: c.custom_rarity ?? null }] : [];
+					});
+				cubeCards = formatCardsFromDatabase(merged);
+				cubeName = cube.name;
+			} catch (e) {
+				if (!cancelled) cubeError = e instanceof ApiError ? e.message : 'Could not load this cube.';
+			} finally {
+				if (!cancelled) cubeLoading = false;
+			}
+		})();
+
+		return () => {
+			cancelled = true;
+		};
+	});
 
 	// Publishing needs a permanent, email-verified account (server `canPublish`).
 	type SessionUser = { isAnonymous?: boolean; emailVerified?: boolean };
@@ -100,19 +152,36 @@
 					rarity-based drafting.
 				</li>
 				<li>
-					<strong>Upload the CSV below</strong> — or start from one of the built-in pre-made cubes —
-					then choose a draft method and settings. Starting the draft gives you a shareable room link
-					for your players.
+					<strong>Upload the CSV below</strong> — or browse the
+					<a href={resolve('/cubes')}>public cube library</a> and start from one of those cubes — then
+					choose a draft method and settings. Starting the draft gives you a shareable room link for
+					your players.
 				</li>
 			</ol>
 		</div>
 
 		<!-- The cube-creator flow. Sign-in is only required for the create action. -->
 		{#if sourceCubeId}
-			<p class="font-body text-body-md text-on-surface-variant">Drafting from a published cube.</p>
+			{#if cubeError}
+				<Alert variant="error" title="Couldn't load that cube" class="w-full max-w-xl">
+					{cubeError} You can still upload your own cube below.
+				</Alert>
+			{:else if cubeLoading}
+				<div class="flex w-full max-w-xl justify-center">
+					<Loading label="Loading the cube…" />
+				</div>
+			{:else if cubeName}
+				<p class="font-body text-body-md text-on-surface-variant" data-testid="cube-source-notice">
+					Drafting from the public cube <strong class="text-on-surface">{cubeName}</strong>.
+				</p>
+			{/if}
 		{/if}
 		<Card class="w-full max-w-xl">
-			<DraftForm {sourceCubeId} onCubeUploaded={(cube) => (loadedCube = cube)} />
+			<DraftForm
+				{sourceCubeId}
+				initialCube={cubeCards ?? undefined}
+				onCubeUploaded={(cube) => (loadedCube = cube)}
+			/>
 		</Card>
 
 		<!-- Publish entry: appears once a cube is loaded. Anonymous/unverified

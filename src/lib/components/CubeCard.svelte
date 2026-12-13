@@ -28,6 +28,15 @@
 	);
 	// Fixed ISO date: deterministic across SSR + hydration (no locale/ICU drift).
 	const created = $derived(new Date(cube.created_at * 1000).toISOString().slice(0, 10));
+
+	// The card's primary action — one click straight into a draft. An anchor (not
+	// a button) so it is crawlable, and `relative z-10` lifts it above the
+	// stretched link that makes the rest of the card open the detail page.
+	const draftCta = [
+		'rounded-base border-ink bg-[var(--primary)] text-on-primary hover:bg-primary-container font-body relative z-10 mt-gutter-sm inline-flex h-8 w-full shrink-0 items-center justify-center gap-gutter-xs border-2 px-gutter-sm text-label-sm font-semibold whitespace-nowrap select-none shadow-ink-sm',
+		stateChange,
+		focusRing
+	].join(' ');
 </script>
 
 <Card
@@ -92,4 +101,9 @@
 		<Pill variant="muted">{cube.uses} drafts</Pill>
 		<Pill variant="muted">{created}</Pill>
 	</div>
+
+	<a href="/create?cube={cube.id}" class={draftCta} data-testid="cube-draft-this">
+		<Icon name="play-circle" size="1em" />
+		Draft this cube
+	</a>
 </Card>
