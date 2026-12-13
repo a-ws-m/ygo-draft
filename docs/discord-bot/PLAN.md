@@ -201,3 +201,21 @@ Keep the app's name/description clearly "unofficial" (Developer Policy §12 perm
 2. **Which server bots** to add (§8), and whether logging is wanted at all — if yes, that is a _gateway_ bot, a separate concern from this plan.
 3. **The app's name and description** — keep it plainly unofficial (§8).
 4. **Whether to record this plan in `docs/redesign/PLAN.md` as F10** — done as a pointer entry alongside this document.
+
+---
+
+## 13. Identity, creation and joining — decided (owner, 2026-12-14)
+
+**Sign-in: site-first, with a friendly prompt.** A member signs in with Discord on the website once; the bot resolves them from better-auth's existing Discord-keyed `account` row. No new machinery and nothing to keep in sync — and an anonymous web drafter who links **keeps their drafts**, because the existing link migrates `created_by`, `participants` and favourites onto the new account. An unlinked Discord user gets an **ephemeral "Sign in with Discord" button** deep-linking to the site, then retries, so nobody is ever refused without being told why.
+
+_Rejected:_ a **bot-side OAuth** flow (a second auth path to build, secure and keep in step with the site's, for a few seconds of convenience) and **auto-provisioning accounts from interactions** (it would manufacture user rows the GDPR sweep then has to reason about).
+
+Worth knowing: a Discord sign-in carries the provider's **verified-email flag**, so a member with a verified Discord email reaches the app already verified — no verification step before publishing.
+
+**Who may create: anyone in the guild with a linked account.** This mirrors the site exactly — any session may create, and the existing rules all still apply (100 drafts per day, the pool-size minimums, ≥2 players for non-async, ≥8 drafted deck size). _Considered and not chosen:_ creator-only creation (safer in a busy channel, but adds policy the website does not have) and role-gated creation (right for a large or semi-public server — revisit if the guild opens up). DMs are refused either way: the bot is guild-scoped.
+
+**How others join: a Join button, with `/draft join` as the fallback.** The channel is bound to one draft (`discord_bindings`) and the draft message carries a **Join** button, with the command for anyone who prefers typing. Component interactions carry the invoker, so identity resolution is identical either way; the cost is one message edit per join to keep the seat count current. _Rejected:_ invites-by-mention (mirrors the web share link, but introduces a private-draft mode nobody asked for) and a link-out-only flow (least Discord-native — retained only as the documented fallback for Rochester and async, where in-channel picking cannot work).
+
+**Every existing seat rule carries over unchanged:** the **creator alone** may start (the start route is creator-only server-side), live drafts are capacity-capped by distinct users while `waiting`, async drafts accept joins until full and then flip `active`, and once active **any signed-in user may watch read-only** — the engine's participant check remains the write guard.
+
+**The one mechanical difference to remember:** live seats are derived from **connected WebSocket presence**, which Discord joiners do not have — so starting a Discord-created live draft passes an explicit **roster override** (§3).
