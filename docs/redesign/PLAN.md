@@ -154,9 +154,10 @@ emailVerified`, `src/lib/server/cubes-guard.ts`). Anonymous guests keep drafting
 - **Cube templates** — no starter/template cubes.
 - **Notification emails beyond verification** — only account verification and
   email-change confirmation are sent.
-- **The WAF rate-limit rule** on the public write endpoints — planned, not
-  configured; the per-account quota and Rate Limiting binding cover common
-  cases.
+- **The WAF rate-limit rule is live** (no longer deferred): 120 req / 10 s per
+  IP + colo on `/api/cards`, 10 s block. The zone's plan only allows 10-second
+  periods and mitigations, so it caps a crude flood rather than being a
+  fine-grained limiter — see `TODO.md`.
 
 ## F6 — SEO: un-gate the landing page (shipped)
 

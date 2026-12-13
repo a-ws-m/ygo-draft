@@ -175,7 +175,7 @@ pnpm exec wrangler deploy
 - **`BETTER_AUTH_URL`.** `wrangler.jsonc` → `vars.BETTER_AUTH_URL` must equal the deployed origin **exactly** (`https://ygo.moriarty-media.uk`) — better-auth's SvelteKit handler drops every auth request on an origin mismatch.
 - **Custom domains.** `ygo.moriarty-media.uk` for the Worker (`routes` in `wrangler.jsonc`, `custom_domain: true`) and `img.ygo.moriarty-media.uk` for the `ygo-draft-images` R2 bucket (attach with `wrangler r2 bucket domain add`). `workers_dev` is disabled so the `workers.dev` host is not indexed alongside the custom domain.
 - **Email Sending.** Verification and email-change mail needs the sending domain onboarded: Compute → Email Service → Email Sending → **Onboard Domain**, which creates the `cf-bounce` MX/SPF/DKIM records plus `_dmarc`. Until then, mail does not flow. Any-recipient sending requires a paid Workers plan (the free plan can only send to verified destinations).
-- **WAF rate-limit rule (deferred).** A Cloudflare WAF rate-limit rule on the public write endpoints is planned but not yet configured; today the per-account quota and the Rate Limiting binding cover the common cases.
+- **WAF rate-limit rule (live).** `/api/cards` is throttled at the zone: 120 requests / 10 s per `ip.src` + `cf.colo.id`, blocking for 10 s. The zone's plan only permits 10-second periods and mitigations, so the rule caps a crude flood rather than acting as a fine-grained limiter — the in-code bounds (bisection capped at 20 probes/request, 10 s fetch timeouts, 24 h negative-cache) are the primary protection against tripping YGOProDeck's shared-egress ban. See `TODO.md` for the ruleset ids and how to change it.
 
 ## Repository skills
 

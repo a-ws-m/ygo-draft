@@ -1,30 +1,38 @@
 # TODO / deferred
 
-## WAF rate-limit rule on `/api/cards*`
+## WAF rate-limit rule on `/api/cards*` — DONE (created 2026-12-13)
 
-Per-IP throttle for the one public endpoint that reaches out to YGOProDeck.
-Worker egress shares Cloudflare IPs, and a burst above YGOProDeck's ~20 req/s
-limit triggers a **1-hour IP ban** that would also break the nightly card-data
-cron for every user. The code already bounds the blast radius (bisection capped
-at 20 probes/request, 10s fetch timeouts, 24h negative-cache), so this rule is
-belt-and-braces. The floor must clear a large room load: `/api/cards` rejects more
-than 500 ids per request, so the client fetches a pool in ≤500-id GETs — a 15k cube
-is ~30 requests in one burst from a single IP, so a 30/min rule would block it.
-120/min leaves headroom for the chunked load plus normal traffic.
-
-Zone `moriarty-media.uk` (id `4d5db35c43396f5dff6089a7f1c66bc6`):
+Live on zone `moriarty-media.uk` (`4d5db35c43396f5dff6089a7f1c66bc6`) via the
+Rulesets API — ruleset `a8f682d2934346f892c999709102483f`, rule
+`0e3b4687e1664fa9b27d8f6fe5855421`:
 
 - expression: `starts_with(http.request.uri.path, "/api/cards")`
-- 120 requests / 1 minute, counted by IP (+ `cf.colo.id`)
-- action: Block, 60s mitigation timeout
+- 120 requests / **10 seconds**, counted by `cf.colo.id` + `ip.src`
+- action: Block, **10s** mitigation
 
-Create either:
+**The zone's plan only permits a 10-second period and a 10-second mitigation**
+(the API rejects anything else: "not entitled to use the period 60" /
+"mitigation timeout different from 10"), so the intended "120/min, 60s block"
+was not expressible. At 120 req/10s the rule stops a crude flood (it caps one IP
+at ~12 req/s sustained) but is not a fine-grained limiter; the code-level bounds
+(bisection capped at 20 probes/request, 10s fetch timeouts, 24h negative-cache)
+remain the primary protection. Revisit if the zone ever moves to a plan with
+60-second periods.
 
-- Dashboard: Security → WAF → Rate limiting rules → Create rule (values above), or
-- API: add `CLOUDFLARE_API_TOKEN` (Zone → WAF → Edit, plus Zone → Zone → Read) to
-  `.env`, then `PUT /zones/<zone>/rulesets/phases/http_ratelimit/entrypoint`
-  with one rule carrying `action: "block"` and
-  `ratelimit: { characteristics: ["ip.src", "cf.colo.id"], period: 60, requests_per_period: 120, mitigation_timeout: 60 }`.
+Verified live: a 200-request burst at concurrency 20 → 150 × `200`, then
+50 × `429`; a single request 15 s later (past the mitigation) → `200`.
+
+Why it exists: Worker egress shares Cloudflare IPs, and a burst above
+YGOProDeck's ~20 req/s limit triggers a **1-hour IP ban** that would also break
+the nightly card-data cron for every user. The floor has to clear a large room
+load: `/api/cards` rejects more than 500 ids per request, so the client fetches
+a pool in ≤500-id GETs — a 15k cube is ~30 requests in one burst from one IP.
+
+To recreate/change it: `CLOUDFLARE_API_TOKEN` (Zone → WAF → Edit) in `.env`, then
+`PUT /zones/<zone>/rulesets/phases/http_ratelimit/entrypoint` with
+`characteristics: ["cf.colo.id", "ip.src"]` — `cf.colo.id` is **mandatory**
+(counting is per-colocation). A WAF-scoped token cannot `GET /zones`, so address
+the zone by its known id.
 
 ## Other deferred items
 
