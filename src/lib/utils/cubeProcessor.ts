@@ -21,8 +21,6 @@ export async function processCubeFile(file: File): Promise<ProcessedCube> {
 
 	// Check if the file contains custom rarities (5 columns)
 	const hasCustomRarities = data.some((columns) => columns.length === 5);
-	console.log('Has custom rarities:', hasCustomRarities);
-	console.debug('First columns of data:', data.slice(0, 5));
 
 	// Validate and extract card IDs from each row
 	const cardEntries = data.map((columns) => {
@@ -109,8 +107,6 @@ export async function processCubeFile(file: File): Promise<ProcessedCube> {
 		cube.hasCustomRarities = true;
 		cube.cardsWithoutCustomRarity = cube.filter((card) => !card.custom_rarity);
 	}
-
-	console.log('Cube processed successfully:', cube);
 
 	return cube;
 }

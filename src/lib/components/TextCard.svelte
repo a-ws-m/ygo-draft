@@ -1,6 +1,7 @@
 <script lang="ts">
 	import CardDetails from '#lib/components/CardDetails.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
 
 	// Props using $props rune
 	const {
@@ -35,48 +36,50 @@
 		disableSelect?: boolean;
 	} = $props();
 
-	// Map card types to colors
-	const typeColors = {
-		spell: 'border-success',
-		monster: 'border-warning',
-		trap: 'border-secondary'
-	};
-
-	// Function to determine the card type color
-	const getTypeColor = (type: string) => {
-		if (type.toLowerCase().includes('spell')) return typeColors.spell;
-		if (type.toLowerCase().includes('monster')) return typeColors.monster;
-		if (type.toLowerCase().includes('trap')) return typeColors.trap;
-		return 'border-base-300'; // Default color
-	};
+	// Left-accent colour by card type (spell teal / monster amber / trap terracotta).
+	function getTypeAccent(type: string) {
+		if (type.toLowerCase().includes('spell')) return 'border-l-tertiary';
+		if (type.toLowerCase().includes('monster')) return 'border-l-secondary-container';
+		if (type.toLowerCase().includes('trap')) return 'border-l-[var(--primary)]';
+		return 'border-l-outline-variant';
+	}
 
 	// Derived values
-	const cardTypeColor = $derived(getTypeColor(card.type));
+	const cardTypeAccent = $derived(getTypeAccent(card.type));
 </script>
 
 <div
-	class={`collapse-arrow collapse border-l-4 ${cardTypeColor} bg-base-200 rounded-box shadow-sm ${isSelected ? 'border-primary border-l-primary' : ''} ${disableSelect && clickable ? 'opacity-50' : ''}`}
+	class={[
+		'rounded-card shadow-ink-sm bg-surface-lowest ease-surface-enter group grid grid-rows-[auto_0fr] overflow-hidden border-2 transition-[grid-template-rows] duration-200 has-[input:checked]:grid-rows-[auto_1fr]',
+		isSelected ? 'border-[var(--primary)]' : 'border-ink',
+		isSelected ? 'border-l-[var(--primary)]' : cardTypeAccent,
+		disableSelect && clickable ? 'opacity-50' : ''
+	]}
 	data-expanded={showDescription ? 'true' : undefined}
 >
-	<input type="checkbox" checked={showDescription} />
-	<div class="collapse-title flex items-center justify-between px-4 py-2">
-		<div class="flex items-center gap-2">
-			<p class="font-medium">{card.name}</p>
-			{#if card.quantity && card.quantity > 1}
-				<span class="badge badge-outline">x{card.quantity}</span>
-			{/if}
-			{#if enableMultiSelect && !disableSelect && isSelected}
-				<span class="badge badge-primary">
-					<Icon name="check" size="1em" />
-				</span>
-			{/if}
+	<label class="relative col-start-1 row-start-1 block cursor-pointer">
+		<input type="checkbox" checked={showDescription} class="sr-only" />
+		<div class="gap-gutter-sm px-gutter-md py-gutter-sm flex items-center justify-between">
+			<div class="gap-gutter-sm flex items-center">
+				<p class="font-body text-body-md text-on-surface font-medium">{card.name}</p>
+				{#if card.quantity && card.quantity > 1}
+					<Badge variant="outline" size="sm">x{card.quantity}</Badge>
+				{/if}
+				{#if enableMultiSelect && !disableSelect && isSelected}
+					<Badge variant="primary" size="sm">
+						<Icon name="check" size="1em" />
+					</Badge>
+				{/if}
+			</div>
+			<span
+				class="text-on-surface-variant ease-surface-enter flex-shrink-0 transition-transform duration-200 group-has-[input:checked]:rotate-180"
+			>
+				<Icon name="arrow-down" size="16" />
+			</span>
 		</div>
-		<div class="flex-shrink-0">
-			<!-- Dropdown arrow controlled by collapse -->
-		</div>
-	</div>
-	<div class="collapse-content pb-4">
-		<div class="mt-2">
+	</label>
+	<div class="col-start-1 row-start-2 min-h-0 overflow-hidden">
+		<div class="px-gutter-md pb-gutter-md">
 			<CardDetails {card} compact={true} {clickable} {onSelect} {isSelected} />
 		</div>
 	</div>

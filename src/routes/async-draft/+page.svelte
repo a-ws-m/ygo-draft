@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import CardList from '#lib/components/CardList.svelte';
 	import RulesModal from '#lib/components/RulesModal.svelte';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
@@ -11,7 +11,14 @@
 		joinAsyncDraft,
 		type AsyncDraftState
 	} from '#lib/utils/asyncDraftManager.ts';
-	import Icon from '#lib/components/Icon.svelte';
+	import Card from '#lib/ui/Card.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import Alert from '#lib/ui/Alert.svelte';
+	import Loading from '#lib/ui/Loading.svelte';
+	import Divider from '#lib/ui/Divider.svelte';
+	import Toast from '#lib/ui/Toast.svelte';
+	import ToastContainer from '#lib/ui/ToastContainer.svelte';
 
 	// Draft state
 	let draftId = $state('');
@@ -190,12 +197,14 @@
 		await loadDraftData();
 	}
 
-	onMount(() => {
-		if (authStore.session) {
-			setupDraft();
-		} else {
-			isLoading = false;
-		}
+	// Children render before auth resolves now (the layout no longer gates on
+	// auth), so wire the draft up once the session is known.
+	let initialized = false;
+	$effect(() => {
+		if (authStore.loading || initialized) return;
+		initialized = true;
+		if (authStore.session) setupDraft();
+		else isLoading = false;
 	});
 
 	onDestroy(() => {
@@ -208,156 +217,158 @@
 <svelte:head>
 	<title>YGO Async Draft {draftId}</title>
 	<meta name="description" content="Yu-Gi-Oh! Asynchronous Draft Experience" />
+	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <RulesModal isOpen={showRulesModal} draftMethod="asynchronous" />
 
-<div class="bg-base-200 min-h-screen">
+<div class="bg-surface text-on-surface font-body min-h-screen">
 	{#if isLoading}
-		<div class="flex items-center justify-center p-8">
-			<span class="loading loading-spinner loading-lg text-primary"></span>
-			<p class="ml-3">Loading draft data...</p>
+		<div class="gap-gutter-sm p-gutter-xl flex items-center justify-center">
+			<Loading size="lg" />
+			<p class="font-body text-body-md">Loading draft data...</p>
 		</div>
 	{:else if loadError && loadError !== 'You must be logged in to participate in a draft.'}
-		<div class="alert alert-error m-4 shadow-lg" role="alert">
-			<div class="flex-none">
-				<Icon name="x-circle" class="h-6 w-6 shrink-0 stroke-current" />
-			</div>
-			<div>
-				<span class="font-bold">Error:</span>
-				<span>{loadError}</span>
-			</div>
-			<button class="btn btn-error btn-sm" onclick={loadDraftData}> Retry </button>
+		<div class="m-gutter-md">
+			<Alert variant="error" title="Error">
+				<div class="gap-gutter-md flex flex-col items-start">
+					<span>{loadError}</span>
+					<Button variant="danger" size="sm" onclick={loadDraftData}>Retry</Button>
+				</div>
+			</Alert>
 		</div>
 	{:else if !authStore.session}
-		<div class="card bg-base-200 m-6 shadow-xl">
-			<div class="card-body">
-				<h1 class="card-title text-3xl">Async Draft Room: {draftId}</h1>
-				<p class="text-xl">Please login to join this draft</p>
+		<Card class="m-gutter-lg">
+			<div class="gap-gutter-md flex flex-col">
+				<h1 class="font-display text-headline-md text-on-surface">Async Draft Room: {draftId}</h1>
+				<p class="font-body text-body-lg text-on-surface-variant">
+					Please login to join this draft
+				</p>
 				<LoginPrompt />
 			</div>
-		</div>
+		</Card>
 	{:else if !isParticipant}
-		<div class="card bg-base-200 m-6 shadow-xl">
-			<div class="card-body">
-				<h1 class="card-title text-3xl">Async Draft Room: {draftId}</h1>
-				<p class="text-xl">You are not a participant in this draft</p>
-				<p>Current participants: {participants.length}/{draftStore.store.numberOfPlayers}</p>
-				<div class="card-actions mt-4 justify-center">
-					<button
-						class="btn btn-primary btn-lg"
+		<Card class="m-gutter-lg">
+			<div class="gap-gutter-md flex flex-col">
+				<h1 class="font-display text-headline-md text-on-surface">Async Draft Room: {draftId}</h1>
+				<p class="font-body text-body-lg text-on-surface-variant">
+					You are not a participant in this draft
+				</p>
+				<p class="font-body text-body-md text-on-surface-variant">
+					Current participants: {participants.length}/{draftStore.store.numberOfPlayers}
+				</p>
+				<div class="mt-gutter-sm flex justify-center">
+					<Button
+						variant="primary"
+						size="lg"
+						loading={joiningDraft}
+						disabled={participants.length >= draftStore.store.numberOfPlayers}
 						onclick={joinDraft}
-						disabled={joiningDraft || participants.length >= draftStore.store.numberOfPlayers}
 					>
-						{#if joiningDraft}
-							<span class="loading loading-spinner loading-sm"></span>
-							Joining...
-						{:else}
-							Join Draft
-						{/if}
-					</button>
+						{joiningDraft ? 'Joining…' : 'Join Draft'}
+					</Button>
 				</div>
 			</div>
-		</div>
+		</Card>
 	{:else}
-		<div class="navbar bg-base-200 shadow-md">
-			<div class="navbar-start">
-				<p class="text-lg">Draft ID: {draftId}</p>
-			</div>
-			<div class="navbar-center">
-				<div class="stats shadow">
-					<div class="stat place-items-center">
-						<div class="stat-title">Pack</div>
-						<div class="stat-value text-primary">
+		<div class="border-ink bg-surface-low border-b-2">
+			<div
+				class="gap-gutter-md px-page-margin py-gutter-sm max-w-site mx-auto flex flex-wrap items-center justify-between"
+			>
+				<span class="font-brand-mono text-mono-sm text-on-surface tabular-nums"
+					>Draft ID: {draftId}</span
+				>
+				<div class="gap-gutter-lg flex items-center">
+					<div class="text-center">
+						<div class="font-body text-label-sm text-on-surface-variant">Pack</div>
+						<div class="font-display text-title-lg text-[var(--primary)] tabular-nums">
 							{packNumber <= totalPacks ? packNumber : totalPacks}/{totalPacks}
 						</div>
-						<div class="stat-desc">
+						<div class="font-body text-label-sm text-on-surface-variant">
 							{packNumber <= totalPacks ? Math.round((packNumber / totalPacks) * 100) : 100}%
 							complete
 						</div>
 					</div>
-					<div class="stat place-items-center">
-						<div class="stat-title">Picks</div>
-						<div class="stat-value text-secondary">{currentPickCount}/{targetDeckSize}</div>
-						<div class="stat-desc">
+					<div class="text-center">
+						<div class="font-body text-label-sm text-on-surface-variant">Picks</div>
+						<div class="font-display text-title-lg text-[var(--secondary)] tabular-nums">
+							{currentPickCount}/{targetDeckSize}
+						</div>
+						<div class="font-body text-label-sm text-on-surface-variant">
 							{Math.round((currentPickCount / targetDeckSize) * 100)}% complete
 						</div>
 					</div>
 				</div>
-			</div>
-			<div class="navbar-end">
-				<button class="btn btn-ghost btn-sm" onclick={toggleRulesModal}>
-					Rules
-					<span class="ml-1">
-						<Icon name="help-circle" size="16" />
-					</span>
-				</button>
-				<button class="btn btn-ghost btn-sm" onclick={copyShareableLink}>
-					{linkCopied ? 'Copied!' : 'Share'}
-					<span class="ml-1">
-						<Icon name="clipboard" size="16" />
-					</span>
-				</button>
+				<div class="gap-gutter-sm flex items-center">
+					<Button
+						variant="ghost"
+						size="sm"
+						icon="help-circle"
+						iconPosition="trailing"
+						onclick={toggleRulesModal}
+					>
+						Rules
+					</Button>
+					<Button
+						variant="ghost"
+						size="sm"
+						icon="clipboard"
+						iconPosition="trailing"
+						onclick={copyShareableLink}
+					>
+						{linkCopied ? 'Copied!' : 'Share'}
+					</Button>
+				</div>
 			</div>
 		</div>
 
-		<div class="container mx-auto p-4">
+		<div class="px-page-margin py-gutter-lg max-w-site mx-auto w-full">
 			{#if draftCompleted}
-				<div class="flex w-full flex-col items-center p-6">
-					<div class="alert alert-success mb-4 shadow-lg">
-						<div class="flex-none">
-							<Icon name="check-circle" />
-						</div>
-						<div>
-							<h3 class="font-bold">Draft Completed!</h3>
-							<div class="text-xs">You have successfully completed your asynchronous draft.</div>
-						</div>
+				<div class="gap-gutter-md p-gutter-lg flex w-full flex-col items-center">
+					<div class="w-full">
+						<Alert variant="success" title="Draft Completed!">
+							You have successfully completed your asynchronous draft.
+						</Alert>
 					</div>
-					<div class="card bg-base-200 w-full shadow-xl md:w-2/3">
-						<div class="card-body">
-							<h2 class="card-title">
+					<Card class="w-full md:w-2/3">
+						<div class="gap-gutter-md flex flex-col">
+							<h2 class="font-display text-title-lg text-on-surface">
 								Your Drafted Deck ({draftStore.store.draftedDeck.length} cards)
 							</h2>
-							<div class="divider"></div>
+							<Divider />
 							<CardList
 								cube={draftStore.store.draftedDeck}
 								showYdkDownload={true}
 								showChart={true}
 							/>
 						</div>
-					</div>
+					</Card>
 				</div>
 			{:else}
-				<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+				<div class="gap-gutter-lg grid grid-cols-1 md:grid-cols-2">
 					<!-- Current Pack -->
-					<div class="card bg-base-200 shadow-xl">
-						<div class="card-body">
-							<h2 class="card-title">
-								Current Pack ({currentPack.length} cards)
-								<div class="badge badge-primary">
-									Pack {packNumber}/{totalPacks}
-								</div>
-							</h2>
-							<div class="divider"></div>
+					<Card>
+						<div class="gap-gutter-md flex flex-col">
+							<div class="gap-gutter-sm flex items-center justify-between">
+								<h2 class="font-display text-title-lg text-on-surface">
+									Current Pack ({currentPack.length} cards)
+								</h2>
+								<Badge variant="primary">Pack {packNumber}/{totalPacks}</Badge>
+							</div>
+							<Divider />
 
 							{#if currentPack.length === 0}
-								<div class="alert alert-warning shadow-lg">
-									<div class="flex-none">
-										<Icon name="alert-triangle" />
-									</div>
-									<div>
-										<h3 class="font-bold">No Cards Available</h3>
-										<div class="text-xs">
+								<Alert variant="warning" title="No Cards Available">
+									<div class="gap-gutter-md flex flex-col items-start">
+										<span>
 											There are no cards available for this pack. This may happen if all cards have
 											been drafted by other players.
-										</div>
-									</div>
-									<div>
-										<button class="btn btn-sm btn-outline" onclick={loadDraftData}>
+										</span>
+										<Button variant="secondary" size="sm" onclick={loadDraftData}>
 											Try Next Pack
-										</button>
+										</Button>
 									</div>
-								</div>
+								</Alert>
 							{:else}
 								<!-- Use the CardList component with multiple selection -->
 								<CardList
@@ -368,42 +379,33 @@
 								/>
 							{/if}
 						</div>
-					</div>
+					</Card>
 
 					<!-- Drafted Deck -->
-					<div class="card bg-base-200 shadow-xl">
-						<div class="card-body">
-							<h2 class="card-title">
-								Your Drafted Cards
-								<div class="badge badge-secondary">
+					<Card>
+						<div class="gap-gutter-md flex flex-col">
+							<div class="gap-gutter-sm flex items-center justify-between">
+								<h2 class="font-display text-title-lg text-on-surface">Your Drafted Cards</h2>
+								<Badge variant="secondary">
 									{draftStore.store.draftedDeck.length}/{targetDeckSize}
-								</div>
-							</h2>
-							<div class="divider"></div>
+								</Badge>
+							</div>
+							<Divider />
 							<CardList
 								cube={draftStore.store.draftedDeck}
 								showYdkDownload={true}
 								showChart={true}
 							/>
 						</div>
-					</div>
+					</Card>
 				</div>
 			{/if}
 		</div>
 	{/if}
 
 	{#if showToast}
-		<div class="toast toast-top toast-end z-50">
-			<div class="alert {toastType === 'success' ? 'alert-success' : 'alert-error'} shadow-lg">
-				<div>
-					<span
-						>{#if toastType === 'success'}<Icon name="check-circle" />{:else}<Icon
-								name="alert-circle"
-							/>{/if}</span
-					>
-					<span>{toastMessage}</span>
-				</div>
-			</div>
-		</div>
+		<ToastContainer position="top-right">
+			<Toast variant={toastType === 'success' ? 'success' : 'error'}>{toastMessage}</Toast>
+		</ToastContainer>
 	{/if}
 </div>

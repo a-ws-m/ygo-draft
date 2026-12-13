@@ -1,4 +1,11 @@
 <script lang="ts">
+	import Checkbox from '#lib/ui/Checkbox.svelte';
+	import Field from '#lib/ui/Field.svelte';
+	import Alert from '#lib/ui/Alert.svelte';
+	import Panel from '#lib/ui/Panel.svelte';
+	import Input from '#lib/ui/Input.svelte';
+	import Tabs from '#lib/ui/Tabs.svelte';
+
 	// Define bindable props using Svelte 5 syntax
 	let {
 		useRarityDistribution = $bindable(false),
@@ -31,154 +38,132 @@
 </script>
 
 <!-- Rarity Distribution Option -->
-<div class={['form-control', useRarityDistribution && 'mb-3']}>
-	<label class="label cursor-pointer">
-		<input
-			type="checkbox"
-			id="use-rarity-distribution"
-			bind:checked={useRarityDistribution}
-			onchange={checkForCardsWithoutRarity}
-			disabled={extraDeckAtEnd}
-			class="checkbox checkbox-primary"
-		/>
-		<span class="label-text ml-2">Use pack rarity distribution</span>
-	</label>
+<div class={useRarityDistribution ? 'mb-gutter-md' : ''}>
+	<Checkbox
+		id="use-rarity-distribution"
+		bind:checked={useRarityDistribution}
+		onchange={checkForCardsWithoutRarity}
+		disabled={extraDeckAtEnd}
+		label="Use pack rarity distribution"
+	/>
 </div>
 
 <!-- Rarity Distribution Settings -->
 {#if useRarityDistribution}
-	<fieldset class="fieldset bg-base-200 border-base-300 rounded-box w-full border p-4">
+	<Panel class="w-full">
 		<!-- Distribution Mode Tabs -->
-		<div class="tabs tabs-border">
-			<input
-				type="radio"
-				class="tab"
-				value={false}
-				bind:group={useRarityRates}
-				onchange={validateOptions}
-				name="rarity-mode"
-				aria-label="Fixed Card Counts"
-			/>
+		<Tabs
+			value={useRarityRates ? 'rates' : 'counts'}
+			label="Rarity distribution mode"
+			items={[
+				{ value: 'counts', label: 'Fixed Card Counts' },
+				{ value: 'rates', label: 'Rarity Rates' }
+			]}
+			onchange={(event) => {
+				useRarityRates = (event.target as HTMLInputElement).value === 'rates';
+				validateOptions();
+			}}
+		/>
 
-			<div class="tab-content mt-4 space-y-4">
-				<!-- Fixed Card Count Mode -->
-				<div>
-					<label class="label" for="common-per-pack"> Commons per pack </label>
-					<input
-						type="number"
-						onchange={validateOptions}
+		{#if !useRarityRates}
+			<!-- Fixed Card Count Mode -->
+			<div class="mt-gutter-md space-y-gutter-md">
+				<Field label="Commons per pack" id="common-per-pack">
+					<Input
 						id="common-per-pack"
+						type="number"
 						bind:value={commonPerPack}
 						min="0"
-						class="input input-bordered w-full"
-					/>
-				</div>
-				<div>
-					<label class="label" for="rare-per-pack"> Rares per pack </label>
-					<input
-						type="number"
 						onchange={validateOptions}
+					/>
+				</Field>
+				<Field label="Rares per pack" id="rare-per-pack">
+					<Input
 						id="rare-per-pack"
+						type="number"
 						bind:value={rarePerPack}
 						min="0"
-						class="input input-bordered w-full"
-					/>
-				</div>
-				<div>
-					<label class="label" for="super-rare-per-pack"> Super Rares per pack </label>
-					<input
-						type="number"
 						onchange={validateOptions}
+					/>
+				</Field>
+				<Field label="Super Rares per pack" id="super-rare-per-pack">
+					<Input
 						id="super-rare-per-pack"
+						type="number"
 						bind:value={superRarePerPack}
 						min="0"
-						class="input input-bordered w-full"
-					/>
-				</div>
-				<div>
-					<label class="label" for="ultra-rare-per-pack"> Ultra Rares per pack </label>
-					<input
-						type="number"
 						onchange={validateOptions}
+					/>
+				</Field>
+				<Field label="Ultra Rares per pack" id="ultra-rare-per-pack">
+					<Input
 						id="ultra-rare-per-pack"
+						type="number"
 						bind:value={ultraRarePerPack}
 						min="0"
-						class="input input-bordered w-full"
+						onchange={validateOptions}
 					/>
-				</div>
-				<div class={['alert  p-2', totalPerPack === packSize ? 'alert-info' : 'alert-error']}>
-					<span>
-						Total: {totalPerPack}
-						(must equal pack size of {packSize})
-					</span>
+				</Field>
+				<div>
+					<Alert variant={totalPerPack === packSize ? 'info' : 'error'}>
+						<span>
+							Total: {totalPerPack}
+							(must equal pack size of {packSize})
+						</span>
+					</Alert>
 				</div>
 			</div>
-
-			<input
-				type="radio"
-				class="tab"
-				value={true}
-				bind:group={useRarityRates}
-				onchange={validateOptions}
-				name="rarity-mode"
-				aria-label="Rarity Rates"
-			/>
-			<div class="tab-content mt-4 space-y-4">
-				<!-- Rarity Rate Mode (Percentage-based) -->
-				<div>
-					<label class="label" for="common-rate"> Common rate (%) </label>
-					<input
-						type="number"
-						onchange={validateOptions}
+		{:else}
+			<!-- Rarity Rate Mode (Percentage-based) -->
+			<div class="mt-gutter-md space-y-gutter-md">
+				<Field label="Common rate (%)" id="common-rate">
+					<Input
 						id="common-rate"
+						type="number"
 						bind:value={commonRate}
 						min="0"
 						max="100"
-						class="input input-bordered w-full"
-					/>
-				</div>
-				<div>
-					<label class="label" for="rare-rate"> Rare rate (%) </label>
-					<input
-						type="number"
 						onchange={validateOptions}
+					/>
+				</Field>
+				<Field label="Rare rate (%)" id="rare-rate">
+					<Input
 						id="rare-rate"
+						type="number"
 						bind:value={rareRate}
 						min="0"
 						max="100"
-						class="input input-bordered w-full"
-					/>
-				</div>
-				<div>
-					<label class="label" for="super-rare-rate"> Super Rare rate (%) </label>
-					<input
-						type="number"
 						onchange={validateOptions}
+					/>
+				</Field>
+				<Field label="Super Rare rate (%)" id="super-rare-rate">
+					<Input
 						id="super-rare-rate"
+						type="number"
 						bind:value={superRareRate}
 						min="0"
 						max="100"
-						class="input input-bordered w-full"
-					/>
-				</div>
-				<div>
-					<label class="label" for="ultra-rare-rate"> Ultra Rare rate (%) </label>
-					<input
-						type="number"
 						onchange={validateOptions}
+					/>
+				</Field>
+				<Field label="Ultra Rare rate (%)" id="ultra-rare-rate">
+					<Input
 						id="ultra-rare-rate"
+						type="number"
 						bind:value={ultraRareRate}
 						min="0"
 						max="100"
-						class="input input-bordered w-full"
+						onchange={validateOptions}
 					/>
-				</div>
-				<div class={['alert  p-2', totalPercentage === 100 ? 'alert-info' : 'alert-error']}>
-					<span>
-						Total: {totalPercentage}% (must equal 100%)
-					</span>
+				</Field>
+				<div>
+					<Alert variant={totalPercentage === 100 ? 'info' : 'error'}>
+						<span>
+							Total: {totalPercentage}% (must equal 100%)
+						</span>
+					</Alert>
 				</div>
 			</div>
-		</div>
-	</fieldset>
+		{/if}
+	</Panel>
 {/if}

@@ -4,13 +4,34 @@
 	import { createDraft } from '#lib/utils/draftCreator.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
+	import DraftMethodsModal from '#lib/components/DraftMethodsModal.svelte';
 	import RarityDistribution from '#lib/components/RarityDistribution.svelte';
-	import Icon from '#lib/components/Icon.svelte';
-	import tippy from 'tippy.js';
 	import CardList from '#lib/components/CardList.svelte';
+	import Button from '#lib/ui/Button.svelte';
+	import Alert from '#lib/ui/Alert.svelte';
+	import Card from '#lib/ui/Card.svelte';
+	import Checkbox from '#lib/ui/Checkbox.svelte';
+	import Select from '#lib/ui/Select.svelte';
+	import FileInput from '#lib/ui/FileInput.svelte';
+	import Loading from '#lib/ui/Loading.svelte';
+	import Modal from '#lib/ui/Modal.svelte';
+	import Input from '#lib/ui/Input.svelte';
+	import Divider from '#lib/ui/Divider.svelte';
+	import Tooltip from '#lib/ui/Tooltip.svelte';
+	import { focusRing, stateChange } from '#lib/ui/shared.ts';
 
-	// Define a callback prop for handling cube uploads
-	let { onCubeUploaded }: { onCubeUploaded: (cube: any[]) => void } = $props();
+	// Optional so the form can be embedded where there is nothing to preview
+	// (e.g. the public /create page); the hero page still passes its handler.
+	// `sourceCubeId` carries the published cube the draft launches from, if any.
+	let {
+		onCubeUploaded = () => {},
+		sourceCubeId
+	}: { onCubeUploaded?: (cube: any[]) => void; sourceCubeId?: string } = $props();
+
+	const labelClass = 'font-body text-label-sm text-on-surface mb-gutter-xs block font-semibold';
+	// Sits inline in a flex row, so it keeps no bottom margin.
+	const labelInlineClass = 'font-body text-label-sm text-on-surface font-semibold';
+	const mutedClass = 'font-body text-label-sm text-on-surface-variant';
 
 	// Use $state for reactive variables in Svelte 5
 	let draftMethod = $state('rochester');
@@ -54,6 +75,8 @@
 	// New state for pre-made cube modal and selection
 	let showPremadeCubesModal = $state(false);
 	let selectedPremadeCube = $state('');
+	let showDraftMethodsModal = $state(false);
+	let showLoginModal = $state(false);
 
 	// Info about pre-made cubes
 	const premadeCubes = [
@@ -77,34 +100,13 @@
 	] as const;
 
 	// Constants for limits
-	const MAX_POOL_SIZE = 1000;
+	const MAX_POOL_SIZE = 15000;
 	const MAX_PLAYERS = 10;
+	// App-wide minimums, mirrored from `api/drafts/+server.ts` (owner decision).
+	const MIN_POOL_SIZE = 24;
+	const MIN_DRAFTED_DECK_SIZE = 8;
 	const MAX_GRID_SIZE = 5; // Maximum grid size
 	const MIN_GRID_SIZE = 2; // Minimum grid size
-
-	// Tooltip function for tippy.js
-	function tooltip() {
-		return (element: Element) => {
-			const tooltipInstance = tippy(element, {
-				content: element.querySelector('.tooltip-content')?.innerHTML,
-				allowHTML: true,
-				maxWidth: 300,
-				interactive: true,
-				arrow: false,
-				trigger: 'mouseenter focus',
-				hideOnClick: false,
-				placement: 'auto',
-				duration: [200, 0],
-				animation: 'shift-away',
-				appendTo: document.body,
-				theme: 'daisy'
-				// popperOptions: {
-				// 	strategy: 'fixed',
-				// }
-			});
-			return tooltipInstance.destroy;
-		};
-	}
 
 	// Derived value for max drafted deck size
 	let maxDraftedDeckSize = $derived(Math.floor(MAX_POOL_SIZE / numberOfPlayers));
@@ -131,14 +133,6 @@
 
 	// Derived value for player pool size in async drafts with overlap
 	let playerPoolSize = $derived(Math.floor(poolSize / numberOfPlayers));
-
-	// Draft method descriptions
-	const draftMethodDescriptions = {
-		winston: `In Winston Draft, players take turns choosing from a number of piles. If you accept a pile, you take all cards in it. If you decline, add another card to the pile from the deck and move to the next one. If you decline the final pile, you take the top card of the deck.`,
-		rochester: `In Rochester Draft, players pass a pack of cards in a circle, taking one card at a time, until no cards remain in the packs. Then, another pack is opened for each player, and the process continues until there are no cards left in the pool.`,
-		grid: `In Grid Draft, cards are laid out in a square grid (default 3x3). On your turn, you choose to take either a row or a column of cards from the grid. The selected cards are added to your deck, and the row/column is replaced with new cards from the pool.`,
-		asynchronous: `In Asynchronous Draft, each player opens "packs" with a set number of cards drawn from the cube. Players can pick a specified number of cards from each pack before moving to the next one. This draft can be completed at your own pace, with no real-time player interaction required.`
-	};
 
 	$effect(() => {
 		// When we change the draft method away from asynchronous, we need to make sure number of players > 1
@@ -275,6 +269,16 @@
 		optionErrorMessage = '';
 		showUnevenPoolWarning = false; // Reset the warning flag
 
+		// App-wide minimums, enforced server-side too: block an undersized cube here
+		// and say which field is short.
+		if (
+			['rochester', 'grid', 'asynchronous'].includes(draftMethod) &&
+			draftedDeckSize < MIN_DRAFTED_DECK_SIZE
+		) {
+			optionErrorMessage = `Drafted deck size must be at least ${MIN_DRAFTED_DECK_SIZE}.`;
+			return;
+		}
+
 		// First check database limits
 		if (draftMethod === 'rochester' || draftMethod === 'grid' || draftMethod === 'asynchronous') {
 			// For Rochester, calculate pool size from drafted deck size
@@ -287,6 +291,11 @@
 				// For Asynchronous, calculate from deck size and picks per pack
 				poolSize = asyncTotalPoolSize;
 			}
+		}
+
+		if (poolSize < MIN_POOL_SIZE) {
+			optionErrorMessage = `Pool size must be at least ${MIN_POOL_SIZE} cards.`;
+			return;
 		}
 
 		if (poolSize > MAX_POOL_SIZE) {
@@ -478,7 +487,9 @@
 					: undefined,
 				draftMethod === 'asynchronous' ? picksPerPack : undefined,
 				// Add the new allowOverlap parameter
-				draftMethod === 'asynchronous' ? allowOverlap : undefined
+				draftMethod === 'asynchronous' ? allowOverlap : undefined,
+				// Public cube this draft launches from, when the form was opened with one
+				sourceCubeId
 			);
 
 			// Store draft settings in sessionStorage for additional backup
@@ -530,594 +541,497 @@
 			isProcessing = false;
 		}
 	}
+
+	// Auth is required only for the action, not the page: an anonymous visitor
+	// can still browse the form and method info; clicking the action opens the
+	// sign-in prompt instead of the page being a login wall.
+	function handleStartDraft() {
+		if (!isAuthenticated) {
+			showLoginModal = true;
+			return;
+		}
+		startDraft();
+	}
+
+	function handleLoggedIn() {
+		showLoginModal = false;
+		startDraft();
+	}
 </script>
 
+{#snippet helpTrigger(label: string, onclick: (() => void) | undefined = undefined)}
+	<button
+		type="button"
+		aria-label={label}
+		{onclick}
+		class={[
+			'rounded-base font-body border-ink bg-surface-lowest text-on-surface hover:bg-surface-container text-label-lg inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center border font-semibold',
+			focusRing,
+			stateChange
+		]}
+	>
+		?
+	</button>
+{/snippet}
+
 <div class="space-y-6">
-	{#if isAuthenticated}
-		<!-- Cube File Upload with Pre-made Cube Option -->
-		<div class="relative">
-			<div class="mb-1 flex items-center">
-				<label for="cube-file" class="label"> Upload Cube File (.csv) </label>
-				<div class="relative ml-2">
-					<button
-						type="button"
-						class="btn btn-xs btn-circle btn-ghost"
-						aria-label="Cube file information"
-						{@attach tooltip()}
-					>
-						?
-						<div class="tooltip-content hidden">
-							<div class="card bg-base-200">
-								<div class="card-body p-4">
-									<div class="flex flex-col space-y-2">
-										<h4 class="text-base-content text-sm font-medium">Cube File Format</h4>
-										<p class="text-base-content/70 text-xs">
-											Visit <a
-												href="https://ygoprodeck.com/cube/"
-												target="_blank"
-												rel="noopener noreferrer"
-												class="link link-primary">YGOProdeck Cube Builder</a
-											>
-											to find or build a cube, then click the button to download it as a CSV file.
-										</p>
-										<p class="text-base-content/70 mt-1 text-xs">
-											<strong>Custom Rarities:</strong> To add custom rarities, include a fifth column
-											in your CSV with one of the following values: "Common", "Rare", "Super Rare", "Ultra
-											Rare". To do this, add a comma to each row, followed by the custom rarity. You
-											can also just use the acronyms ("c", "r", "sr", "ur"). Master Duel rarities are
-											used if not specified.
-										</p>
-									</div>
-								</div>
-							</div>
+	<!-- Cube File Upload with Pre-made Cube Option -->
+	<div class="relative">
+		<div class="mb-gutter-xs flex items-center">
+			<label for="cube-file" class={labelInlineClass}> Upload Cube File (.csv) </label>
+			<div class="ml-gutter-sm relative">
+				<Tooltip interactive>
+					{@render helpTrigger('Cube file information')}
+					<div class="tooltip-content hidden">
+						<div class="gap-gutter-sm flex flex-col">
+							<h4 class="font-body text-title-md text-on-surface">Cube File Format</h4>
+							<p class={mutedClass}>
+								Visit <a
+									href="https://ygoprodeck.com/cube/"
+									target="_blank"
+									rel="noopener noreferrer"
+									class="text-[var(--primary)] underline">YGOProdeck Cube Builder</a
+								>
+								to find or build a cube, then click the button to download it as a CSV file.
+							</p>
+							<p class={mutedClass}>
+								<strong>Custom Rarities:</strong> To add custom rarities, include a fifth column in your
+								CSV with one of the following values: "Common", "Rare", "Super Rare", "Ultra Rare". To
+								do this, add a comma to each row, followed by the custom rarity. You can also just use
+								the acronyms ("c", "r", "sr", "ur"). Master Duel rarities are used if not specified.
+							</p>
 						</div>
-					</button>
-				</div>
+					</div>
+				</Tooltip>
 			</div>
+		</div>
 
-			<div class="join join-vertical w-full">
-				<div class="join-item flex-1">
-					<input
-						type="file"
-						id="cube-file"
-						accept=".csv"
-						onchange={handleFileUpload}
-						class="file-input file-input-bordered w-full"
-						disabled={isProcessing}
-					/>
-				</div>
+		<div class="gap-gutter-md flex flex-col">
+			<FileInput id="cube-file" accept=".csv" onchange={handleFileUpload} disabled={isProcessing} />
 
-				<div class="divider text-base-content/50 my-3">OR</div>
+			<Divider label="OR" />
 
-				<div class="join-item">
-					<button
-						type="button"
-						class="btn btn-secondary flex w-full items-center justify-center"
-						onclick={() => (showPremadeCubesModal = true)}
-						disabled={isProcessing}
-					>
-						<span class="mr-1 flex items-center">
-							<Icon name="list" size="18" />
-						</span>
-						<span>Select Pre-made Cube</span>
-					</button>
-				</div>
+			<Button
+				variant="secondary"
+				icon="list"
+				class="w-full"
+				onclick={() => (showPremadeCubesModal = true)}
+				disabled={isProcessing}
+			>
+				Select Pre-made Cube
+			</Button>
+		</div>
+
+		{#if isProcessing}
+			<!-- Spinner with loading message - properly positioned over upload section -->
+			<div
+				class="bg-surface-container/80 rounded-base absolute inset-0 z-10 flex items-center justify-center"
+			>
+				<Loading
+					size="lg"
+					label="Fetching card data (this may take a while)"
+					class="text-[var(--primary)]"
+				/>
 			</div>
+		{/if}
 
-			{#if isProcessing}
-				<!-- Spinner with loading message - properly positioned over upload section -->
-				<div
-					class="bg-opacity-75 bg-base-200 absolute inset-0 z-10 flex items-center justify-center rounded"
+		{#if errorMessage}
+			<p class="font-body text-label-sm mt-gutter-sm text-[var(--error)]" role="alert">
+				{errorMessage}
+			</p>
+		{/if}
+	</div>
+
+	<!-- Draft Method Selection -->
+	<div>
+		<div class="mb-gutter-xs flex items-center">
+			<label for="draft-method" class={labelInlineClass}> Draft Method </label>
+			<div class="ml-gutter-sm relative">
+				{@render helpTrigger('Draft method rules', () => (showDraftMethodsModal = true))}
+			</div>
+		</div>
+		<Select id="draft-method" bind:value={draftMethod} onchange={validateOptions}>
+			<option value="rochester">Rochester Draft</option>
+			<option value="winston">Winston Draft</option>
+			<option value="grid">Grid Draft</option>
+			<option value="asynchronous">Asynchronous Draft</option>
+		</Select>
+	</div>
+
+	<!-- Pool Size -->
+	{#if draftMethod === 'rochester' || draftMethod === 'grid' || draftMethod === 'asynchronous'}
+		<div>
+			<label for="drafted-deck-size" class={labelClass}>
+				Drafted deck size <span class="text-on-surface-variant font-normal"
+					>(max: {maxDraftedDeckSize})</span
 				>
-					<span class="loading loading-spinner loading-lg text-primary mr-3"></span>
-					<span class="text-primary text-sm">Fetching card data (this may take a while)</span>
-				</div>
-			{/if}
-
-			{#if errorMessage}
-				<p class="text-error mt-2 text-sm">{errorMessage}</p>
-			{/if}
-		</div>
-
-		<!-- Draft Method Selection -->
-		<div>
-			<div class="mb-1 flex items-center">
-				<label for="draft-method" class="label"> Draft Method </label>
-				<div class="relative ml-2">
-					<button
-						type="button"
-						class="btn btn-xs btn-circle btn-ghost"
-						aria-label="Draft method information"
-						{@attach tooltip()}
-					>
-						?
-						<div class="tooltip-content hidden">
-							<div class="card bg-base-200">
-								<div class="card-body p-4">
-									<div class="flex flex-col space-y-2">
-										<h4 class="text-base-content text-sm font-medium">Draft Methods</h4>
-										<p class="text-base-content/70 text-xs">
-											<strong>Rochester Draft:</strong>
-											{draftMethodDescriptions.rochester}
-										</p>
-										<p class="text-base-content/70 text-xs">
-											<strong>Winston Draft:</strong>
-											{draftMethodDescriptions.winston}
-										</p>
-										<p class="text-base-content/70 text-xs">
-											<strong>Grid Draft:</strong>
-											{draftMethodDescriptions.grid}
-										</p>
-										<p class="text-base-content/70 text-xs">
-											<strong>Asynchronous Draft:</strong>
-											{draftMethodDescriptions.asynchronous}
-										</p>
-									</div>
-								</div>
-							</div>
-						</div>
-					</button>
-				</div>
-			</div>
-			<select
-				id="draft-method"
-				bind:value={draftMethod}
-				onchange={validateOptions}
-				class="select select-bordered w-full"
-			>
-				<option value="rochester">Rochester Draft</option>
-				<option value="winston">Winston Draft</option>
-				<option value="grid">Grid Draft</option>
-				<option value="asynchronous">Asynchronous Draft</option>
-			</select>
-		</div>
-
-		<!-- Pool Size -->
-		{#if draftMethod === 'rochester' || draftMethod === 'grid' || draftMethod === 'asynchronous'}
-			<div>
-				<label for="drafted-deck-size" class="label">
-					Drafted deck size <span class="text-base-content/60 text-xs"
-						>(max: {maxDraftedDeckSize})</span
-					>
-				</label>
-				<input
-					type="number"
-					id="drafted-deck-size"
-					bind:value={draftedDeckSize}
-					min="1"
-					max={maxDraftedDeckSize}
-					oninput={validateOptions}
-					class="input input-bordered w-full"
-				/>
-				{#if draftMethod === 'rochester'}
-					<p class="text-base-content/60 mt-1 text-sm">
-						Total pool size: {draftedDeckSize * numberOfPlayers} cards
-					</p>
-				{:else if draftMethod === 'grid'}
-					<p class="text-base-content/60 mt-1 text-sm">
-						Total pool size: {gridTotalPoolSize} cards ({initialGridCards} initial grid cards + {cardsPerGridRound}
-						cards × {totalGridRounds}
-						rounds × {numberOfPlayers} players)
-					</p>
-				{:else}
-					<p class="text-base-content/60 mt-1 text-sm">
-						Pool size per player: {asyncTotalPoolSize / numberOfPlayers} cards (Total: {asyncTotalPoolSize}
-						cards for all players)
-					</p>
-				{/if}
-			</div>
-		{:else}
-			<div>
-				<label for="pool-size" class="label">
-					Pool Size <span class="text-base-content/60 text-xs">(max: {MAX_POOL_SIZE})</span>
-				</label>
-				<input
-					type="number"
-					id="pool-size"
-					bind:value={poolSize}
-					min="1"
-					max={MAX_POOL_SIZE}
-					oninput={validateOptions}
-					class="input input-bordered w-full"
-				/>
-			</div>
-		{/if}
-
-		<!-- Number of Players -->
-		<div>
-			<label for="number-of-players" class="label">
-				Number of Players <span class="text-base-content/60 text-xs">(max: {MAX_PLAYERS})</span>
 			</label>
-			<input
+			<Input
+				id="drafted-deck-size"
 				type="number"
-				id="number-of-players"
-				bind:value={numberOfPlayers}
-				min={draftMethod === 'asynchronous' ? 1 : 2}
-				max={MAX_PLAYERS}
+				bind:value={draftedDeckSize}
+				min={MIN_DRAFTED_DECK_SIZE}
+				max={maxDraftedDeckSize}
 				oninput={validateOptions}
-				class="input input-bordered w-full"
 			/>
-		</div>
-
-		<!-- Rochester Draft Options -->
-		{#if draftMethod === 'rochester'}
-			<div>
-				<label for="pack-size" class="label"> Pack Size </label>
-				<input
-					type="number"
-					id="pack-size"
-					bind:value={packSize}
-					min="1"
-					oninput={validateOptions}
-					class="input input-bordered w-full"
-				/>
-			</div>
-
-			<!-- Rarity Distribution Component -->
-			<RarityDistribution
-				bind:useRarityDistribution
-				bind:commonPerPack
-				bind:rarePerPack
-				bind:superRarePerPack
-				bind:ultraRarePerPack
-				bind:useRarityRates
-				bind:commonRate
-				bind:rareRate
-				bind:superRareRate
-				bind:ultraRareRate
-				{packSize}
-				{extraDeckAtEnd}
-				{validateOptions}
-				{checkForCardsWithoutRarity}
-			/>
-		{:else if draftMethod === 'winston'}
-			<div>
-				<label for="number-of-piles" class="label"> Number of Piles </label>
-				<input
-					type="number"
-					id="number-of-piles"
-					bind:value={numberOfPiles}
-					min="1"
-					oninput={validateOptions}
-					class="input input-bordered w-full"
-				/>
-			</div>
-		{:else if draftMethod === 'grid'}
-			<div>
-				<label for="grid-size" class="label">
-					Grid Size <span class="text-base-content/60 text-xs"
-						>({MIN_GRID_SIZE}-{MAX_GRID_SIZE})</span
-					>
-				</label>
-				<input
-					type="number"
-					id="grid-size"
-					bind:value={gridSize}
-					min={MIN_GRID_SIZE}
-					max={MAX_GRID_SIZE}
-					oninput={validateOptions}
-					class="input input-bordered w-full"
-				/>
-				<p class="text-base-content/60 mt-1 text-sm">
-					{gridSize}×{gridSize} grid ({cardsPerGridRound} cards per grid)
+			{#if draftMethod === 'rochester'}
+				<p class={['mt-gutter-xs', mutedClass]}>
+					Total pool size: {draftedDeckSize * numberOfPlayers} cards
 				</p>
-				<p class="text-base-content/60 mt-1 text-sm">
-					Each player will get {gridSize} cards per turn, for {totalGridRounds} turns
+			{:else if draftMethod === 'grid'}
+				<p class={['mt-gutter-xs', mutedClass]}>
+					Total pool size: {gridTotalPoolSize} cards ({initialGridCards} initial grid cards + {cardsPerGridRound}
+					cards × {totalGridRounds}
+					rounds × {numberOfPlayers} players)
 				</p>
-			</div>
-		{:else if draftMethod === 'asynchronous'}
-			<div>
-				<label for="pack-size" class="label"> Pack Size </label>
-				<input
-					type="number"
-					id="pack-size"
-					bind:value={packSize}
-					min="1"
-					oninput={validateOptions}
-					class="input input-bordered w-full"
-				/>
-			</div>
-
-			<div>
-				<label for="picks-per-pack" class="label"> Picks per Pack </label>
-				<input
-					type="number"
-					id="picks-per-pack"
-					bind:value={picksPerPack}
-					min="1"
-					max={packSize}
-					oninput={validateOptions}
-					class="input input-bordered w-full"
-				/>
-				<p class="text-base-content/60 mt-1 text-sm">
-					Each player will select {picksPerPack} cards from every pack of {packSize} cards.
-				</p>
-			</div>
-
-			<!-- New option for allowing overlap in packs with tooltip -->
-			<div class="form-control">
-				<label class="label cursor-pointer">
-					<input
-						type="checkbox"
-						id="allow-overlap"
-						bind:checked={allowOverlap}
-						onchange={validateOptions}
-						class="checkbox checkbox-primary"
-					/>
-					<span class="label-text ml-2">Allow overlap in player packs</span>
-					<div class="relative ml-2">
-						<button
-							type="button"
-							class="btn btn-xs btn-circle btn-ghost"
-							aria-label="Overlap option information"
-							{@attach tooltip()}
-						>
-							?
-							<div class="tooltip-content hidden">
-								<div class="card bg-base-200">
-									<div class="card-body p-4">
-										<div class="flex flex-col space-y-2">
-											<h4 class="text-base-content text-sm font-medium">Overlap Option</h4>
-											<p class="text-base-content/70 text-xs">
-												When enabled, each player gets their own independent card pool. This means
-												players might see some of the same cards as other players.
-											</p>
-											<p class="text-base-content/70 text-xs">
-												When disabled, players will only see cards from their portion of the overall
-												pool, ensuring no cards are duplicated between players.
-											</p>
-											<p class="text-base-content/70 text-xs">
-												Enable this option when your cube is smaller than the total required pool
-												size or when you want players to have equal access to powerful cards.
-											</p>
-										</div>
-									</div>
-								</div>
-							</div>
-						</button>
-					</div>
-				</label>
-				{#if allowOverlap}
-					<p class="text-base-content/60 mt-2 ml-8 text-sm">
-						Each player pool: {playerPoolSize} cards (total: {poolSize} cards for all players)
-					</p>
-				{/if}
-			</div>
-
-			<!-- Rarity Distribution Component -->
-			<RarityDistribution
-				bind:useRarityDistribution
-				bind:commonPerPack
-				bind:rarePerPack
-				bind:superRarePerPack
-				bind:ultraRarePerPack
-				bind:useRarityRates
-				bind:commonRate
-				bind:rareRate
-				bind:superRareRate
-				bind:ultraRareRate
-				{packSize}
-				{extraDeckAtEnd}
-				{validateOptions}
-				{checkForCardsWithoutRarity}
-			/>
-		{/if}
-
-		<!-- Extra Deck at End Option -->
-		<div class="form-control">
-			<label class="label cursor-pointer">
-				<input
-					type="checkbox"
-					id="extra-deck-at-end"
-					bind:checked={extraDeckAtEnd}
-					onchange={() => {
-						if (extraDeckAtEnd) {
-							useRarityDistribution = false;
-						}
-						validateOptions();
-					}}
-					disabled={useRarityDistribution}
-					class="checkbox checkbox-primary"
-				/>
-				<span class="label-text ml-2">Move extra deck cards to end of the pool</span>
-			</label>
-		</div>
-
-		<!-- Option Validation Error -->
-		{#if optionErrorMessage}
-			<div class="alert alert-error flex items-center">
-				<span class="icon">
-					<Icon name="alert-circle" size="1.5rem" />
-				</span>
-				<span>
-					{optionErrorMessage}
-				</span>
-			</div>
-		{/if}
-
-		<!-- Uneven Pool Warning -->
-		{#if showUnevenPoolWarning && useRarityDistribution && draftMethod === 'rochester'}
-			<div class="alert alert-warning flex items-center">
-				<span class="icon">
-					<Icon name="alert-circle" size="1.5rem" />
-				</span>
-				<div>
-					<h3 class="font-bold">Uneven pool warning</h3>
-					<p>
-						The total pool size ({poolSize}) is not evenly divisible by the number of cards in each
-						round ({packSize * numberOfPlayers}). The last round's packs will be smaller and won't
-						match your specified rarity distribution.
-					</p>
-				</div>
-			</div>
-		{/if}
-
-		<!-- Custom Rarities Message -->
-		{#if isCubeValid && hasCustomRarities && useRarityDistribution}
-			{#if cardsWithoutCustomRarity.length > 0}
-				<div class="alert alert-warning flex items-center">
-					<span class="icon flex-none">
-						<Icon name="alert-circle" size="1.5rem" />
-					</span>
-					<div>
-						<h3 class="font-bold">Cards without custom rarity</h3>
-						<p>
-							{cardsWithoutCustomRarity.length} cards don't have custom rarity information.
-							{#if cardsMissingBothRarities.length === 0}
-								Master Duel rarities will be used for all these cards.
-							{:else}
-								Master Duel rarities will be used for {cardsWithoutCustomRarity.length -
-									cardsMissingBothRarities.length} cards.
-								<span class="text-error font-semibold">
-									However, {cardsMissingBothRarities.length}
-									{cardsMissingBothRarities.length === 1 ? 'card' : 'cards'}
-									{cardsMissingBothRarities.length === 1 ? 'is' : 'are'} missing both custom and Master
-									Duel rarities and won't be included in the draft.
-								</span>
-							{/if}
-							<button
-								type="button"
-								class="btn btn-link btn-xs text-warning ml-1"
-								onclick={() => {
-									showRarityWarning = true;
-									cardsWithoutRarity = cardsWithoutCustomRarity;
-								}}
-							>
-								View affected cards.
-							</button>
-						</p>
-					</div>
-				</div>
 			{:else}
-				<div class="alert alert-success flex items-center">
-					<Icon name="info" size="1.5rem" />
-					<div>
-						<h3 class="font-bold">Custom rarities detected</h3>
-						<p>Custom rarities will be used for card distribution in Rochester draft.</p>
-					</div>
-				</div>
+				<p class={['mt-gutter-xs', mutedClass]}>
+					Pool size per player: {asyncTotalPoolSize / numberOfPlayers} cards (Total: {asyncTotalPoolSize}
+					cards for all players)
+				</p>
 			{/if}
-		{/if}
-
-		<!-- Submit Button -->
-		<div>
-			<button
-				type="button"
-				class="btn btn-primary w-full"
-				onclick={startDraft}
-				disabled={!isCubeValid || isProcessing || !!optionErrorMessage}
-			>
-				Start Draft
-			</button>
 		</div>
 	{:else}
-		<LoginPrompt
-			onLogin={() => {
-				// The login callback fires when authentication is successful.
-				// Nothing to do here: isAuthenticated flips and the form re-renders.
-			}}
-		/>
+		<div>
+			<label for="pool-size" class={labelClass}>
+				Pool Size <span class="text-on-surface-variant font-normal">(max: {MAX_POOL_SIZE})</span>
+			</label>
+			<Input
+				id="pool-size"
+				type="number"
+				bind:value={poolSize}
+				min={MIN_POOL_SIZE}
+				max={MAX_POOL_SIZE}
+				oninput={validateOptions}
+			/>
+		</div>
 	{/if}
-</div>
 
-<!-- Pre-made Cubes Modal -->
-{#if showPremadeCubesModal}
-	<div class="modal modal-open">
-		<div class="modal-box max-w-3xl">
-			<h3 class="text-base-content text-lg font-bold">Select a Pre-made Cube</h3>
-			<p class="text-base-content/70 mt-2 mb-4 text-sm">
-				Choose from one of our pre-made cubes to get started quickly.
+	<!-- Number of Players -->
+	<div>
+		<label for="number-of-players" class={labelClass}>
+			Number of Players <span class="text-on-surface-variant font-normal">(max: {MAX_PLAYERS})</span
+			>
+		</label>
+		<Input
+			id="number-of-players"
+			type="number"
+			bind:value={numberOfPlayers}
+			min={draftMethod === 'asynchronous' ? 1 : 2}
+			max={MAX_PLAYERS}
+			oninput={validateOptions}
+		/>
+	</div>
+
+	<!-- Rochester Draft Options -->
+	{#if draftMethod === 'rochester'}
+		<div>
+			<label for="pack-size" class={labelClass}> Pack Size </label>
+			<Input id="pack-size" type="number" bind:value={packSize} min="1" oninput={validateOptions} />
+		</div>
+
+		<!-- Rarity Distribution Component -->
+		<RarityDistribution
+			bind:useRarityDistribution
+			bind:commonPerPack
+			bind:rarePerPack
+			bind:superRarePerPack
+			bind:ultraRarePerPack
+			bind:useRarityRates
+			bind:commonRate
+			bind:rareRate
+			bind:superRareRate
+			bind:ultraRareRate
+			{packSize}
+			{extraDeckAtEnd}
+			{validateOptions}
+			{checkForCardsWithoutRarity}
+		/>
+	{:else if draftMethod === 'winston'}
+		<div>
+			<label for="number-of-piles" class={labelClass}> Number of Piles </label>
+			<Input
+				id="number-of-piles"
+				type="number"
+				bind:value={numberOfPiles}
+				min="1"
+				oninput={validateOptions}
+			/>
+		</div>
+	{:else if draftMethod === 'grid'}
+		<div>
+			<label for="grid-size" class={labelClass}>
+				Grid Size <span class="text-on-surface-variant font-normal"
+					>({MIN_GRID_SIZE}-{MAX_GRID_SIZE})</span
+				>
+			</label>
+			<Input
+				id="grid-size"
+				type="number"
+				bind:value={gridSize}
+				min={MIN_GRID_SIZE}
+				max={MAX_GRID_SIZE}
+				oninput={validateOptions}
+			/>
+			<p class={['mt-gutter-xs', mutedClass]}>
+				{gridSize}×{gridSize} grid ({cardsPerGridRound} cards per grid)
 			</p>
+			<p class={['mt-gutter-xs', mutedClass]}>
+				Each player will get {gridSize} cards per turn, for {totalGridRounds} turns
+			</p>
+		</div>
+	{:else if draftMethod === 'asynchronous'}
+		<div>
+			<label for="pack-size" class={labelClass}> Pack Size </label>
+			<Input id="pack-size" type="number" bind:value={packSize} min="1" oninput={validateOptions} />
+		</div>
 
-			<div class="grid gap-4 md:grid-cols-2">
-				{#each premadeCubes as cube (cube.id)}
-					<div class="card bg-base-200 shadow-sm transition-shadow duration-200 hover:shadow-md">
-						<div class="card-body">
-							<h2 class="card-title">{cube.name}</h2>
-							<p class="text-sm">{cube.description}</p>
-							<div class="text-base-content/60 mt-1 text-xs">
-								<p>{cube.cardCount}</p>
-								<p class="mt-1">{cube.credits}</p>
-							</div>
-							<div class="card-actions mt-4 justify-end">
-								<button
-									type="button"
-									class="btn btn-primary btn-sm"
-									onclick={() => selectPremadeCube(cube.id)}
-									disabled={isProcessing}
-								>
-									{#if isProcessing && selectedPremadeCube === cube.id}
-										<span class="loading loading-spinner loading-xs"></span>
-									{/if}
-									Select
-								</button>
+		<div>
+			<label for="picks-per-pack" class={labelClass}> Picks per Pack </label>
+			<Input
+				id="picks-per-pack"
+				type="number"
+				bind:value={picksPerPack}
+				min="1"
+				max={packSize}
+				oninput={validateOptions}
+			/>
+			<p class={['mt-gutter-xs', mutedClass]}>
+				Each player will select {picksPerPack} cards from every pack of {packSize} cards.
+			</p>
+		</div>
+
+		<!-- New option for allowing overlap in packs with tooltip -->
+		<div class="gap-gutter-xs flex flex-col">
+			<Checkbox
+				id="allow-overlap"
+				bind:checked={allowOverlap}
+				onchange={validateOptions}
+				label="Allow overlap in player packs"
+			>
+				<div class="ml-gutter-sm">
+					<Tooltip>
+						{@render helpTrigger('Overlap option information')}
+						<div class="tooltip-content hidden">
+							<div class="gap-gutter-sm flex flex-col">
+								<h4 class="font-body text-title-md text-on-surface">Overlap Option</h4>
+								<p class={mutedClass}>
+									When enabled, each player gets their own independent card pool. This means players
+									might see some of the same cards as other players.
+								</p>
+								<p class={mutedClass}>
+									When disabled, players will only see cards from their portion of the overall pool,
+									ensuring no cards are duplicated between players.
+								</p>
+								<p class={mutedClass}>
+									Enable this option when your cube is smaller than the total required pool size or
+									when you want players to have equal access to powerful cards.
+								</p>
 							</div>
 						</div>
-					</div>
-				{/each}
-			</div>
-
-			<div class="modal-action">
-				<button
-					type="button"
-					class="btn"
-					onclick={() => (showPremadeCubesModal = false)}
-					disabled={isProcessing}
-				>
-					Cancel
-				</button>
-			</div>
+					</Tooltip>
+				</div>
+			</Checkbox>
+			{#if allowOverlap}
+				<p class={['ml-gutter-xl', mutedClass]}>
+					Each player pool: {playerPoolSize} cards (total: {poolSize} cards for all players)
+				</p>
+			{/if}
 		</div>
-	</div>
-{/if}
 
-<!-- Warning Modal for Cards Without Rarity -->
-{#if showRarityWarning && cardsWithoutRarity.length > 0}
-	<div class="modal modal-open">
-		<div class="modal-box max-w-2xl">
-			<h3 class="text-base-content text-lg font-bold">Warning: Cards Without Rarity Information</h3>
-			{#if hasCustomRarities}
-				<p class="text-base-content/70 mt-2 text-sm">
-					The following cards don't have custom rarity information. Master Duel rarities will be
-					used for these cards.
-					{#if cardsMissingBothRarities.length > 0}
-						<span class="text-error font-semibold">
-							However, some cards (highlighted in red) are missing both custom and Master Duel
+		<!-- Rarity Distribution Component -->
+		<RarityDistribution
+			bind:useRarityDistribution
+			bind:commonPerPack
+			bind:rarePerPack
+			bind:superRarePerPack
+			bind:ultraRarePerPack
+			bind:useRarityRates
+			bind:commonRate
+			bind:rareRate
+			bind:superRareRate
+			bind:ultraRareRate
+			{packSize}
+			{extraDeckAtEnd}
+			{validateOptions}
+			{checkForCardsWithoutRarity}
+		/>
+	{/if}
+
+	<!-- Extra Deck at End Option -->
+	<Checkbox
+		id="extra-deck-at-end"
+		bind:checked={extraDeckAtEnd}
+		onchange={() => {
+			if (extraDeckAtEnd) {
+				useRarityDistribution = false;
+			}
+			validateOptions();
+		}}
+		disabled={useRarityDistribution}
+		label="Move extra deck cards to end of the pool"
+	/>
+
+	<!-- Option Validation Error -->
+	{#if optionErrorMessage}
+		<Alert variant="error">
+			{optionErrorMessage}
+		</Alert>
+	{/if}
+
+	<!-- Uneven Pool Warning -->
+	{#if showUnevenPoolWarning && useRarityDistribution && draftMethod === 'rochester'}
+		<Alert variant="warning" title="Uneven pool warning">
+			<p>
+				The total pool size ({poolSize}) is not evenly divisible by the number of cards in each
+				round ({packSize * numberOfPlayers}). The last round's packs will be smaller and won't match
+				your specified rarity distribution.
+			</p>
+		</Alert>
+	{/if}
+
+	<!-- Custom Rarities Message -->
+	{#if isCubeValid && hasCustomRarities && useRarityDistribution}
+		{#if cardsWithoutCustomRarity.length > 0}
+			<Alert variant="warning" title="Cards without custom rarity">
+				<p>
+					{cardsWithoutCustomRarity.length} cards don't have custom rarity information.
+					{#if cardsMissingBothRarities.length === 0}
+						Master Duel rarities will be used for all these cards.
+					{:else}
+						Master Duel rarities will be used for {cardsWithoutCustomRarity.length -
+							cardsMissingBothRarities.length} cards.
+						<span class="font-semibold text-[var(--error)]">
+							However, {cardsMissingBothRarities.length}
+							{cardsMissingBothRarities.length === 1 ? 'card' : 'cards'}
+							{cardsMissingBothRarities.length === 1 ? 'is' : 'are'} missing both custom and Master Duel
 							rarities and won't be included in the draft.
 						</span>
 					{/if}
+					<Button
+						variant="link"
+						size="sm"
+						class="ml-gutter-xs"
+						onclick={() => {
+							showRarityWarning = true;
+							cardsWithoutRarity = cardsWithoutCustomRarity;
+						}}
+					>
+						View affected cards.
+					</Button>
 				</p>
-			{:else}
-				<p class="text-base-content/70 mt-2 text-sm">
-					The following cards don't have Master Duel rarity information and won't be included in the
-					draft if you use rarity distribution:
-				</p>
-			{/if}
-			<div class="m-6">
-				<CardList cube={cardsWithoutRarity} />
-			</div>
-			<div class="modal-action">
-				<button
-					type="button"
-					class="btn btn-primary"
-					onclick={() => {
-						showRarityWarning = false;
-					}}
-				>
-					I Understand
-				</button>
-				<button
-					type="button"
-					class="btn"
-					onclick={() => {
-						useRarityDistribution = false;
-						showRarityWarning = false;
-						validateOptions();
-					}}
-				>
-					Disable Rarity Distribution
-				</button>
-			</div>
-		</div>
+			</Alert>
+		{:else}
+			<Alert variant="success" title="Custom rarities detected" icon="info">
+				<p>Custom rarities will be used for card distribution in Rochester draft.</p>
+			</Alert>
+		{/if}
+	{/if}
+
+	<!-- Submit Button. Auth is required only for the action. -->
+	<div>
+		<Button
+			variant="primary"
+			icon="play-circle"
+			class="w-full"
+			onclick={handleStartDraft}
+			disabled={isAuthenticated && (!isCubeValid || isProcessing || !!optionErrorMessage)}
+		>
+			Start Draft
+		</Button>
 	</div>
+</div>
+
+<!-- Sign-in prompt: opened by the create-draft action when there is no session. -->
+<Modal bind:open={showLoginModal} labelledby="login-prompt-heading">
+	<LoginPrompt onLogin={handleLoggedIn} />
+</Modal>
+
+<!-- Pre-made Cubes Modal -->
+<Modal bind:open={showPremadeCubesModal} title="Select a Pre-made Cube" size="lg">
+	<p class="font-body text-body-md text-on-surface-variant mb-gutter-md">
+		Choose from one of our pre-made cubes to get started quickly.
+	</p>
+
+	<div class="gap-gutter-md grid md:grid-cols-2">
+		{#each premadeCubes as cube (cube.id)}
+			<Card variant="tonal" class="flex h-full flex-col">
+				<h2 class="font-display text-title-lg text-on-surface">{cube.name}</h2>
+				<p class="font-body text-body-md text-on-surface-variant mt-gutter-xs">
+					{cube.description}
+				</p>
+				<div class="font-body text-label-sm text-on-surface-variant mt-gutter-sm">
+					<p>{cube.cardCount}</p>
+					<p class="mt-gutter-xs">{cube.credits}</p>
+				</div>
+				<div class="pt-gutter-md mt-auto flex justify-end">
+					<Button
+						variant="primary"
+						size="sm"
+						onclick={() => selectPremadeCube(cube.id)}
+						disabled={isProcessing}
+						loading={isProcessing && selectedPremadeCube === cube.id}
+					>
+						Select
+					</Button>
+				</div>
+			</Card>
+		{/each}
+	</div>
+
+	{#snippet footer()}
+		<Button variant="ghost" onclick={() => (showPremadeCubesModal = false)} disabled={isProcessing}>
+			Cancel
+		</Button>
+	{/snippet}
+</Modal>
+
+<!-- Draft Methods Modal -->
+<DraftMethodsModal bind:isOpen={showDraftMethodsModal} />
+
+<!-- Warning Modal for Cards Without Rarity -->
+{#if showRarityWarning && cardsWithoutRarity.length > 0}
+	<Modal bind:open={showRarityWarning} title="Warning: Cards Without Rarity Information" size="lg">
+		{#if hasCustomRarities}
+			<p class="font-body text-body-md text-on-surface-variant">
+				The following cards don't have custom rarity information. Master Duel rarities will be used
+				for these cards.
+				{#if cardsMissingBothRarities.length > 0}
+					<span class="font-semibold text-[var(--error)]">
+						However, some cards (highlighted in red) are missing both custom and Master Duel
+						rarities and won't be included in the draft.
+					</span>
+				{/if}
+			</p>
+		{:else}
+			<p class="font-body text-body-md text-on-surface-variant">
+				The following cards don't have Master Duel rarity information and won't be included in the
+				draft if you use rarity distribution:
+			</p>
+		{/if}
+		<div class="my-gutter-md">
+			<CardList cube={cardsWithoutRarity} />
+		</div>
+
+		{#snippet footer()}
+			<Button
+				variant="primary"
+				onclick={() => {
+					showRarityWarning = false;
+				}}
+			>
+				I Understand
+			</Button>
+			<Button
+				variant="ghost"
+				onclick={() => {
+					useRarityDistribution = false;
+					showRarityWarning = false;
+					validateOptions();
+				}}
+			>
+				Disable Rarity Distribution
+			</Button>
+		{/snippet}
+	</Modal>
 {/if}

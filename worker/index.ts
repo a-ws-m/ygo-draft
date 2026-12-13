@@ -29,6 +29,16 @@ const CARD_IMAGE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 // upstream GET (two sizes per card → ~8 req/s, well under the threshold).
 const CARD_IMAGE_PACING_MS = 250;
 
+// Mirror of wrangler.jsonc `consumers[].max_retries`; `message.attempts` counts
+// from 1, so the last delivery is `max_retries + 1`. Needed to detect it and
+// re-enqueue instead of dropping (see the `queue` handler).
+const CARD_IMAGE_MAX_RETRIES = 5;
+// A card id is enqueued only when *new* (`card-data.ts`), so a dropped message
+// would leave that card's image permanently unhosted. On final failure, hand the
+// id back to the queue with a long delay instead — the ingest is idempotent
+// (`storeCardImage` skips existing R2 objects), so a late success is harmless.
+const CARD_IMAGE_REDELIVER_DELAY_S = 12 * 60 * 60;
+
 type CardImageMessage = { id: number };
 
 /** Store one upstream JPEG in R2 under `key`, skipping objects that already exist. */
@@ -87,7 +97,9 @@ export default {
 	/**
 	 * Card-image delta consumer. One message per newly-seen card id (enqueued by
 	 * `refreshCardData`); each re-host is idempotent, and a failure retries only
-	 * that message. The runtime owns batch sizing/delivery.
+	 * that message. The runtime owns batch sizing/delivery. A message that fails
+	 * its final retry is re-enqueued (dead-lettered) rather than dropped, since the
+	 * id is never re-enqueued once it exists in `cards`.
 	 */
 	async queue(batch: MessageBatch<CardImageMessage>, env: Env): Promise<void> {
 		for (const message of batch.messages) {
@@ -96,9 +108,24 @@ export default {
 				message.ack();
 			} catch (err) {
 				console.error(
-					JSON.stringify({ event: 'card-image', id: message.body.id, error: String(err) })
+					JSON.stringify({
+						event: 'card-image',
+						id: message.body.id,
+						attempts: message.attempts,
+						error: String(err)
+					})
 				);
-				message.retry({ delaySeconds: 30 });
+				if (message.attempts > CARD_IMAGE_MAX_RETRIES) {
+					// Final delivery failed — re-enqueue with a long delay so a
+					// transient upstream outage is recovered later; ack to drop
+					// this exhausted message.
+					await env.CARD_IMAGES.send(message.body, {
+						delaySeconds: CARD_IMAGE_REDELIVER_DELAY_S
+					});
+					message.ack();
+				} else {
+					message.retry({ delaySeconds: 30 });
+				}
 			}
 		}
 	}

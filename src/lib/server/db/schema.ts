@@ -1,5 +1,13 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+	index,
+	integer,
+	primaryKey,
+	sqliteTable,
+	text,
+	uniqueIndex
+} from 'drizzle-orm/sqlite-core';
+import { user } from './auth.schema';
 
 /**
  * Domain tables, ported from the Supabase migrations and then from Postgres to
@@ -51,7 +59,10 @@ export const drafts = sqliteTable(
 		numberOfPiles: integer('number_of_piles'),
 		packSize: integer('pack_size'),
 		draftedDeckSize: integer('drafted_deck_size'),
-		picksPerPack: integer('picks_per_pack').default(1)
+		picksPerPack: integer('picks_per_pack').default(1),
+		// The public cube this draft was launched from, if any. A launch row is
+		// written on finish (see `cube_launches`), never here.
+		sourceCubeId: text('source_cube_id').references(() => publicCubes.id, { onDelete: 'set null' })
 	},
 	// `drafts_created_by_idx`: the per-user/day draft-limit query filters on these
 	// two, in that order. `drafts_created_at_idx`: the retention sweep deletes by age.
@@ -90,6 +101,184 @@ export const cubes = sqliteTable(
 		uniqueIndex('cubes_draft_id_index_unique').on(t.draftId, t.index)
 	]
 );
+
+/**
+ * A cube entry as stored in `public_cubes.cards`. Same wire shape `POST /api/drafts`
+ * accepts (`CubeInput`), so a published cube can seed a draft directly.
+ */
+export interface CubeCard {
+	card_id: number;
+	index: number;
+	custom_rarity?: string | null;
+}
+
+/**
+ * A published cube in the public library. The card list is **one JSON blob**
+ * (`cards`), not a rows table — the library is a browse/search surface, not a
+ * queryable per-card store. Counts are never stored: upvotes and launches are
+ * derived from the event rows below. `author_*` are snapshots taken at publish so
+ * a later profile rename doesn't rewrite history.
+ */
+export const publicCubes = sqliteTable(
+	'public_cubes',
+	{
+		// Built-in seeds may use a slug id; user cubes get a UUID.
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		name: text('name').notNull(),
+		description: text('description').default('').notNull(),
+		authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
+		authorName: text('author_name'),
+		authorHandle: text('author_handle'),
+		visibility: text('visibility').default('unlisted').notNull(), // 'public' | 'unlisted'
+		status: text('status').default('published').notNull(), // 'published' | 'removed'
+		cardCount: integer('card_count'),
+		cards: text('cards', { mode: 'json' }).$type<CubeCard[]>().notNull(),
+		// Deterministic sha-256 of the sorted card list (see `cardsHash` in
+		// `src/lib/server/cubes.ts`) — powers duplicate detection. Nullable: rows
+		// published before this column exists have no hash.
+		cardsHash: text('cards_hash'),
+		// Range aggregates for the indexed card-id / TCG-release-date search
+		// filters (PLAN F5-7), written from the card list at publish/update so a
+		// range filter is a comparison, never a blob scan. `card_id_min/max` span
+		// the cube's card ids. `tcg_date_min/max` (ISO `YYYY-MM-DD`, so lexical
+		// order is chronological) are NULL when **any** card lacks `api_data.tcg_date`
+		// — such a cube is excluded from date-range filters (see `cubeAggregates`).
+		cardIdMin: integer('card_id_min'),
+		cardIdMax: integer('card_id_max'),
+		tcgDateMin: text('tcg_date_min'),
+		tcgDateMax: text('tcg_date_max'),
+		isFeatured: integer('is_featured', { mode: 'boolean' }).default(false).notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.default(sql`(unixepoch())`)
+			.notNull(),
+		updatedAt: integer('updated_at', { mode: 'timestamp' })
+			.default(sql`(unixepoch())`)
+			.$onUpdate(() => /* @__PURE__ */ new Date())
+			.notNull()
+	},
+	(t) => [
+		index('public_cubes_author_idx').on(t.authorId, t.createdAt),
+		index('public_cubes_cards_hash_idx').on(t.cardsHash),
+		index('public_cubes_card_id_range_idx').on(t.cardIdMin, t.cardIdMax),
+		index('public_cubes_tcg_date_range_idx').on(t.tcgDateMin, t.tcgDateMax)
+	]
+);
+
+/**
+ * One row per upvote — the row IS the vote (PK `(cube_id, user_id)`), so a toggle
+ * is an insert/delete. `cube_upvotes_cube_idx` serves the windowed counts.
+ */
+export const cubeUpvotes = sqliteTable(
+	'cube_upvotes',
+	{
+		cubeId: text('cube_id')
+			.notNull()
+			.references(() => publicCubes.id, { onDelete: 'cascade' }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.default(sql`(unixepoch())`)
+			.notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.cubeId, t.userId] }),
+		index('cube_upvotes_cube_idx').on(t.cubeId, t.createdAt)
+	]
+);
+
+/**
+ * One row per favourite — like `cube_upvotes`, the row IS the state (PK
+ * `(cube_id, user_id)`), so a toggle is an insert/delete. Favourites are
+ * **private**: there is no public count, so the index serves only the owner's
+ * `?favourites=1` list.
+ */
+export const cubeFavourites = sqliteTable(
+	'cube_favourites',
+	{
+		cubeId: text('cube_id')
+			.notNull()
+			.references(() => publicCubes.id, { onDelete: 'cascade' }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.default(sql`(unixepoch())`)
+			.notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.cubeId, t.userId] }),
+		index('cube_favourites_cube_idx').on(t.cubeId, t.createdAt)
+	]
+);
+
+/**
+ * One row per finished draft launched from a public cube (analytics). Inserted on
+ * finish only, guarded by the scoring-integrity rules in
+ * `src/lib/server/cube-launches.ts`; `user_id` is the draft creator (SET NULL if
+ * that account is deleted).
+ */
+export const cubeLaunches = sqliteTable(
+	'cube_launches',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		cubeId: text('cube_id')
+			.notNull()
+			.references(() => publicCubes.id, { onDelete: 'cascade' }),
+		userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.default(sql`(unixepoch())`)
+			.notNull()
+	},
+	(t) => [index('cube_launches_cube_idx').on(t.cubeId, t.createdAt)]
+);
+
+/**
+ * One row per friend request / friendship (F5-5). The directed pair is unique
+ * (`UNIQUE (requester_id, addressee_id)`) so a request can't be duplicated; the
+ * reverse direction is a distinct row and is checked in server code (`POST
+ * /api/friends` rejects any existing pair either way). `status` is `'pending'`
+ * until the addressee accepts. Both FKs cascade, so deleting an account removes
+ * its edges. The two `(id, status)` indexes serve the "my accepted friends" and
+ * "my pending incoming/outgoing" lookups in both directions.
+ */
+export const friendships = sqliteTable(
+	'friendships',
+	{
+		requesterId: text('requester_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		addresseeId: text('addressee_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		status: text('status').default('pending').notNull(), // 'pending' | 'accepted'
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.default(sql`(unixepoch())`)
+			.notNull()
+	},
+	(t) => [
+		uniqueIndex('friendships_pair_unique').on(t.requesterId, t.addresseeId),
+		index('friendships_addressee_idx').on(t.addresseeId, t.status),
+		index('friendships_requester_idx').on(t.requesterId, t.status)
+	]
+);
+
+/**
+ * Last-seen heartbeat for the friends "online" indicator (F5-5). One row per
+ * signed-in user (PK `user_id`), upserted ~once a minute by `POST /api/presence`;
+ * a user counts as **online** when `last_seen_at` is within 120 s. Cascades on
+ * account delete.
+ */
+export const presence = sqliteTable('presence', {
+	userId: text('user_id')
+		.primaryKey()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	lastSeenAt: integer('last_seen_at', { mode: 'timestamp' })
+		.default(sql`(unixepoch())`)
+		.notNull()
+});
 
 /**
  * better-auth tables (`user`, `session`, `account`, `verification`), generated

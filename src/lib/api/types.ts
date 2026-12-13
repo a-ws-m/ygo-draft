@@ -48,6 +48,8 @@ export interface DraftInput {
 	picks_per_pack?: number | null;
 	participants?: string[];
 	status?: string;
+	/** Public cube this draft launches from, if any. Validated on create. */
+	source_cube_id?: string;
 }
 
 export interface CubeInput {
@@ -68,4 +70,138 @@ export interface GetDraftResponse {
 
 export interface GetCardsResponse {
 	cards: CardRow[];
+}
+
+/**
+ * Profile-picture crop. `x` / `y` are CSS `background-position` percentages
+ * (the image point centred in the circular crop), `scale` is a zoom multiplier.
+ * The server stores exactly this shape under `pfp_crop` (`zoom` is only an
+ * accepted input alias). See `components/Avatar.svelte` for the render mapping.
+ */
+export interface ProfileCrop {
+	x: number;
+	y: number;
+	scale: number;
+}
+
+/** Partial `PATCH /api/profile` body — send only the fields being changed. `null` clears. */
+export interface ProfilePatch {
+	name?: string;
+	handle?: string | null;
+	pfp_card_id?: number | null;
+	pfp_crop?: ProfileCrop | null;
+}
+
+/** `PATCH /api/profile` response: the caller's updated profile row. */
+export interface ProfileResponse {
+	id: string;
+	name: string;
+	email: string;
+	handle: string | null;
+	pfp_card_id: number | null;
+	pfp_crop: ProfileCrop | null;
+}
+
+/** One row of `GET /api/cards/search?q=` (≤20). */
+export interface CardSearchResult {
+	id: number;
+	name: string;
+	type: string;
+}
+
+// ── Public cube library (F5-3) ───────────────────────────────────────────────
+
+export type CubeVisibility = 'public' | 'unlisted';
+export type CubeStatus = 'published' | 'removed';
+export type CubeSort = 'upvotes' | 'uses' | 'recent';
+export type CubeWindow = 'all' | '7d' | '30d';
+
+/**
+ * `POST /api/cubes` body. `visibility` defaults to `unlisted`; `cards` is the
+ * draft cube shape. Set `allowDuplicate: true` to publish despite an identical
+ * public cube (otherwise the server answers `409` with `existingCube`).
+ */
+export interface CreateCubeRequest {
+	name: string;
+	description?: string;
+	visibility?: CubeVisibility;
+	cards: CubeInput[];
+	allowDuplicate?: boolean;
+}
+
+/** `PATCH /api/cubes/:id` body — send only the fields being changed. */
+export interface CubePatch {
+	name?: string;
+	description?: string;
+	visibility?: CubeVisibility;
+	/** Replace the card list (re-validated + re-hashed like publish). */
+	cards?: CubeInput[];
+	allowDuplicate?: boolean;
+}
+
+/** `409` body from publish / card-list update when an identical cube exists. */
+export interface DuplicateCubeResponse {
+	error: string;
+	existingCube: { id: string; name: string };
+}
+
+/** A cube in `GET /api/cubes` (no card blob) — counts are windowed per the request. */
+export interface PublicCubeRow {
+	id: string;
+	name: string;
+	description: string;
+	author_id: string | null;
+	author_name: string | null;
+	author_handle: string | null;
+	visibility: string;
+	status: string;
+	card_count: number | null;
+	is_featured: boolean;
+	created_at: number;
+	updated_at: number;
+	upvotes: number;
+	uses: number;
+}
+
+/** A cube in `GET /api/cubes/:id` — includes the card blob and all-time counts. */
+export interface PublicCubeDetail extends PublicCubeRow {
+	cards: CubeInput[];
+	has_upvoted: boolean;
+	has_favourited: boolean;
+}
+
+export interface CubeListResponse {
+	cubes: PublicCubeRow[];
+}
+
+/** Query params for `GET /api/cubes`. All optional; the server whitelists + validates. */
+export interface ListCubesParams {
+	sort?: CubeSort;
+	window?: CubeWindow;
+	q?: string;
+	/** Cubes containing **all** of these card ids. */
+	cards?: number[];
+	archetype?: string;
+	card_id_min?: number;
+	card_id_max?: number;
+	tcg_date_min?: string;
+	tcg_date_max?: string;
+	/** Session only: the caller's favourited cubes. */
+	favourites?: boolean;
+	/** Session only: the caller's own cubes (incl. unlisted / removed). */
+	mine?: boolean;
+}
+
+export interface CubeDetailResponse {
+	cube: PublicCubeDetail;
+}
+
+export interface UpvoteResponse {
+	upvoted: boolean;
+	count: number;
+}
+
+/** `POST /api/cubes/:id/favourite` response — private, so no count. */
+export interface FavouriteResponse {
+	favourited: boolean;
 }

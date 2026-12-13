@@ -1,6 +1,9 @@
 test-results
 node_modules
 
+# F0 baseline screenshots (pnpm test:screens); regenerable, never committed
+/e2e/__screens__
+
 # Output
 .output
 .vercel
@@ -198,3 +201,6 @@ worker-configuration.d.ts
 
 # Agent skills are vendored copies from GitHub; restore with `npx skills install` (skills-lock.json)
 .agents/
+
+# CodeGraph local index
+.codegraph/

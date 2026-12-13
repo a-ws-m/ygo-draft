@@ -3,7 +3,7 @@ import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core';
 
 export const user = sqliteTable('user', {
 	id: text('id').primaryKey(),
-	name: text('name').notNull(),
+	name: text('name').notNull().unique(),
 	email: text('email').notNull().unique(),
 	emailVerified: integer('email_verified', { mode: 'boolean' }).default(false).notNull(),
 	image: text('image'),
@@ -14,7 +14,10 @@ export const user = sqliteTable('user', {
 		.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
 		.$onUpdate(() => /* @__PURE__ */ new Date())
 		.notNull(),
-	isAnonymous: integer('is_anonymous', { mode: 'boolean' }).default(false)
+	isAnonymous: integer('is_anonymous', { mode: 'boolean' }).default(false),
+	handle: text('handle').unique(),
+	pfp_card_id: integer('pfp_card_id'),
+	pfp_crop: text('pfp_crop')
 });
 
 export const session = sqliteTable(

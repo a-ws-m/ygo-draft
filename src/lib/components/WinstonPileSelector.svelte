@@ -1,5 +1,6 @@
 <script lang="ts">
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
+	import Badge from '#lib/ui/Badge.svelte';
 
 	// Function to get display text for last accepted pile
 	function getLastAcceptedPileText(pileIndex: number): string {
@@ -10,31 +11,30 @@
 	}
 </script>
 
-<div class="mb-4">
-	<div class="flex items-center space-x-3 p-0.5">
+<div class="mb-gutter-md">
+	<div class="gap-gutter-sm flex items-center">
 		{#each draftStore.store.piles as pile, index (index)}
-			<div class="relative">
-				<div
-					class={`flex h-10 w-10 items-center justify-center rounded-md text-sm font-medium ${
-						index === draftStore.store.currentPileIndex
-							? 'bg-primary text-primary-content'
-							: 'bg-base-300 text-base-content'
-					} overflow-visible`}
-					title={`Pile ${index + 1}: ${pile.length} cards${draftStore.store.lastAcceptedPile === index ? ' (Last Accepted)' : ''}`}
-				>
-					{pile.length}
-				</div>
+			<div
+				class={[
+					'rounded-base border-ink font-brand-mono text-mono-md flex h-10 w-10 items-center justify-center border-2 tabular-nums',
+					index === draftStore.store.currentPileIndex
+						? 'text-on-primary shadow-ink-sm bg-[var(--primary)]'
+						: 'bg-surface-high text-on-surface'
+				]}
+				title={`Pile ${index + 1}: ${pile.length} cards${draftStore.store.lastAcceptedPile === index ? ' (Last Accepted)' : ''}`}
+			>
+				{pile.length}
 			</div>
 		{/each}
-		<div class="badge badge-lg">
-			<span class="mr-1">Deck:</span>
+		<Badge variant="neutral" size="lg">
+			<span class="mr-gutter-xs">Deck:</span>
 			{draftStore.store.deck?.length || 0}
-		</div>
+		</Badge>
 		{#if draftStore.store.lastAcceptedPile !== null}
-			<div class="badge badge-lg">
-				<span class="mr-1">Last Accepted:</span>
+			<Badge variant="neutral" size="lg">
+				<span class="mr-gutter-xs">Last Accepted:</span>
 				{getLastAcceptedPileText(draftStore.store.lastAcceptedPile)}
-			</div>
+			</Badge>
 		{/if}
 	</div>
 </div>

@@ -2,6 +2,10 @@
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import CardList from './CardList.svelte';
 	import RulesModal from './RulesModal.svelte';
+	import Alert from '#lib/ui/Alert.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
+	import Card from '#lib/ui/Card.svelte';
+	import IconButton from '#lib/ui/IconButton.svelte';
 	import { handleCardSelection } from '#lib/utils/draftManager.svelte.ts';
 
 	// Rules modal state
@@ -38,17 +42,17 @@
 <RulesModal bind:isOpen={showRulesModal} draftMethod="rochester" />
 
 {#if draftStore.store.playerFinished || draftStore.store.allFinished}
-	<div class="flex flex-col gap-4">
-		<div class="card bg-base-200 shadow-xl">
-			<div class="card-body">
-				<h2 class="card-title text-success">Draft Finished!</h2>
-				<p class="text-base-content">
+	<div class="gap-gutter-lg flex flex-col">
+		<Card>
+			<div class="gap-gutter-md flex flex-col">
+				<h2 class="font-display text-headline-md text-tertiary">Draft Finished!</h2>
+				<p class="font-body text-body-md text-on-surface-variant">
 					You have completed your draft. You can now view your full drafted deck below.
 				</p>
 
-				<div class="card bg-base-200 shadow-md">
-					<div class="card-body">
-						<h3 class="card-title text-lg">
+				<Card variant="tonal">
+					<div class="gap-gutter-md flex flex-col">
+						<h3 class="font-display text-title-lg text-on-surface">
 							Your Drafted Deck ({draftStore.store.draftedDeck.length} cards)
 						</h3>
 						<CardList
@@ -58,45 +62,43 @@
 							showChart={true}
 						/>
 					</div>
-				</div>
+				</Card>
 			</div>
-		</div>
+		</Card>
 	</div>
 {:else}
-	<div class="flex flex-col gap-4">
-		<div class="card bg-base-200 shadow-xl">
-			<div class="card-body">
-				<div class="mb-4 flex items-center justify-between">
-					<div class="flex items-center">
-						<h2 class="card-title">
-							Rochester Draft - Round {roundDisplay}/{totalRounds}
+	<div class="gap-gutter-lg flex flex-col">
+		<Card>
+			<div class="gap-gutter-lg flex flex-col">
+				<div class="gap-gutter-md flex flex-wrap items-center justify-between">
+					<div class="gap-gutter-sm flex items-center">
+						<h2 class="font-display text-title-lg text-on-surface">
+							Rochester Draft – Round {roundDisplay}/{totalRounds}
 						</h2>
-						<button
-							class="btn btn-circle btn-xs btn-ghost ml-2"
+						<IconButton
+							icon="help-circle"
+							label="View Draft Rules"
+							size="sm"
+							variant="ghost"
 							onclick={toggleRulesModal}
-							title="View Draft Rules"
-						>
-							?
-						</button>
+						/>
 					</div>
-					<div class="flex items-center gap-4">
-						<span class="badge badge-outline">
-							Pack rotation: {direction}
-						</span>
-						<span class="badge badge-outline">
+					<div class="gap-gutter-sm flex flex-wrap items-center">
+						<Badge variant="outline">Pack rotation: {direction}</Badge>
+						<Badge variant="outline">
 							Waiting for {draftStore.store.numberOfPlayers -
 								draftStore.store.selectedPlayers.length} players
-						</span>
+						</Badge>
 					</div>
 				</div>
 
 				{#if draftStore.store.hasSelected}
-					<div class="alert alert-success mb-4">
-						<p>You've made your selection for this round. Waiting for other players...</p>
-					</div>
+					<Alert variant="success">
+						You've made your selection for this round. Waiting for other players…
+					</Alert>
 				{:else if currentPack && currentPack.length > 0}
-					<div class="mb-4">
-						<h3 class="mb-2 text-lg font-medium">
+					<div class="gap-gutter-md flex flex-col">
+						<h3 class="font-display text-title-md text-on-surface">
 							Your Pack ({currentPack.length} cards)
 						</h3>
 						<CardList
@@ -109,17 +111,15 @@
 						/>
 					</div>
 				{:else if !draftStore.store.allFinished}
-					<div class="alert alert-info mb-4">
-						<p>Waiting for pack update...</p>
-					</div>
+					<Alert variant="info">Waiting for pack update…</Alert>
 				{/if}
 			</div>
-		</div>
+		</Card>
 
 		<!-- Drafted Deck -->
-		<div class="card bg-base-200 shadow-xl">
-			<div class="card-body">
-				<h3 class="card-title text-lg">
+		<Card>
+			<div class="gap-gutter-md flex flex-col">
+				<h3 class="font-display text-title-lg text-on-surface">
 					Your Drafted Deck ({draftStore.store.draftedDeck.length} cards)
 				</h3>
 				<CardList
@@ -129,6 +129,6 @@
 					showChart={true}
 				/>
 			</div>
-		</div>
+		</Card>
 	</div>
 {/if}

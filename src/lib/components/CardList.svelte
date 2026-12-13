@@ -2,10 +2,21 @@
 	import TextCard from '#lib/components/TextCard.svelte';
 	import CardDetails from '#lib/components/CardDetails.svelte';
 	import { convertToYdk, downloadYdkFile } from '#lib/utils/ydkExporter.ts';
+	import { classifyCard, type CardCategory } from '#lib/utils/card-types.ts';
 	import { onMount, untrack } from 'svelte';
 	import FuzzySearch from 'fuzzy-search';
 	import Icon from '#lib/components/Icon.svelte';
-	import tippy from 'tippy.js';
+	import { delegate } from 'tippy.js';
+	import Button from '#lib/ui/Button.svelte';
+	import ButtonGroup from '#lib/ui/ButtonGroup.svelte';
+	import Input from '#lib/ui/Input.svelte';
+	import Select from '#lib/ui/Select.svelte';
+	import Switch from '#lib/ui/Switch.svelte';
+	import Skeleton from '#lib/ui/Skeleton.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
+	import Alert from '#lib/ui/Alert.svelte';
+	import Modal from '#lib/ui/Modal.svelte';
+	import Loading from '#lib/ui/Loading.svelte';
 
 	// Props using $props rune
 	const {
@@ -18,6 +29,10 @@
 		onCardClick = undefined,
 		preferredViewMode = 'tile',
 		selectMultiple = 0,
+		// First N rendered tiles load eagerly with high fetch priority (LCP
+		// candidate, e.g. the landing's cube preview); the rest stay lazy. 0
+		// keeps every placement on the lazy default.
+		eagerCount = 0,
 		onSelectionConfirm = () => {}
 	}: {
 		cube: any[];
@@ -29,6 +44,7 @@
 		onCardClick?: (index: number) => void;
 		preferredViewMode?: 'list' | 'tile' | 'carousel';
 		selectMultiple?: number;
+		eagerCount?: number;
 		onSelectionConfirm?: (selectedIndices: number[]) => void;
 	} = $props();
 
@@ -47,8 +63,11 @@
 	let selectedFilterProperty = $state('');
 	let selectedFilterValue = $state('');
 
-	// Track previous filter property to detect changes
-	let previousFilterProperty = $state('');
+	// DOM pagination: cap how many cards are rendered at once so very large
+	// pools (~15k) don't build 15k tile/list nodes. Search + filters still run
+	// over the full set — only the rendered slice is paged.
+	const pageSize = 200;
+	let page = $state(1);
 
 	// Create a fuzzy searcher instance
 	let searcher = $state<FuzzySearch<any> | null>(null);
@@ -130,6 +149,65 @@
 	// Available filter values based on selected property
 	const availableFilterValues = $derived(getUniquePropertyValues(selectedFilterProperty));
 
+	// Hierarchical card-type filter values (the `type` property only). Monster
+	// labels are full `type` strings; Spell/Trap labels are their `race` — the
+	// same values `CardChart` writes to filteredProperty/filteredValue.
+	const CATEGORY_ORDER: CardCategory[] = ['Monster', 'Spell', 'Trap'];
+	// A Spell/Trap `type` ("Spell Card"/"Trap Card") covers its whole category;
+	// a monster has no single `type` value, so there is no "all monsters" option.
+	const CATEGORY_ALL_VALUE: Partial<Record<CardCategory, string>> = {
+		Spell: 'Spell Card',
+		Trap: 'Trap Card'
+	};
+
+	const typeOptions = $derived.by(() => {
+		const groups: Record<CardCategory, Set<string>> = {
+			Monster: new Set(),
+			Spell: new Set(),
+			Trap: new Set()
+		};
+		for (const card of cube) {
+			const { category, subtype } = classifyCard(
+				card.apiData?.type || card.type,
+				card.apiData?.race
+			);
+			if (category && subtype) groups[category].add(subtype);
+		}
+		return {
+			Monster: [...groups.Monster].sort(),
+			Spell: [...groups.Spell].sort(),
+			Trap: [...groups.Trap].sort()
+		};
+	});
+
+	const typeFilterGroups = $derived.by(
+		(): { category: CardCategory; all?: string; subtypes: string[] }[] =>
+			CATEGORY_ORDER.flatMap((category) => {
+				const all = CATEGORY_ALL_VALUE[category];
+				const subtypes = typeOptions[category].filter((subtype) => subtype !== all);
+				if (subtypes.length === 0 && !all) return [];
+				return [{ category, all, subtypes }];
+			})
+	);
+
+	function categoryOfTypeValue(value: string): CardCategory | null {
+		return CATEGORY_ORDER.find((category) => typeOptions[category].includes(value)) ?? null;
+	}
+
+	// A Spell/Trap subtype filters on `race`, a Monster subtype on `type` — the
+	// property `CardChart` picks when a slice is focused. Whole-category values
+	// stay on `type`.
+	function handleFilterValueChange(event: Event) {
+		const value = (event.currentTarget as HTMLSelectElement).value;
+		if (selectedFilterProperty === 'type' && value) {
+			const category = Object.values(CATEGORY_ALL_VALUE).includes(value)
+				? null
+				: categoryOfTypeValue(value);
+			selectedFilterProperty = category === 'Spell' || category === 'Trap' ? 'race' : 'type';
+		}
+		selectedFilterValue = value;
+	}
+
 	// Filter cards based on search and filters
 	function filterCards(cards: any[]) {
 		let filteredResults = cards;
@@ -164,14 +242,6 @@
 		}
 	});
 
-	// Clear selected filter value only when property changes from a previous value
-	$effect(() => {
-		if (selectedFilterProperty !== previousFilterProperty && previousFilterProperty !== '') {
-			selectedFilterValue = '';
-		}
-		previousFilterProperty = selectedFilterProperty;
-	});
-
 	// Clear all filters
 	function clearFilters() {
 		searchText = '';
@@ -184,28 +254,25 @@
 		return small ? card.smallImageUrl : card.imageUrl;
 	}
 
-	function tooltip(card: any) {
-		// Mount the card details component to the tooltip
-
-		// Create a tooltip instance
-		return (element: Element) => {
-			void card; // Trigger Svelte reactivity when card changes
-
-			const tooltipInstance = tippy(element, {
-				content: element.querySelector('.card-details-content')?.innerHTML,
-				allowHTML: true,
-				maxWidth: 500,
-				interactive: false,
-				trigger: 'mouseenter focus',
-				arrow: false,
-				hideOnClick: false,
-				placement: 'auto',
-				duration: [200, 0],
-				animation: 'shift-away',
-				theme: 'daisy'
-			});
-			return tooltipInstance.destroy;
-		};
+	// One delegated tippy over the whole tile grid. Instances are created lazily
+	// on first hover/focus of a card (not eagerly for every card), and the
+	// `.card-details-content` hook + `ink` theme are preserved.
+	function tileTooltips(node: HTMLElement) {
+		const instance = delegate(node, {
+			target: '[data-card-tip]',
+			content: (ref) => ref.querySelector('.card-details-content')?.innerHTML ?? '',
+			allowHTML: true,
+			maxWidth: 500,
+			interactive: false,
+			trigger: 'mouseenter focus',
+			arrow: false,
+			hideOnClick: false,
+			placement: 'auto',
+			duration: [200, 0],
+			animation: 'shift-away',
+			theme: 'ink'
+		});
+		return () => instance.destroy();
 	}
 
 	// Handle card selection for multiselect mode
@@ -254,6 +321,24 @@
 		showConfirmModal = false;
 	}
 
+	// F4-B: pointer-tracked 3D tilt for the grid tiles. Writes --rx/--ry on the
+	// hovered tile only (no shared state); the transform itself lives in CSS and
+	// is motion-safe, so reduced-motion users get a flat card. Touch is skipped
+	// (coarse pointer → static hover lift only).
+	function trackTileTilt(e: PointerEvent) {
+		if (e.pointerType === 'touch') return;
+		const el = e.currentTarget as HTMLElement;
+		const r = el.getBoundingClientRect();
+		el.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 12}deg`);
+		el.style.setProperty('--rx', `${-((e.clientY - r.top) / r.height - 0.5) * 12}deg`);
+	}
+
+	function resetTileTilt(e: PointerEvent) {
+		const el = e.currentTarget as HTMLElement;
+		el.style.removeProperty('--rx');
+		el.style.removeProperty('--ry');
+	}
+
 	// Confirm multiple selections
 	async function confirmSelections() {
 		if (selectedCardIndices.length > selectMultiple) {
@@ -293,159 +378,180 @@
 
 	// Derived values
 	const filteredIndices = $derived(filterCards(cube));
-	const isFiltered = $derived(filteredIndices.length < cube.length);
 	const totalCards = $derived(
 		filteredIndices.reduce((sum, index) => sum + (cube[index].quantity || 1), 0)
 	);
 	const hasFilters = $derived(!!searchText || !!selectedFilterValue);
+	// Only one page of the filtered set is rendered (tile/list) or handed to the
+	// carousel at a time; everything else waits behind the pager.
+	const pageCount = $derived(Math.max(1, Math.ceil(filteredIndices.length / pageSize)));
+	const currentPage = $derived(Math.min(page, pageCount));
+	const visibleIndices = $derived(
+		filteredIndices.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+	);
+	const pageStart = $derived((currentPage - 1) * pageSize + 1);
 	// Add dynamic container height class based on view mode
 	const containerHeightClass = $derived(viewMode === 'carousel' ? 'min-h-[60vh]' : 'h-[60vh]');
+
+	// Jump back to the first page whenever the query changes.
+	$effect(() => {
+		void searchText;
+		void selectedFilterProperty;
+		void selectedFilterValue;
+		void matchDescription;
+		page = 1;
+	});
 </script>
 
-<div class="relative space-y-4">
+<div class="gap-gutter-md relative flex flex-col">
 	<!-- Header with all controls aligned on same centerline -->
-	<div class="flex flex-col space-y-2 sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
-		<div class="flex items-center space-x-4">
+	<div class="gap-gutter-sm flex flex-col sm:flex-row sm:items-center sm:justify-between">
+		<div class="gap-gutter-md flex items-center">
 			{#if selectMultiple > 0}
-				<div class="flex items-center gap-2">
-					<p class="text-lg font-medium">
-						Picked: <span class="text-primary font-bold">{selectedCardIndices.length}</span> of {selectMultiple}
+				<div class="gap-gutter-sm flex items-center">
+					<p class="font-body text-title-md text-on-surface">
+						Picked: <span class="font-bold text-[var(--primary)]">{selectedCardIndices.length}</span
+						>
+						of {selectMultiple}
 					</p>
 					<!-- Clear selections button - only show when at least one card is selected -->
 					{#if selectedCardIndices.length > 0}
-						<button
-							onclick={clearAllSelections}
-							class="btn btn-sm btn-ghost"
+						<Button
+							variant="ghost"
+							size="sm"
+							icon="trash"
 							title="Clear all selections"
+							onclick={clearAllSelections}
 						>
-							<span><Icon name="trash" size="16" /></span>
-							<span class="ml-1 hidden sm:inline">Clear</span>
-						</button>
+							<span class="hidden sm:inline">Clear</span>
+						</Button>
 					{/if}
 				</div>
 			{:else}
-				<p class="text-lg font-medium">
+				<p class="font-body text-title-md text-on-surface">
 					Total Cards: {totalCards}
 				</p>
 			{/if}
 
 			{#if showYdkDownload}
-				<button onclick={handleYdkDownload} class="btn btn-primary btn-sm">
-					<span class="mr-1"><Icon name="download" size="16" /></span>
+				<Button variant="primary" size="sm" icon="download" onclick={handleYdkDownload}>
 					Download YDK
-				</button>
+				</Button>
 			{/if}
 		</div>
 
 		<!-- View Mode Button Group -->
-		<div class="join">
-			<button
-				type="button"
-				class={`btn join-item ${viewMode === 'tile' ? 'btn-active' : ''}`}
+		<ButtonGroup>
+			<Button
+				variant={viewMode === 'tile' ? 'primary' : 'ghost'}
+				size="sm"
+				aria-label="Tile view"
 				onclick={() => setViewMode('tile')}
 			>
-				<span><Icon name="grid" size="18" /></span>
-			</button>
-			<button
-				type="button"
-				class={`btn join-item ${viewMode === 'list' ? 'btn-active' : ''}`}
+				<Icon name="grid" size="18" />
+			</Button>
+			<Button
+				variant={viewMode === 'list' ? 'primary' : 'ghost'}
+				size="sm"
+				aria-label="List view"
 				onclick={() => setViewMode('list')}
 			>
-				<span><Icon name="list" size="18" /></span>
-			</button>
-			<button
-				type="button"
-				class={`btn join-item px-2! ${viewMode === 'carousel' ? 'btn-active' : ''}`}
+				<Icon name="list" size="18" />
+			</Button>
+			<Button
+				variant={viewMode === 'carousel' ? 'primary' : 'ghost'}
+				size="sm"
+				aria-label="Carousel view"
 				onclick={() => setViewMode('carousel')}
 			>
-				<div class="flex items-center">
+				<span class="flex items-center">
 					<span class="opacity-60"><Icon name="square" size="8" /></span>
 					<span class="mx-0.5"><Icon name="square" size="14" /></span>
 					<span class="opacity-60"><Icon name="square" size="8" /></span>
-				</div>
-			</button>
-		</div>
+				</span>
+			</Button>
+		</ButtonGroup>
 	</div>
 
 	<!-- Selection info when in multi-select mode -->
 	{#if selectMultiple > 0 && !isConfirming}
-		<div class="alert alert-info">
-			<div class="flex-none">
-				<Icon name="info" class="h-5 w-5" />
-			</div>
-			<div>
-				<p>
-					Select {selectMultiple} cards from this list, then confirm your selection.
-				</p>
-			</div>
-		</div>
+		<Alert variant="info">
+			Select {selectMultiple} cards from this list, then confirm your selection.
+		</Alert>
 	{/if}
 
 	<!-- Search and filter bar -->
-	<fieldset class="fieldset">
-		<div class="flex flex-wrap items-center gap-3">
+	<div class="gap-gutter-sm flex flex-col">
+		<div class="gap-gutter-md flex flex-wrap items-center">
 			<!-- Search input with integrated match description toggle -->
-			<div class="flex flex-1 items-center gap-2">
-				<label
-					class="input input-bordered flex flex-1 items-center gap-2 focus-within:outline-none"
-				>
-					<span><Icon name="search" size="18" /></span>
-					<input
-						type="text"
+			<div class="gap-gutter-md flex flex-1 items-center">
+				<div class="relative flex-1">
+					<span
+						class="left-gutter-sm text-on-surface-variant pointer-events-none absolute top-1/2 -translate-y-1/2"
+					>
+						<Icon name="search" size="18" />
+					</span>
+					<Input
 						bind:value={searchText}
 						placeholder="Search card name or text..."
-						class="grow focus:outline-none"
+						class="pl-gutter-xl"
 					/>
-				</label>
+				</div>
 
 				<!-- Match description toggle inline with search -->
-				<div class="form-control">
-					<label class="label cursor-pointer gap-2">
-						<span class="label-text text-sm whitespace-nowrap">Search description</span>
-						<input
-							type="checkbox"
-							bind:checked={matchDescription}
-							class="toggle toggle-primary toggle-sm"
-						/>
-					</label>
-				</div>
+				<Switch
+					bind:checked={matchDescription}
+					label="Search description"
+					class="whitespace-nowrap"
+				/>
 			</div>
 		</div>
 
-		<div class="mt-3 flex flex-wrap items-center gap-3">
-			<div class="join">
-				<!-- Filter dropdown -->
-				<div class="form-control max-w-xs min-w-[200px] flex-grow">
-					<select bind:value={selectedFilterProperty} class="select select-bordered w-full">
-						<option value="">Filter by property</option>
-						{#each filterProperties as property (property.value)}
-							<option value={property.value}>{property.label}</option>
-						{/each}
-					</select>
-				</div>
+		<div class="gap-gutter-sm mt-gutter-xs flex flex-wrap items-center">
+			<!-- Filter dropdown -->
+			<div class="max-w-xs min-w-[200px] flex-1">
+				<Select bind:value={selectedFilterProperty} onchange={() => (selectedFilterValue = '')}>
+					<option value="">Filter by property</option>
+					{#each filterProperties as property (property.value)}
+						<option value={property.value}>{property.label}</option>
+					{/each}
+				</Select>
+			</div>
 
-				<!-- Filter value dropdown -->
-				{#if selectedFilterProperty}
-					<div class="form-control max-w-xs min-w-[200px] flex-grow">
-						<select bind:value={selectedFilterValue} class="select select-bordered w-full">
+			<!-- Filter value dropdown -->
+			{#if selectedFilterProperty}
+				<div class="max-w-xs min-w-[200px] flex-1">
+					{#if selectedFilterProperty === 'type'}
+						<Select bind:value={selectedFilterValue} onchange={handleFilterValueChange}>
+							<option value="">Select value</option>
+							{#each typeFilterGroups as group (group.category)}
+								<optgroup label={group.category}>
+									{#if group.all}
+										<option value={group.all}>{group.category} — all</option>
+									{/if}
+									{#each group.subtypes as subtype (subtype)}
+										<option value={subtype}>{subtype}</option>
+									{/each}
+								</optgroup>
+							{/each}
+						</Select>
+					{:else}
+						<Select bind:value={selectedFilterValue}>
 							<option value="">Select value</option>
 							{#each availableFilterValues as value (value)}
 								<option {value}>{value}</option>
 							{/each}
-						</select>
-					</div>
-				{/if}
-			</div>
+						</Select>
+					{/if}
+				</div>
+			{/if}
 
 			<!-- Clear filters button -->
 			{#if hasFilters}
-				<button type="button" onclick={clearFilters} class="btn btn-ghost">
-					<span><Icon name="x" size="16" /></span>
-					Clear filters
-				</button>
+				<Button variant="ghost" icon="x" onclick={clearFilters}>Clear filters</Button>
 			{/if}
 		</div>
-	</fieldset>
+	</div>
 
 	{#if showChart}
 		<!-- Card Distribution Chart with property selector moved into the chart component -->
@@ -463,25 +569,29 @@
 	<div class="relative flex {containerHeightClass} flex-col">
 		<!-- Card Previews -->
 		<div
-			class={`flex-1 ${viewMode === 'carousel' ? 'overflow-y-visible' : 'overflow-y-auto'} ${border ? 'card card-bordered card-compact' : ''}`}
+			class={`flex-1 ${viewMode === 'carousel' ? 'overflow-y-visible' : 'overflow-y-auto'} ${border ? 'rounded-card border-outline-variant border' : ''}`}
 		>
 			{#if filteredIndices.length === 0}
-				<div class="flex h-full items-center justify-center p-8 text-center">
-					<div class="flex flex-col items-center">
-						<span class="text-opacity-40 flex justify-center">
-							<Icon name="frown" size="48" />
-						</span>
-						<p class="mt-4 text-lg font-medium">No cards match your filters</p>
-						<p class="mt-2 opacity-75">Try adjusting your search or filter criteria</p>
-						<button type="button" onclick={clearFilters} class="btn btn-primary mt-4">
-							Clear all filters
-						</button>
-					</div>
+				<div
+					class="gap-gutter-sm p-gutter-xl flex h-full flex-col items-center justify-center text-center"
+				>
+					<span class="text-on-surface-variant flex justify-center opacity-40">
+						<Icon name="frown" size="48" />
+					</span>
+					<p class="mt-gutter-md font-body text-title-md text-on-surface">
+						No cards match your filters
+					</p>
+					<p class="text-on-surface-variant opacity-75">
+						Try adjusting your search or filter criteria
+					</p>
+					<Button variant="primary" onclick={clearFilters} class="mt-gutter-md">
+						Clear all filters
+					</Button>
 				</div>
 			{:else if viewMode === 'carousel'}
 				{#await import('#lib/components/CardCarousel.svelte') then { default: CardCarousel }}
 					<CardCarousel
-						filteredCube={isFiltered ? filteredIndices.map((index) => cube[index]) : cube}
+						filteredCube={visibleIndices.map((index) => cube[index])}
 						clickable={selectMultiple > 0 || clickable}
 						onCardClick={handleCardClick}
 						{selectedCardIndices}
@@ -491,37 +601,37 @@
 				<div
 					class="grid auto-cols-max grid-cols-1 justify-items-center gap-4 p-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
 					style="grid-template-columns: repeat(auto-fill, minmax(min(calc(100% / 3 - 16px), 271px), 1fr));"
+					{@attach tileTooltips}
 				>
-					{#each cube as card, index (index)}
-						<div
-							class={[
-								'flex w-full max-w-[271px] flex-col items-center',
-								isFiltered && !filteredIndices.includes(index) && 'hidden'
-							]}
-						>
+					{#each visibleIndices as index, i (index)}
+						{@const card = cube[index]}
+						{@const eager = i < eagerCount}
+						<div class="flex w-full max-w-[271px] flex-col items-center [perspective:1000px]">
 							<button
-								class="card relative w-full transition-shadow hover:shadow-lg {clickable ||
-								selectMultiple > 0
-									? 'hover:ring-primary ring-opacity-50 cursor-pointer hover:ring'
-									: ''} 
-                                {isCardSelected(card)
-									? 'bg-primary bg-opacity-20 ring-primary ring'
-									: ''}
-                                {selectedCardIndices.length >= selectMultiple &&
-								!isCardSelected(card) &&
-								selectMultiple > 0
-									? 'opacity-50'
-									: ''}"
+								class={[
+									'rounded-card shadow-ink-sm bg-surface-lowest ease-surface-enter hover:shadow-ink-lg relative w-full overflow-hidden border-2 transition-[transform,box-shadow] duration-100 motion-safe:[transform:translateY(var(--ty,0px))_rotateX(var(--rx,0deg))_rotateY(var(--ry,0deg))] motion-safe:hover:[--ty:-4px] motion-safe:focus-visible:[--ty:-4px]',
+									isCardSelected(card)
+										? 'bg-surface-variant border-[var(--primary)]'
+										: 'border-ink',
+									clickable || selectMultiple > 0 ? 'cursor-pointer' : '',
+									selectedCardIndices.length >= selectMultiple &&
+									!isCardSelected(card) &&
+									selectMultiple > 0
+										? 'opacity-50'
+										: ''
+								]}
 								type="button"
 								data-testid={clickable ? `card-${card.index ?? index}` : undefined}
+								data-card-tip
 								onclick={() => handleCardClick(card)}
 								onkeydown={(e) => e.key === 'Enter' && handleCardClick(card)}
-								{@attach tooltip(card)}
+								onpointermove={trackTileTilt}
+								onpointerleave={resetTileTilt}
 							>
 								<!-- Card Image -->
 								<div class="relative aspect-[813/1185] w-full max-w-[271px]">
 									{#await getCardImage(card, true)}
-										<div class="skeleton absolute inset-0"></div>
+										<Skeleton class="absolute inset-0" />
 									{:then smallImageUrl}
 										<picture>
 											<source media="(max-width: 296px)" srcset={smallImageUrl} />
@@ -529,10 +639,11 @@
 												<source media="(min-width: 297px)" srcset={imageUrl} />
 											{/await}
 											<img
-												loading="lazy"
+												loading={eager ? 'eager' : 'lazy'}
+												fetchpriority={eager ? 'high' : undefined}
 												src={smallImageUrl}
 												alt={card.name}
-												class="h-full w-full rounded object-cover shadow"
+												class="h-full w-full rounded-sm object-cover"
 											/>
 										</picture>
 										<div class="card-details-content hidden">
@@ -540,7 +651,7 @@
 										</div>
 									{:catch}
 										<div
-											class="bg-base-200 absolute inset-0 flex items-center justify-center rounded"
+											class="bg-surface-container absolute inset-0 flex items-center justify-center rounded-sm"
 										>
 											<span>
 												<Icon name="image-off" size="1rem" />
@@ -551,27 +662,28 @@
 
 								<!-- Selection indicator for multi-select mode -->
 								{#if selectMultiple > 0}
-									<div class="absolute top-2 right-2 z-10">
-										<div class="badge badge-primary badge-lg">
+									<div class="right-gutter-sm top-gutter-sm absolute z-10">
+										<Badge variant="primary" class="p-gutter-xs">
 											{#if isCardSelected(card)}
-												<span><Icon name="check" size="16" /></span>
+												<Icon name="check" size="16" />
 											{/if}
-										</div>
+										</Badge>
 									</div>
 								{/if}
 							</button>
 							<!-- Card Name and Quantity -->
-							<p class="mt-1 text-center text-sm">{card.name}</p>
+							<p class="mt-gutter-xs font-body text-body-md text-center">{card.name}</p>
 							{#if card.quantity && card.quantity > 1}
-								<p class="badge badge-neutral text-xs">x{card.quantity}</p>
+								<Badge variant="neutral" size="sm" class="mt-gutter-xs">x{card.quantity}</Badge>
 							{/if}
 						</div>
 					{/each}
 				</div>
 			{:else}
 				<div class="space-y-2 p-2">
-					{#each cube as card, index (index)}
-						<div class={[isFiltered && !filteredIndices.includes(index) && 'hidden']}>
+					{#each visibleIndices as index (index)}
+						{@const card = cube[index]}
+						<div>
 							<TextCard
 								{card}
 								{showDescription}
@@ -588,66 +700,108 @@
 			{/if}
 		</div>
 
+		<!-- Pager: only shown when the filtered set spans more than one page -->
+		{#if pageCount > 1}
+			<div class="gap-gutter-sm mt-gutter-sm flex flex-wrap items-center justify-between">
+				<p class="font-body text-body-md text-on-surface-variant">
+					Showing
+					<span class="text-on-surface font-semibold">
+						{pageStart}–{Math.min(currentPage * pageSize, filteredIndices.length)}
+					</span>
+					of {filteredIndices.length}
+				</p>
+				<ButtonGroup>
+					<Button
+						variant="ghost"
+						size="sm"
+						icon="arrow-right"
+						title="Previous page"
+						aria-label="Previous page"
+						disabled={currentPage <= 1}
+						class="[&_span_svg]:rotate-180"
+						onclick={() => (page = currentPage - 1)}
+					/>
+					<span
+						class="text-on-surface-variant px-gutter-sm font-body text-label-sm inline-flex h-8 items-center tabular-nums"
+					>
+						{currentPage} / {pageCount}
+					</span>
+					<Button
+						variant="ghost"
+						size="sm"
+						icon="arrow-right"
+						title="Next page"
+						aria-label="Next page"
+						disabled={currentPage >= pageCount}
+						onclick={() => (page = currentPage + 1)}
+					/>
+				</ButtonGroup>
+			</div>
+		{/if}
+
 		<!-- Selection confirmation button (for multi-select mode) -->
 		{#if selectMultiple > 0}
-			<div class="mt-4 flex justify-end">
-				<button
-					class="btn btn-primary btn-lg"
+			<div class="mt-gutter-md flex justify-end">
+				<Button
+					variant="primary"
+					size="lg"
+					loading={isConfirming}
 					disabled={selectedCardIndices.length !== selectMultiple || isConfirming}
 					onclick={confirmSelections}
 				>
-					{#if isConfirming}
-						<span class="loading loading-spinner loading-sm"></span>
-						Confirming...
-					{:else}
-						Confirm Selection ({selectedCardIndices.length}/{selectMultiple})
-					{/if}
-				</button>
+					{isConfirming
+						? 'Confirming...'
+						: `Confirm Selection (${selectedCardIndices.length}/${selectMultiple})`}
+				</Button>
 			</div>
 		{/if}
 
 		<!-- Confirmation Modal -->
-		{#if showConfirmModal && selectedCard}
-			<dialog class="modal modal-open">
-				<div class="modal-box">
-					<h3 class="mb-4 text-xl font-medium">Confirm Selection</h3>
-					<div class="mb-4 flex justify-center">
-						<div class="relative w-40">
-							{#await getCardImage(selectedCard)}
-								<div class="bg-base-200 flex aspect-[813/1185] items-center justify-center rounded">
-									<span class="loading loading-spinner"></span>
-								</div>
-							{:then imageUrl}
-								<img loading="lazy" src={imageUrl} alt={selectedCard.name} class="rounded shadow" />
-							{:catch}
-								<div
-									class="bg-base-200 flex aspect-[813/1185] h-full items-center justify-center rounded"
-								>
-									<span>
-										<Icon name="image-off" size="1rem" />
-									</span>
-								</div>
-							{/await}
-						</div>
-					</div>
-					<p class="mb-4">
-						Are you sure you want to select <span class="font-semibold">{selectedCard.name}</span>?
-					</p>
-					<div class="modal-action">
-						<button class="btn" onclick={cancelCardSelection}> Cancel </button>
-						<button
-							class="btn btn-primary"
-							onclick={confirmCardSelection}
-							data-testid="card-confirm"
-						>
-							Confirm
-						</button>
-					</div>
+		<Modal
+			open={showConfirmModal && !!selectedCard}
+			onclose={cancelCardSelection}
+			title="Confirm Selection"
+			size="md"
+		>
+			<div class="gap-gutter-md mb-gutter-md flex justify-center">
+				<div class="relative w-40">
+					{#if selectedCard}
+						{#await getCardImage(selectedCard)}
+							<div
+								class="bg-surface-container flex aspect-[813/1185] items-center justify-center rounded-sm"
+							>
+								<Loading />
+							</div>
+						{:then imageUrl}
+							<img
+								loading="lazy"
+								src={imageUrl}
+								alt={selectedCard.name}
+								class="shadow-ink-sm rounded-sm"
+							/>
+						{:catch}
+							<div
+								class="bg-surface-container flex aspect-[813/1185] h-full items-center justify-center rounded-sm"
+							>
+								<span>
+									<Icon name="image-off" size="1rem" />
+								</span>
+							</div>
+						{/await}
+					{/if}
 				</div>
-				<form method="dialog" class="modal-backdrop">
-					<button onclick={cancelCardSelection}>close</button>
-				</form>
-			</dialog>
-		{/if}
+			</div>
+			<p class="mb-gutter-md font-body text-body-md">
+				Are you sure you want to select <span class="text-on-surface font-semibold"
+					>{selectedCard?.name}</span
+				>?
+			</p>
+			{#snippet footer()}
+				<Button variant="ghost" onclick={cancelCardSelection}>Cancel</Button>
+				<Button variant="primary" onclick={confirmCardSelection} data-testid="card-confirm">
+					Confirm
+				</Button>
+			{/snippet}
+		</Modal>
 	</div>
 </div>
