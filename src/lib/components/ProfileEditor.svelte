@@ -368,8 +368,8 @@
 		<div class="gap-gutter-sm flex flex-col">
 			{#if isAnonymous}
 				<p class="text-body-md text-on-surface-variant">
-					You're drafting anonymously. Create a free account to keep your drafts, cubes and
-					favourites — we'll email you a link to verify it.
+					You're drafting anonymously. Create an account to keep your drafts, cubes and favourites —
+					verify your email to publish, upvote or add friends.
 				</p>
 				<div>
 					<Button

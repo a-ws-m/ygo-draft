@@ -224,8 +224,7 @@
 			{:else}
 				<div class="gap-gutter-lg flex w-full max-w-2xl flex-col">
 					<Alert variant="info" title="Sign in to manage your account">
-						Sign in with a free account to get a profile picture, a display name and settings you
-						can keep.
+						Sign in to set a profile picture and display name.
 					</Alert>
 					<Card>
 						<LoginPrompt />
@@ -236,7 +235,7 @@
 			{#if !signedIn}
 				<div class="gap-gutter-lg flex w-full max-w-2xl flex-col">
 					<Alert variant="info" title="Sign in to see your cubes">
-						Sign in with a free account to publish cubes and find them here again.
+						Sign in to publish cubes and find them here again — you'll need a verified email.
 					</Alert>
 					<Card>
 						<LoginPrompt />
@@ -321,9 +320,10 @@
 			<div class="gap-gutter-lg flex w-full max-w-2xl flex-col">
 				<Alert variant="info" title="Friends need a verified account">
 					{#if !signedIn}
-						Sign in with a free account to add friends and see who's online.
+						Sign in to add friends and see who's online — you'll need a verified email.
 					{:else if sessionUser?.isAnonymous}
-						You're browsing anonymously. Create a free account to add friends and see who's online.
+						You're browsing anonymously. Create an account to add friends and see who's online —
+						verify your email.
 					{:else}
 						Verify your email address to add friends and see who's online.
 					{/if}

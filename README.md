@@ -21,7 +21,7 @@ Built with SvelteKit 5 as a single-page app and deployed as a **single Cloudflar
 - **YDK Export**: Download your drafted deck in YDK format for use in simulators
 - **Draft Statistics**: Analyse your draft with built-in charts and analytics
 - **Public Cube Library**: Browse, search and draft cubes the community has shared, and publish your own
-- **Accounts & Friends**: Draft anonymously, then upgrade to a free account to publish, upvote, favourite and add friends
+- **Accounts & Friends**: Draft anonymously; creating an account keeps your cubes, drafts and favourites. Publishing, upvoting and adding friends need a **verified email** — favouriting needs only a session.
 
 ## Architecture
 

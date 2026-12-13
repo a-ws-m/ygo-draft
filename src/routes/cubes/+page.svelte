@@ -15,6 +15,8 @@
 	import Switch from '#lib/ui/Switch.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
+	import SignInAction from '#lib/components/SignInAction.svelte';
+	import ResendVerificationAction from '#lib/components/ResendVerificationAction.svelte';
 
 	// Fixed canonical origin — the site is also served on workers.dev, so crawlers
 	// must be pointed at the custom domain (never `window.location`).
@@ -342,8 +344,15 @@
 
 		{#if !authStore.loading && !verified}
 			<Alert variant="info" class="mb-gutter-lg">
-				Sign in with a free account to publish cubes and upvote — saving favourites only needs a
-				session.
+				{#if signedIn && !sessionUser?.isAnonymous}
+					Publishing and upvoting need an account with a
+					<ResendVerificationAction>verified email</ResendVerificationAction>; saving favourites
+					only needs a session.
+				{:else}
+					Publishing and upvoting need
+					<SignInAction>an account</SignInAction> with a verified email; saving favourites only needs
+					a session.
+				{/if}
 			</Alert>
 		{/if}
 

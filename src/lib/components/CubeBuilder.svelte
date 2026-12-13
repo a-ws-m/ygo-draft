@@ -22,7 +22,9 @@
 	import CardChart from '#lib/components/CardChart.svelte';
 	import CardList from '#lib/components/CardList.svelte';
 	import CubePublishForm from '#lib/components/CubePublishForm.svelte';
+	import UnsavedChangesModal from '#lib/components/UnsavedChangesModal.svelte';
 	import { processedToCubeInput } from '#lib/components/CubeForm.svelte';
+	import { createUnsavedGuard } from '#lib/utils/unsaved-guard.svelte.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -365,6 +367,45 @@
 	let editCubeName = $state<string | null>(null);
 	let editCubeAuthorName = $state<string | null>(null);
 
+	// ── Unsaved-changes guard ─────────────────────────────────────────────────
+	// The working set and the metadata fields live only in memory until it is
+	// published, so leaving the builder silently discards them. `dirty` is true
+	// until the cube matches what was loaded (edit mode) or is empty/untouched (a
+	// new cube); publishing/saving rebases the snapshots.
+	let loadedKey = $state<string | null>(null);
+	let loadedName = $state('');
+	let loadedDescription = $state('');
+	let loadedVisibility = $state<CubeVisibility>('public');
+
+	/** Canonical, order-independent form of the working set (id + quantity + rarity). */
+	function entryKey(list: Entry[]): string {
+		return list
+			.map((entry) => `${entry.card_id}:${entry.quantity}:${entry.custom_rarity ?? ''}`)
+			.sort()
+			.join('|');
+	}
+
+	const entriesKey = $derived(entryKey(entries));
+	// Trimmed, because the publish payload trims — so trailing whitespace alone
+	// never counts as an unsaved change.
+	const metadataDirty = $derived(
+		name.trim() !== loadedName.trim() ||
+			description.trim() !== loadedDescription.trim() ||
+			visibility !== loadedVisibility
+	);
+	// In edit mode nothing is dirty until the cube has loaded; a new cube is dirty
+	// as soon as it holds a card or any metadata field is filled in (typing a name
+	// and walking away still warns).
+	const dirty = $derived(
+		editId
+			? loadedKey !== null && (entriesKey !== loadedKey || metadataDirty)
+			: entries.length > 0 || metadataDirty
+	);
+
+	// The navigation plumbing lives in the shared guard so `/` uses the same one;
+	// `dirty` above is this component's own contract for when leaving loses work.
+	const guard = createUnsavedGuard({ isDirty: () => dirty });
+
 	$effect(() => {
 		const id = editId;
 		if (!id || id === loadedEditId) return;
@@ -375,9 +416,13 @@
 			try {
 				const cube = await getCube(id);
 				entries = entriesFromCubeCards(cube.cards);
+				loadedKey = entryKey(entries);
 				name = cube.name;
 				description = cube.description;
 				visibility = cube.visibility === 'unlisted' ? 'unlisted' : 'public';
+				loadedName = name;
+				loadedDescription = description;
+				loadedVisibility = visibility;
 				editCubeAuthorId = cube.author_id;
 				editCubeName = cube.name;
 				editCubeAuthorName = cube.author_name;
@@ -410,9 +455,17 @@
 	});
 
 	function onSaved(id: string) {
+		// The saved state is the new baseline, so the guard stops warning.
+		loadedKey = entryKey(entries);
+		loadedName = name;
+		loadedDescription = description;
+		loadedVisibility = visibility;
 		// A new publish has a home of its own; an edit stays put (the form shows
 		// the saved alert).
-		if (!editId) goto(`/cubes/${id}`);
+		if (!editId) {
+			guard.bypass();
+			goto(`/cubes/${id}`);
+		}
 	}
 
 	// ── Delete (edit mode) ────────────────────────────────────────────────────
@@ -431,6 +484,7 @@
 		try {
 			await deleteCube(deleteTarget.id);
 			deleteTarget = null;
+			guard.bypass();
 			goto('/cubes');
 		} catch (e) {
 			deleteError = e instanceof ApiError ? e.message : 'Could not delete this cube.';
@@ -444,17 +498,25 @@
 	 * Handover contract for the "Draft it now" lane. A **one-shot**
 	 * `sessionStorage` key `pendingCube` carries exactly:
 	 *
-	 *   { name?: string; cards: { card_id: number; custom_rarity: string | null }[] }
+	 *   {
+	 *     name?: string;
+	 *     description?: string;
+	 *     visibility?: 'public' | 'unlisted';
+	 *     cards: { card_id: number; custom_rarity: string | null }[]
+	 *   }
 	 *
-	 * — ids only (never card bodies), one entry per copy (a card played twice
-	 * appears twice; there is no index or quantity). The receiving lane reads and
-	 * removes the key, then seeds the draft form; we `goto('/')` right after
-	 * writing it.
+	 * — the metadata the visitor already typed here (so the publish form is
+	 * pre-filled), plus ids only (never card bodies), one entry per copy (a card
+	 * played twice appears twice; there is no index or quantity). The receiving
+	 * lane reads and removes the key, then seeds the draft form; we `goto('/')`
+	 * right after writing it.
 	 */
 	function draftNow() {
 		if (!browser || totalCount === 0) return;
 		const payload = {
 			name: name.trim() || undefined,
+			description: description.trim() || undefined,
+			visibility,
 			cards: entries.flatMap((entry) =>
 				Array.from({ length: entry.quantity }, () => ({
 					card_id: entry.card_id,
@@ -463,6 +525,7 @@
 			)
 		};
 		sessionStorage.setItem('pendingCube', JSON.stringify(payload));
+		guard.bypass();
 		goto('/');
 	}
 </script>
@@ -470,7 +533,6 @@
 <div class="bg-surface" data-testid="builder">
 	<div class="max-w-site px-page-margin py-section mx-auto flex flex-col">
 		<header class="gap-gutter-sm mb-section flex max-w-2xl flex-col">
-			<Pill variant="primary">Cube Builder</Pill>
 			<h1 class="font-display text-display-lg-mobile text-on-surface md:text-display-lg">
 				Build a Yu-Gi-Oh! cube
 			</h1>
@@ -851,4 +913,14 @@
 			</Button>
 		{/snippet}
 	</Modal>
+
+	<!-- Unsaved-changes confirmation (in-app navigation while dirty) -->
+	<UnsavedChangesModal
+		open={guard.open}
+		testIdPrefix="builder-unsaved"
+		title="Leave the cube builder?"
+		message="Your cube isn't saved — it only exists in this tab. Leaving will discard it."
+		onstay={guard.stay}
+		onleave={guard.leave}
+	/>
 </div>

@@ -14,6 +14,7 @@
 	import Loading from '#lib/ui/Loading.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import SignInAction from '#lib/components/SignInAction.svelte';
 	import { focusRing, stateChange } from '#lib/ui/shared.ts';
 
 	// Fixed canonical origin — the site is also served on workers.dev, so
@@ -200,9 +201,7 @@
 		<header class="mt-gutter-lg">
 			<div class="gap-gutter-lg flex flex-col lg:flex-row lg:items-start lg:justify-between">
 				<div class="gap-gutter-sm flex min-w-0 flex-col">
-					<Pill variant={cube.visibility === 'unlisted' ? 'muted' : 'primary'}>
-						{cube.visibility === 'unlisted' ? 'Unlisted cube' : 'Public cube'}
-					</Pill>
+					<Pill variant="muted">Unlisted cube</Pill>
 					<h1
 						class="font-display text-display-lg-mobile text-on-surface md:text-display-lg"
 						data-testid="cube-name"
@@ -212,6 +211,16 @@
 					<p class="font-body text-body-lg text-on-surface-variant" data-testid="cube-author">
 						{author}
 					</p>
+					<!-- Untrusted plain text: rendered as text (never {@html}), with
+					     pre-line so the textarea's blank lines survive as paragraphs. -->
+					{#if cube.description.trim()}
+						<p
+							class="font-body text-body-lg text-on-surface-variant max-w-2xl whitespace-pre-line"
+							data-testid="cube-description"
+						>
+							{cube.description.trim()}
+						</p>
+					{/if}
 					<div class="gap-gutter-xs mt-gutter-xs flex flex-wrap">
 						<Pill variant="muted" data-testid="cube-card-count">{cube.card_count ?? 0} cards</Pill>
 						<Pill variant="muted">{created}</Pill>
@@ -244,7 +253,8 @@
 						{:else}
 							<span
 								class="font-body text-label-sm text-on-surface-variant"
-								data-testid="cube-upvote">Sign in to upvote</span
+								data-testid="cube-upvote"
+								><SignInAction>Sign in</SignInAction> to upvote — you'll need a verified email.</span
 							>
 						{/if}
 
@@ -268,7 +278,8 @@
 						{:else}
 							<span
 								class="font-body text-label-sm text-on-surface-variant"
-								data-testid="cube-favourite">Sign in to favourite</span
+								data-testid="cube-favourite"
+								><SignInAction>Sign in</SignInAction> to save favourites.</span
 							>
 						{/if}
 

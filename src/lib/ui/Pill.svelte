@@ -20,7 +20,7 @@
 
 <span
 	class={[
-		'px-gutter-sm py-gutter-xs font-brand-mono text-mono-sm inline-flex items-center rounded-full border whitespace-nowrap tabular-nums',
+		'px-gutter-sm py-gutter-xs font-brand-mono text-mono-sm inline-flex w-fit items-center rounded-full border whitespace-nowrap tabular-nums',
 		variants[variant],
 		className
 	]}

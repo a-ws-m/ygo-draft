@@ -39,7 +39,7 @@
 
 <span
 	class={[
-		'gap-gutter-xs font-body inline-flex items-center rounded-full border font-semibold whitespace-nowrap',
+		'gap-gutter-xs font-body inline-flex w-fit items-center rounded-full border font-semibold whitespace-nowrap',
 		variants[variant],
 		sizes[size],
 		className

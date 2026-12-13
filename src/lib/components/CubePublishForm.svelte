@@ -15,6 +15,8 @@
 	import Select from '#lib/ui/Select.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
+	import SignInAction from '#lib/components/SignInAction.svelte';
+	import ResendVerificationAction from '#lib/components/ResendVerificationAction.svelte';
 	import { focusRing } from '#lib/ui/shared.ts';
 
 	// The shared publish/save half of a cube form: name/description/visibility,
@@ -120,9 +122,12 @@
 <div class="gap-gutter-md flex flex-col">
 	{#if !authStore.loading && !canPublish}
 		<Alert variant="info" data-testid="{idPrefix}-not-verified">
-			{sessionUser?.isAnonymous
-				? 'Sign in with a free account to publish cubes to the public library.'
-				: 'Verify your email address to publish cubes to the public library.'}
+			{#if sessionUser?.isAnonymous}
+				<SignInAction>Sign in</SignInAction> to publish cubes — you'll need a verified email.
+			{:else}
+				<ResendVerificationAction>Verify your email</ResendVerificationAction> address to publish cubes
+				to the public library.
+			{/if}
 		</Alert>
 	{/if}
 

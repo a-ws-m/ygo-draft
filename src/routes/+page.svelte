@@ -2,7 +2,10 @@
 	import DraftForm from '#lib/forms/DraftForm.svelte';
 	import CubeForm, { processedToCubeInput } from '#lib/components/CubeForm.svelte';
 	import CardList from '#lib/components/CardList.svelte';
+	import UnsavedChangesModal from '#lib/components/UnsavedChangesModal.svelte';
 	import { ApiError, getCards, getCube } from '#lib/api/index.ts';
+	import type { CubeVisibility } from '#lib/api/types.ts';
+	import { createUnsavedGuard } from '#lib/utils/unsaved-guard.svelte.ts';
 	import { formatCardsFromDatabase } from '#lib/services/cardService.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import Card from '#lib/ui/Card.svelte';
@@ -10,6 +13,8 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import SignInAction from '#lib/components/SignInAction.svelte';
+	import ResendVerificationAction from '#lib/components/ResendVerificationAction.svelte';
 	import { focusRing, stateChange } from '#lib/ui/shared.ts';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -30,10 +35,26 @@
 	let showPublish = $state(false);
 	let publishedId = $state<string | null>(null);
 
+	// ── Unsaved-changes guard ─────────────────────────────────────────────────
+	// A cube loaded here (from the builder hand-over or an upload) lives only in
+	// this tab until it is published, so leaving silently discards it. A draft
+	// start is the exception: the draft form saves the cube into the draft before
+	// it navigates, so by then it is no longer only in memory. A cube opened from
+	// the public library (`?cube=<id>`) is also exempt — it still exists in the
+	// library, so leaving costs nothing and warning would be noise.
+	const guard = createUnsavedGuard({
+		isDirty: () => cube.length > 0 && !publishedId && !sourceCubeId,
+		allow: (to) => to.url.pathname.endsWith('/draft') || to.url.pathname.endsWith('/async-draft')
+	});
+
 	// `?cube=<id>`: fetch the cube and hydrate its cards so the form can start
 	// from it. Any failure leaves the plain upload form — never a dead form.
 	let cubeCards = $state<any[] | null>(null);
 	let cubeName = $state<string | null>(null);
+	// Carried alongside the name so the publish form starts from the cube's own
+	// details instead of a blank one.
+	let cubeDescription = $state<string | null>(null);
+	let cubeVisibility = $state<CubeVisibility | null>(null);
 	let cubeError = $state<string | null>(null);
 	let cubeLoading = $state(false);
 
@@ -44,6 +65,8 @@
 		cubeLoading = true;
 		cubeCards = null;
 		cubeName = null;
+		cubeDescription = null;
+		cubeVisibility = null;
 		cubeError = null;
 
 		(async () => {
@@ -67,6 +90,9 @@
 					});
 				cubeCards = formatCardsFromDatabase(merged);
 				cubeName = loaded.name;
+				cubeDescription = loaded.description;
+				// Only public cubes reach here (checked above), so this is 'public'.
+				cubeVisibility = loaded.visibility;
 			} catch (e) {
 				if (!cancelled) cubeError = e instanceof ApiError ? e.message : 'Could not load this cube.';
 			} finally {
@@ -85,7 +111,12 @@
 	// user-writable, so it is validated before any of it is trusted.
 	let fromBuilder = $state(false);
 
-	type PendingCube = { name?: string; cards: { card_id: number; custom_rarity: string | null }[] };
+	type PendingCube = {
+		name?: string;
+		description?: string;
+		visibility?: CubeVisibility;
+		cards: { card_id: number; custom_rarity: string | null }[];
+	};
 
 	function parsePendingCube(raw: string): PendingCube | null {
 		let data: unknown;
@@ -107,7 +138,13 @@
 				custom_rarity: typeof c.custom_rarity === 'string' ? c.custom_rarity : null
 			});
 		}
-		return { name: typeof d.name === 'string' ? d.name : undefined, cards };
+		return {
+			name: typeof d.name === 'string' ? d.name : undefined,
+			description: typeof d.description === 'string' ? d.description : undefined,
+			visibility:
+				d.visibility === 'public' || d.visibility === 'unlisted' ? d.visibility : undefined,
+			cards
+		};
 	}
 
 	onMount(() => {
@@ -118,6 +155,8 @@
 		if (!pending) return;
 		fromBuilder = true;
 		cubeName = pending.name ?? null;
+		cubeDescription = pending.description ?? null;
+		cubeVisibility = pending.visibility ?? null;
 		cubeLoading = true;
 
 		(async () => {
@@ -261,8 +300,13 @@
 					{:else if canPublish}
 						{#if showPublish}
 							<CubeForm
+								name={cubeName ?? ''}
+								description={cubeDescription ?? ''}
+								visibility={cubeVisibility ?? 'public'}
 								cards={processedToCubeInput(cube)}
 								onSaved={(id) => {
+									// A published cube now lives in the library, so the guard
+									// stops warning: `publishedId` clears `isDirty`.
 									publishedId = id;
 									showPublish = false;
 								}}
@@ -280,11 +324,12 @@
 						{/if}
 					{:else if sessionUser?.isAnonymous}
 						<Alert variant="info">
-							Sign in with a free account to publish this cube to the public library.
+							<SignInAction>Sign in</SignInAction> to publish this cube — you'll need a verified email.
 						</Alert>
 					{:else}
 						<Alert variant="info">
-							Verify your email address to publish this cube to the public library.
+							<ResendVerificationAction>Verify your email</ResendVerificationAction> address to publish
+							this cube to the public library.
 						</Alert>
 					{/if}
 				</div>
@@ -345,4 +390,14 @@
 			<a href={resolve('/cubes')} class={linkClass}>Browse public cubes</a>
 		</nav>
 	</div>
+
+	<!-- Unsaved-changes confirmation (in-app navigation while the cube is unpublished) -->
+	<UnsavedChangesModal
+		open={guard.open}
+		testIdPrefix="page-unsaved"
+		title="Leave this cube?"
+		message="This cube isn't published — it only exists in this tab. Leaving will discard it."
+		onstay={guard.stay}
+		onleave={guard.leave}
+	/>
 </div>

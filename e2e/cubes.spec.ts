@@ -164,7 +164,7 @@ test('anonymous sessions may favourite; visitors without a session get the expla
 	await page.goto('/cubes');
 	await expect(
 		page.getByText(
-			'Sign in with a free account to publish cubes and upvote — saving favourites only needs a session.'
+			'Publishing and upvoting need an account with a verified email; saving favourites only needs a session.'
 		)
 	).toBeVisible();
 	await expect(page.getByTestId('cubes-favourites')).toBeVisible();
@@ -174,13 +174,15 @@ test('anonymous sessions may favourite; visitors without a session get the expla
 	await expect(page.getByTestId('nav-my')).toBeVisible();
 	await page.locator('#cube-file').setInputFiles(FIXTURE);
 	await expect(
-		page.getByText('Sign in with a free account to publish this cube to the public library.')
+		page.getByText("Sign in to publish this cube — you'll need a verified email.")
 	).toBeVisible();
 	await expect(page.getByTestId('cube-publish')).toHaveCount(0);
 
 	// Detail: the favourite star acts for the anonymous session; upvote stays gated.
 	await page.goto(`/cubes/${gateId}`);
-	await expect(page.getByTestId('cube-upvote')).toHaveText('Sign in to upvote');
+	await expect(page.getByTestId('cube-upvote')).toHaveText(
+		"Sign in to upvote — you'll need a verified email."
+	);
 	const favourite = page.getByTestId('cube-favourite');
 	await expect(favourite).toHaveAttribute('aria-pressed', 'false');
 	await favourite.click();
@@ -196,7 +198,7 @@ test('anonymous sessions may favourite; visitors without a session get the expla
 	await guestPage.goto('/cubes');
 	await expect(guestPage.getByTestId('cubes-favourites')).toHaveCount(0);
 	await guestPage.goto(`/cubes/${gateId}`);
-	await expect(guestPage.getByTestId('cube-favourite')).toHaveText('Sign in to favourite');
+	await expect(guestPage.getByTestId('cube-favourite')).toHaveText('Sign in to save favourites.');
 	await guest.close();
 });
 
