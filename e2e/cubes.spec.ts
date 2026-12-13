@@ -231,6 +231,6 @@ test('a verified user upvotes, favourites, and launches a draft from the detail 
 
 	await page.getByTestId('cube-draft-cta').click();
 	await expect(page).toHaveURL(new RegExp(`/create\\?cube=${id}$`));
-	await expect(page.getByText('Drafting from a published cube.')).toBeVisible();
+	await expect(page.getByTestId('cube-source-notice')).toContainText('E2E Browser Detail');
 	await ctx.close();
 });

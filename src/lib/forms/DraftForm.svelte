@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { asset, resolve } from '$app/paths';
+	import { resolve } from '$app/paths';
+	import { onMount, untrack } from 'svelte';
 	import { createDraft } from '#lib/utils/draftCreator.ts';
+	import type { ProcessedCube } from '#lib/utils/cubeProcessor.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
 	import DraftMethodsModal from '#lib/components/DraftMethodsModal.svelte';
@@ -9,7 +11,6 @@
 	import CardList from '#lib/components/CardList.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
-	import Card from '#lib/ui/Card.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import FileInput from '#lib/ui/FileInput.svelte';
@@ -22,16 +23,40 @@
 
 	// Optional so the form can be embedded where there is nothing to preview
 	// (e.g. the public /create page); the hero page still passes its handler.
-	// `sourceCubeId` carries the published cube the draft launches from, if any.
+	// `sourceCubeId` carries the published cube the draft launches from, if any;
+	// `initialCube` is that cube's cards, hydrated by the page that owns the URL.
 	let {
 		onCubeUploaded = () => {},
-		sourceCubeId
-	}: { onCubeUploaded?: (cube: any[]) => void; sourceCubeId?: string } = $props();
+		sourceCubeId,
+		initialCube
+	}: {
+		onCubeUploaded?: (cube: any[]) => void;
+		sourceCubeId?: string;
+		initialCube?: any[];
+	} = $props();
 
 	const labelClass = 'font-body text-label-sm text-on-surface mb-gutter-xs block font-semibold';
 	// Sits inline in a flex row, so it keeps no bottom margin.
 	const labelInlineClass = 'font-body text-label-sm text-on-surface font-semibold';
 	const mutedClass = 'font-body text-label-sm text-on-surface-variant';
+
+	// Anchors styled as Buttons: both are navigations, so real links — crawlable
+	// and they work without JS. Each also saves the current settings, so coming
+	// back with a cube is lossless.
+	const anchorButtonBase =
+		'rounded-base border-ink font-body inline-flex h-10 shrink-0 items-center justify-center border-2 px-gutter-md text-label-lg font-semibold whitespace-nowrap select-none shadow-ink-sm';
+	const primaryButtonClass = [
+		anchorButtonBase,
+		'bg-[var(--primary)] text-on-primary hover:bg-primary-container',
+		stateChange,
+		focusRing
+	].join(' ');
+	const browseButtonClass = [
+		anchorButtonBase,
+		'bg-surface-lowest text-on-surface hover:bg-surface-low',
+		stateChange,
+		focusRing
+	].join(' ');
 
 	// Use $state for reactive variables in Svelte 5
 	let draftMethod = $state('rochester');
@@ -72,32 +97,8 @@
 	let superRareRate = $state(15);
 	let ultraRareRate = $state(10);
 
-	// New state for pre-made cube modal and selection
-	let showPremadeCubesModal = $state(false);
-	let selectedPremadeCube = $state('');
 	let showDraftMethodsModal = $state(false);
 	let showLoginModal = $state(false);
-
-	// Info about pre-made cubes
-	const premadeCubes = [
-		{
-			id: 'generic-cube-magnum-opus',
-			name: 'Generic Cube: Magnum Opus',
-			description:
-				'A huge cube of cards that all function somewhat generically, varying from trash to somewhat overpowered. This cube may slow down the site during loading!',
-			credits: 'By Retrorage',
-			filename: 'generic-cube-magnum-opus.csv',
-			cardCount: '3060 cards'
-		},
-		{
-			id: 'goat-cube',
-			name: 'Goat Format Cube',
-			description: 'A cube featuring cards from the classic 2005 "Goat Format" era of Yu-Gi-Oh!',
-			credits: 'By Skully from the GoatFormat.com Discord.',
-			filename: 'goat-cube.csv',
-			cardCount: '600 cards'
-		}
-	] as const;
 
 	// Constants for limits
 	const MAX_POOL_SIZE = 15000;
@@ -148,6 +149,37 @@
 		}
 	});
 
+	/** Loads processed cards into the form — the one path shared by a CSV upload
+	 *  and a cube opened from the public library via `?cube=<id>`. */
+	function applyCube(cards: ProcessedCube) {
+		isCubeValid = true;
+		errorMessage = '';
+		cube = cards;
+		totalCards = cards.reduce((sum, card) => sum + card.quantity, 0);
+
+		// `processCubeFile` attaches rarity metadata to the array; a library cube
+		// carries `custom_rarity` per card instead.
+		hasCustomRarities = !!cards.hasCustomRarities || cards.some((card) => card.custom_rarity);
+		cardsWithoutCustomRarity =
+			cards.cardsWithoutCustomRarity ??
+			(hasCustomRarities ? cards.filter((card) => !card.custom_rarity) : []);
+
+		// Call the callback prop instead of dispatching an event
+		onCubeUploaded(cube);
+		validateOptions();
+	}
+
+	// A cube opened from the public library arrives after mount; load it once.
+	// `untrack` keeps this effect keyed to the prop alone, so later option edits
+	// never re-apply the cube (and never clobber the restored settings).
+	let appliedInitialCube: any[] | null = null;
+	$effect(() => {
+		const cards = initialCube;
+		if (!cards?.length || cards === appliedInitialCube) return;
+		appliedInitialCube = cards;
+		untrack(() => applyCube(cards));
+	});
+
 	function handleFileUpload(event: Event) {
 		const target = event.target as HTMLInputElement;
 		cubeFile = target.files?.[0] || null;
@@ -158,21 +190,7 @@
 			import('#lib/utils/cubeProcessor.ts').then(({ processCubeFile }) => {
 				processCubeFile(file)
 					.then((uploadedCube) => {
-						console.log('Cube file processed successfully.');
-						isCubeValid = true;
-						cube = uploadedCube;
-						totalCards = cube.reduce((sum, card) => sum + card.quantity, 0);
-
-						// Call the callback prop instead of dispatching an event
-						onCubeUploaded(cube);
-
-						// Check if the cube has custom rarities
-						if (uploadedCube.hasCustomRarities) {
-							hasCustomRarities = true;
-							cardsWithoutCustomRarity = uploadedCube.cardsWithoutCustomRarity || [];
-						}
-
-						validateOptions();
+						applyCube(uploadedCube);
 					})
 					.catch((error) => {
 						console.error('Error processing cube file:', error);
@@ -186,52 +204,6 @@
 		} else {
 			isCubeValid = false;
 			errorMessage = 'No file uploaded. Please select a valid cube file.';
-		}
-	}
-
-	async function selectPremadeCube(cubeId: string) {
-		isProcessing = true;
-		errorMessage = '';
-		selectedPremadeCube = cubeId;
-
-		try {
-			const selectedCube = premadeCubes.find((cube) => cube.id === cubeId);
-			if (!selectedCube) throw new Error('Selected cube not found');
-
-			// Fetch the cube file from the static directory
-			const response = await fetch(asset(selectedCube.filename));
-			if (!response.ok) throw new Error('Failed to fetch the selected cube file');
-
-			// Convert to a File object that our existing processor can handle
-			const csvText = await response.text();
-			const cubeFile = new File([csvText], selectedCube.filename, { type: 'text/csv' });
-
-			// Use the existing processCubeFile function
-			const { processCubeFile } = await import('#lib/utils/cubeProcessor.ts');
-			const uploadedCube = await processCubeFile(cubeFile);
-
-			console.log('Pre-made cube processed successfully.');
-			isCubeValid = true;
-			cube = uploadedCube;
-			totalCards = cube.reduce((sum, card) => sum + card.quantity, 0);
-
-			// Call the callback prop
-			onCubeUploaded(cube);
-
-			// Check if the cube has custom rarities
-			if (uploadedCube.hasCustomRarities) {
-				hasCustomRarities = true;
-				cardsWithoutCustomRarity = uploadedCube.cardsWithoutCustomRarity || [];
-			}
-
-			validateOptions();
-			showPremadeCubesModal = false;
-		} catch (error) {
-			console.error('Error processing pre-made cube:', error);
-			isCubeValid = false;
-			errorMessage = error instanceof Error ? error.message : String(error);
-		} finally {
-			isProcessing = false;
 		}
 	}
 
@@ -493,40 +465,7 @@
 			);
 
 			// Store draft settings in sessionStorage for additional backup
-			sessionStorage.setItem(
-				'draftSettings',
-				JSON.stringify({
-					draftMethod,
-					poolSize,
-					draftedDeckSize:
-						draftMethod === 'rochester' || draftMethod === 'grid' || draftMethod === 'asynchronous'
-							? draftedDeckSize
-							: undefined,
-					numberOfPlayers,
-					numberOfPiles: draftMethod === 'winston' ? numberOfPiles : undefined,
-					gridSize: draftMethod === 'grid' ? gridSize : undefined,
-					packsPerRound: draftMethod === 'rochester' ? packsPerRound : undefined,
-					packSize:
-						draftMethod === 'rochester' || draftMethod === 'asynchronous' ? packSize : undefined,
-					picksPerPack: draftMethod === 'asynchronous' ? picksPerPack : undefined,
-					extraDeckAtEnd,
-					useRarityDistribution,
-					allowOverlap: draftMethod === 'asynchronous' ? allowOverlap : undefined,
-					raritySettings: useRarityDistribution
-						? {
-								commonPerPack,
-								rarePerPack,
-								superRarePerPack,
-								ultraRarePerPack,
-								useRarityRates,
-								commonRate,
-								rareRate,
-								superRareRate,
-								ultraRareRate
-							}
-						: undefined
-				})
-			);
+			saveDraftSettings();
 
 			// Navigate to the appropriate page based on draft method
 			if (draftMethod === 'asynchronous') {
@@ -557,6 +496,120 @@
 		showLoginModal = false;
 		startDraft();
 	}
+
+	/**
+	 * Draft options persisted in `sessionStorage`. The restore exists so a round
+	 * trip away from the form — e.g. out to `/cubes` to pick a cube — comes back
+	 * lossless instead of resetting to defaults.
+	 */
+	type DraftSettings = {
+		draftMethod: string;
+		poolSize: number;
+		draftedDeckSize?: number;
+		numberOfPlayers: number;
+		numberOfPiles?: number;
+		gridSize?: number;
+		packsPerRound?: number;
+		packSize?: number;
+		picksPerPack?: number;
+		extraDeckAtEnd: boolean;
+		useRarityDistribution: boolean;
+		allowOverlap?: boolean;
+		raritySettings?: {
+			commonPerPack: number;
+			rarePerPack: number;
+			superRarePerPack: number;
+			ultraRarePerPack: number;
+			useRarityRates: boolean;
+			commonRate: number;
+			rareRate: number;
+			superRareRate: number;
+			ultraRareRate: number;
+		};
+	};
+
+	const DRAFT_METHODS = ['rochester', 'winston', 'grid', 'asynchronous'];
+	const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+	const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
+
+	function saveDraftSettings() {
+		const settings: DraftSettings = {
+			draftMethod,
+			poolSize,
+			draftedDeckSize: ['rochester', 'grid', 'asynchronous'].includes(draftMethod)
+				? draftedDeckSize
+				: undefined,
+			numberOfPlayers,
+			numberOfPiles: draftMethod === 'winston' ? numberOfPiles : undefined,
+			gridSize: draftMethod === 'grid' ? gridSize : undefined,
+			packsPerRound: draftMethod === 'rochester' ? packsPerRound : undefined,
+			packSize: ['rochester', 'asynchronous'].includes(draftMethod) ? packSize : undefined,
+			picksPerPack: draftMethod === 'asynchronous' ? picksPerPack : undefined,
+			extraDeckAtEnd,
+			useRarityDistribution,
+			allowOverlap: draftMethod === 'asynchronous' ? allowOverlap : undefined,
+			raritySettings: useRarityDistribution
+				? {
+						commonPerPack,
+						rarePerPack,
+						superRarePerPack,
+						ultraRarePerPack,
+						useRarityRates,
+						commonRate,
+						rareRate,
+						superRareRate,
+						ultraRareRate
+					}
+				: undefined
+		};
+		sessionStorage.setItem('draftSettings', JSON.stringify(settings));
+	}
+
+	/** Applies saved settings, ignoring anything malformed — this storage is user-writable. */
+	function restoreDraftSettings() {
+		const raw = sessionStorage.getItem('draftSettings');
+		if (!raw) return;
+		let saved: unknown;
+		try {
+			saved = JSON.parse(raw);
+		} catch {
+			return;
+		}
+		if (!saved || typeof saved !== 'object') return;
+		const s = saved as Record<string, unknown>;
+
+		// Method first: it re-derives pack size / common / rare, which are then
+		// overridden below by the saved values.
+		if (typeof s.draftMethod === 'string' && DRAFT_METHODS.includes(s.draftMethod))
+			draftMethod = s.draftMethod;
+		if (isNum(s.poolSize)) poolSize = s.poolSize;
+		if (isNum(s.draftedDeckSize)) draftedDeckSize = s.draftedDeckSize;
+		if (isNum(s.numberOfPlayers)) numberOfPlayers = s.numberOfPlayers;
+		if (isNum(s.numberOfPiles)) numberOfPiles = s.numberOfPiles;
+		if (isNum(s.gridSize)) gridSize = s.gridSize;
+		if (isNum(s.packsPerRound)) packsPerRound = s.packsPerRound;
+		if (isNum(s.packSize)) packSize = s.packSize;
+		if (isNum(s.picksPerPack)) picksPerPack = s.picksPerPack;
+		if (isBool(s.extraDeckAtEnd)) extraDeckAtEnd = s.extraDeckAtEnd;
+		if (isBool(s.useRarityDistribution)) useRarityDistribution = s.useRarityDistribution;
+		if (isBool(s.allowOverlap)) allowOverlap = s.allowOverlap;
+
+		const rarity = s.raritySettings;
+		if (rarity && typeof rarity === 'object') {
+			const r = rarity as Record<string, unknown>;
+			if (isNum(r.commonPerPack)) commonPerPack = r.commonPerPack;
+			if (isNum(r.rarePerPack)) rarePerPack = r.rarePerPack;
+			if (isNum(r.superRarePerPack)) superRarePerPack = r.superRarePerPack;
+			if (isNum(r.ultraRarePerPack)) ultraRarePerPack = r.ultraRarePerPack;
+			if (isBool(r.useRarityRates)) useRarityRates = r.useRarityRates;
+			if (isNum(r.commonRate)) commonRate = r.commonRate;
+			if (isNum(r.rareRate)) rareRate = r.rareRate;
+			if (isNum(r.superRareRate)) superRareRate = r.superRareRate;
+			if (isNum(r.ultraRareRate)) ultraRareRate = r.ultraRareRate;
+		}
+	}
+
+	onMount(restoreDraftSettings);
 </script>
 
 {#snippet helpTrigger(label: string, onclick: (() => void) | undefined = undefined)}
@@ -575,51 +628,76 @@
 {/snippet}
 
 <div class="space-y-6">
-	<!-- Cube File Upload with Pre-made Cube Option -->
+	<!-- Cube source: build one in the builder, start from a public cube or your
+	     own published cubes, or upload your own CSV — upload last. -->
 	<div class="relative">
-		<div class="mb-gutter-xs flex items-center">
-			<label for="cube-file" class={labelInlineClass}> Upload Cube File (.csv) </label>
-			<div class="ml-gutter-sm relative">
-				<Tooltip interactive>
-					{@render helpTrigger('Cube file information')}
-					<div class="tooltip-content hidden">
-						<div class="gap-gutter-sm flex flex-col">
-							<h4 class="font-body text-title-md text-on-surface">Cube File Format</h4>
-							<p class={mutedClass}>
-								Visit <a
-									href="https://ygoprodeck.com/cube/"
-									target="_blank"
-									rel="noopener noreferrer"
-									class="text-[var(--primary)] underline">YGOProdeck Cube Builder</a
-								>
-								to find or build a cube, then click the button to download it as a CSV file.
-							</p>
-							<p class={mutedClass}>
-								<strong>Custom Rarities:</strong> To add custom rarities, include a fifth column in your
-								CSV with one of the following values: "Common", "Rare", "Super Rare", "Ultra Rare". To
-								do this, add a comma to each row, followed by the custom rarity. You can also just use
-								the acronyms ("c", "r", "sr", "ur"). Master Duel rarities are used if not specified.
-							</p>
-						</div>
-					</div>
-				</Tooltip>
-			</div>
-		</div>
-
 		<div class="gap-gutter-md flex flex-col">
-			<FileInput id="cube-file" accept=".csv" onchange={handleFileUpload} disabled={isProcessing} />
+			<div class="gap-gutter-sm flex flex-wrap">
+				<a
+					href="/builder"
+					class={[primaryButtonClass, 'flex-1']}
+					data-testid="build-cube"
+					onclick={saveDraftSettings}
+				>
+					Build a cube
+				</a>
+				<a
+					href={resolve('/cubes')}
+					class={[browseButtonClass, 'flex-1']}
+					data-testid="browse-cubes"
+					onclick={saveDraftSettings}
+				>
+					Browse public cubes
+				</a>
+				<a
+					href={resolve('/cubes?mine=1')}
+					class={[browseButtonClass, 'flex-1']}
+					data-testid="my-cubes"
+					onclick={saveDraftSettings}
+				>
+					My cubes
+				</a>
+			</div>
 
 			<Divider label="OR" />
 
-			<Button
-				variant="secondary"
-				icon="list"
-				class="w-full"
-				onclick={() => (showPremadeCubesModal = true)}
-				disabled={isProcessing}
-			>
-				Select Pre-made Cube
-			</Button>
+			<div>
+				<div class="mb-gutter-xs flex items-center">
+					<label for="cube-file" class={labelInlineClass}> Upload Cube File (.csv) </label>
+					<div class="ml-gutter-sm relative">
+						<Tooltip interactive>
+							{@render helpTrigger('Cube file information')}
+							<div class="tooltip-content hidden">
+								<div class="gap-gutter-sm flex flex-col">
+									<h4 class="font-body text-title-md text-on-surface">Cube File Format</h4>
+									<p class={mutedClass}>
+										Visit <a
+											href="https://ygoprodeck.com/cube/"
+											target="_blank"
+											rel="noopener noreferrer"
+											class="text-[var(--primary)] underline">YGOProdeck Cube Builder</a
+										>
+										to find or build a cube, then click the button to download it as a CSV file.
+									</p>
+									<p class={mutedClass}>
+										<strong>Custom Rarities:</strong> To add custom rarities, include a fifth column
+										in your CSV with one of the following values: "Common", "Rare", "Super Rare", "Ultra
+										Rare". To do this, add a comma to each row, followed by the custom rarity. You can
+										also just use the acronyms ("c", "r", "sr", "ur"). Master Duel rarities are used
+										if not specified.
+									</p>
+								</div>
+							</div>
+						</Tooltip>
+					</div>
+				</div>
+				<FileInput
+					id="cube-file"
+					accept=".csv"
+					onchange={handleFileUpload}
+					disabled={isProcessing}
+				/>
+			</div>
 		</div>
 
 		{#if isProcessing}
@@ -945,45 +1023,6 @@
 <!-- Sign-in prompt: opened by the create-draft action when there is no session. -->
 <Modal bind:open={showLoginModal} labelledby="login-prompt-heading">
 	<LoginPrompt onLogin={handleLoggedIn} />
-</Modal>
-
-<!-- Pre-made Cubes Modal -->
-<Modal bind:open={showPremadeCubesModal} title="Select a Pre-made Cube" size="lg">
-	<p class="font-body text-body-md text-on-surface-variant mb-gutter-md">
-		Choose from one of our pre-made cubes to get started quickly.
-	</p>
-
-	<div class="gap-gutter-md grid md:grid-cols-2">
-		{#each premadeCubes as cube (cube.id)}
-			<Card variant="tonal" class="flex h-full flex-col">
-				<h2 class="font-display text-title-lg text-on-surface">{cube.name}</h2>
-				<p class="font-body text-body-md text-on-surface-variant mt-gutter-xs">
-					{cube.description}
-				</p>
-				<div class="font-body text-label-sm text-on-surface-variant mt-gutter-sm">
-					<p>{cube.cardCount}</p>
-					<p class="mt-gutter-xs">{cube.credits}</p>
-				</div>
-				<div class="pt-gutter-md mt-auto flex justify-end">
-					<Button
-						variant="primary"
-						size="sm"
-						onclick={() => selectPremadeCube(cube.id)}
-						disabled={isProcessing}
-						loading={isProcessing && selectedPremadeCube === cube.id}
-					>
-						Select
-					</Button>
-				</div>
-			</Card>
-		{/each}
-	</div>
-
-	{#snippet footer()}
-		<Button variant="ghost" onclick={() => (showPremadeCubesModal = false)} disabled={isProcessing}>
-			Cancel
-		</Button>
-	{/snippet}
 </Modal>
 
 <!-- Draft Methods Modal -->

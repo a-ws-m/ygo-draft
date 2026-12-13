@@ -8,7 +8,6 @@ import { ApiError } from '#lib/api/index.ts';
 export type FriendSummary = {
 	id: string;
 	name: string | null;
-	handle: string | null;
 };
 
 /** An accepted friend, plus whether their heartbeat is within the 120 s window. */
@@ -39,13 +38,14 @@ export async function getFriends(): Promise<FriendsResponse> {
 }
 
 /**
- * Send a `pending` request to the account owning `handle`. Throws `ApiError`
- * (`400` self/blank, `404` unknown handle, `409` pair exists, `403` unverified).
+ * Send a `pending` request to the account with display name `name`. Throws
+ * `ApiError` (`400` self/blank, `404` unknown name, `409` pair exists, `403`
+ * unverified).
  */
-export async function sendFriendRequest(handle: string): Promise<void> {
+export async function sendFriendRequest(name: string): Promise<void> {
 	await request<{ ok: boolean }>('/api/friends', {
 		method: 'POST',
-		body: JSON.stringify({ handle })
+		body: JSON.stringify({ name })
 	});
 }
 

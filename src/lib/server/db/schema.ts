@@ -130,7 +130,6 @@ export const publicCubes = sqliteTable(
 		description: text('description').default('').notNull(),
 		authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
 		authorName: text('author_name'),
-		authorHandle: text('author_handle'),
 		visibility: text('visibility').default('unlisted').notNull(), // 'public' | 'unlisted'
 		status: text('status').default('published').notNull(), // 'published' | 'removed'
 		cardCount: integer('card_count'),

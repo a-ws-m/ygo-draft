@@ -204,3 +204,4 @@ worker-configuration.d.ts
 
 # CodeGraph local index
 .codegraph/
+scripts/seed-public-cubes.sql

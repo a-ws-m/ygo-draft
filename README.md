@@ -105,9 +105,9 @@ The app reads card art from the public R2 domain, so without uploaded images it 
 ## Accounts & social
 
 - **Anonymous by default.** A first visit mints an anonymous better-auth `user` row (`isAnonymous: true`) and a session, so anyone can draft immediately with no sign-up.
-- **Permanent accounts** are email + password. A permanent account must **verify its email** before it can publish a cube, upvote, favourite or add friends; verification mail is sent through the `send_email` binding. A verified account can also set a unique `handle` (lowercase `a-z0-9-`, obscenity-checked) and a profile picture: pick a card and choose a circular crop (`pfp_card_id` + `pfp_crop`, rendered with CSS over the card image — no extra image hosting).
+- **Permanent accounts** are email + password. A permanent account must **verify its email** before it can publish a cube, upvote, favourite or add friends; verification mail is sent through the `send_email` binding. A verified account can also set a unique display name (obscenity-checked) and a profile picture: pick a card and choose a circular crop (`pfp_card_id` + `pfp_crop`, rendered with CSS over the card image — no extra image hosting).
 - **Anon → permanent migration.** Linking an anonymous session to a permanent account fires better-auth's `onLinkAccount` callback, which re-points the guest's `drafts.created_by`, `cubes.owner` and `drafts.participants` at the new user id _before_ better-auth deletes the anonymous row (`src/lib/server/auth.ts`).
-- **Friends** (verified accounts only): send a request by handle, accept/decline, and see who is **online**. Presence is a lightweight heartbeat — non-anonymous signed-in clients `POST /api/presence` once a minute, and a friend counts as online when their `presence.last_seen_at` is within **120 s**. The GDPR sweep skips users that still hold a friendship or presence row.
+- **Friends** (verified accounts only): send a request by display name, accept/decline, and see who is **online**. Presence is a lightweight heartbeat — non-anonymous signed-in clients `POST /api/presence` once a minute, and a friend counts as online when their `presence.last_seen_at` is within **120 s**. The GDPR sweep skips users that still hold a friendship or presence row.
 
 ## Public cube library
 
@@ -179,7 +179,7 @@ pnpm exec wrangler deploy
 
 ### Ops notes
 
-- **Display names are never emails.** Sign-up assigns a unique, card-derived name server-side (`databaseHooks.user.create` in `src/lib/server/auth.ts` calls `generateUniqueDisplayName`); the user sets a real name/handle later in the profile editor. `name` is broadcast publicly (draft-room presence frames, the cube `author_name` snapshot), so it must never hold an address. If any `user` row ever has its `name` equal to its `email` (production has none — email sign-up isn't deployed yet), run this one-off, idempotent cleanup. `user.name` now has a UNIQUE index, so suffix each row with its unique `id` rather than a fixed string:
+- **Display names are never emails.** Sign-up assigns a unique, card-derived name server-side (`databaseHooks.user.create` in `src/lib/server/auth.ts` calls `generateUniqueDisplayName`); the user can rename it later in the profile editor. `name` is broadcast publicly (draft-room presence frames, the cube `author_name` snapshot), so it must never hold an address. If any `user` row ever has its `name` equal to its `email` (production has none — email sign-up isn't deployed yet), run this one-off, idempotent cleanup. `user.name` now has a UNIQUE index, so suffix each row with its unique `id` rather than a fixed string:
 
   ```sql
   UPDATE user SET name = 'Player-' || id WHERE name = email AND is_anonymous = 0;

@@ -142,7 +142,7 @@ export async function getCards(ids: number[]): Promise<CardRow[]> {
 	return cards;
 }
 
-/** Patch the caller's own profile (name/handle/avatar). `null` clears a field. */
+/** Patch the caller's own profile (name/avatar). `null` clears a field. */
 export async function patchProfile(payload: ProfilePatch): Promise<ProfileResponse> {
 	return request<ProfileResponse>('/api/profile', {
 		method: 'PATCH',

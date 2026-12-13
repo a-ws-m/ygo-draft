@@ -63,11 +63,7 @@
 	// Deterministic ISO date (no locale/ICU drift across SSR + hydration).
 	const created = $derived(new Date(cube.created_at * 1000).toISOString().slice(0, 10));
 
-	const author = $derived(
-		cube.author_handle
-			? `${cube.author_name ?? 'Anonymous'} · @${cube.author_handle}`
-			: (cube.author_name ?? 'Unknown author')
-	);
+	const author = $derived(cube.author_name ?? 'Unknown author');
 
 	const title = $derived(`${cube.name} — Yu-Gi-Oh! Cube — YGO Draft`);
 	const description = $derived.by(() => {

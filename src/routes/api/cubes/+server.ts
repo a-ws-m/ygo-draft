@@ -106,7 +106,6 @@ export const POST = async ({ request, locals }) => {
 		description,
 		authorId: locals.user.id,
 		authorName: locals.user.name, // snapshot at publish
-		authorHandle: locals.user.handle ?? null,
 		visibility,
 		status: 'published',
 		...prepared.content
@@ -215,7 +214,6 @@ export const GET = async ({ url, locals }) => {
 			description: publicCubes.description,
 			authorId: publicCubes.authorId,
 			authorName: publicCubes.authorName,
-			authorHandle: publicCubes.authorHandle,
 			visibility: publicCubes.visibility,
 			status: publicCubes.status,
 			cardCount: publicCubes.cardCount,

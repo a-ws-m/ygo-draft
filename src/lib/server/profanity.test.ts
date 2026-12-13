@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isDisplayNameAllowed } from './profanity.ts';
 
 describe('isDisplayNameAllowed', () => {
-	it('allows ordinary names and handles', () => {
+	it('allows ordinary names', () => {
 		for (const name of [
 			'Alice',
 			'Blue-Eyes-99',

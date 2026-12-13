@@ -83,11 +83,6 @@
 		}
 	});
 
-	// Helper function to get card image URL
-	function getCardImage(card: DraftCard, small = false) {
-		return small ? card.smallImageUrl : card.imageUrl;
-	}
-
 	function selectRow(rowIndex: number) {
 		if (!isMyTurn) return;
 
@@ -211,37 +206,21 @@
 														role="img"
 														aria-label={card.name}
 													>
-														<picture>
-															{#await getCardImage(card, true)}
-																<div
-																	class="bg-surface-container h-full w-full motion-safe:animate-pulse"
-																></div>
-															{:then smallImageUrl}
-																<source media="(max-width: 296px)" srcset={smallImageUrl} />
-																{#await getCardImage(card) then imageUrl}
-																	<source media="(min-width: 297px)" srcset={imageUrl} />
-																{/await}
-																<img
-																	src={smallImageUrl}
-																	alt={card.name}
-																	class="h-full w-full object-cover"
-																	loading="lazy"
-																	onerror={(e) => {
-																		(e.target as HTMLImageElement).src =
-																			'https://via.placeholder.com/400x586?text=Image+Not+Found';
-																	}}
-																/>
-																<div class="card-details-content hidden">
-																	<CardDetails {card} />
-																</div>
-															{:catch}
-																<div
-																	class="bg-surface-container flex h-full w-full items-center justify-center"
-																>
-																	<span><Icon name="image-off" /></span>
-																</div>
-															{/await}
-														</picture>
+														<img
+															src={card.smallImageUrl}
+															srcset="{card.smallImageUrl} 268w, {card.imageUrl} 813w"
+															sizes="(min-width: 768px) calc(66vw / {gridSize}), calc(100vw / {gridSize})"
+															alt={card.name}
+															class="h-full w-full object-cover"
+															loading="lazy"
+															onerror={(e) => {
+																(e.target as HTMLImageElement).src =
+																	'https://via.placeholder.com/400x586?text=Image+Not+Found';
+															}}
+														/>
+														<div class="card-details-content hidden">
+															<CardDetails {card} />
+														</div>
 													</div>
 												{:else}
 													<div

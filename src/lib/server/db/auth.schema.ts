@@ -15,7 +15,6 @@ export const user = sqliteTable('user', {
 		.$onUpdate(() => /* @__PURE__ */ new Date())
 		.notNull(),
 	isAnonymous: integer('is_anonymous', { mode: 'boolean' }).default(false),
-	handle: text('handle').unique(),
 	pfp_card_id: integer('pfp_card_id'),
 	pfp_crop: text('pfp_crop')
 });

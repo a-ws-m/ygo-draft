@@ -87,7 +87,6 @@ export interface ProfileCrop {
 /** Partial `PATCH /api/profile` body — send only the fields being changed. `null` clears. */
 export interface ProfilePatch {
 	name?: string;
-	handle?: string | null;
 	pfp_card_id?: number | null;
 	pfp_crop?: ProfileCrop | null;
 }
@@ -97,7 +96,6 @@ export interface ProfileResponse {
 	id: string;
 	name: string;
 	email: string;
-	handle: string | null;
 	pfp_card_id: number | null;
 	pfp_crop: ProfileCrop | null;
 }
@@ -152,7 +150,6 @@ export interface PublicCubeRow {
 	description: string;
 	author_id: string | null;
 	author_name: string | null;
-	author_handle: string | null;
 	visibility: string;
 	status: string;
 	card_count: number | null;

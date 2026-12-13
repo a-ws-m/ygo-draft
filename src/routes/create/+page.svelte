@@ -1,16 +1,19 @@
 <script lang="ts">
 	import DraftForm from '#lib/forms/DraftForm.svelte';
 	import CubeForm, { processedToCubeInput } from '#lib/components/CubeForm.svelte';
+	import { ApiError, getCards, getCube } from '#lib/api/index.ts';
+	import { formatCardsFromDatabase } from '#lib/services/cardService.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import Card from '#lib/ui/Card.svelte';
-	import Pill from '#lib/ui/Pill.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import Loading from '#lib/ui/Loading.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { focusRing, stateChange } from '#lib/ui/shared.ts';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { browser } from '$app/env';
+	import { onMount } from 'svelte';
 
 	// Set when arriving from a published cube's "Draft this cube" link.
 	// `url.searchParams` throws during prerender, so read it client-side only.
@@ -22,6 +25,114 @@
 	let loadedCube = $state<any[] | null>(null);
 	let showPublish = $state(false);
 	let publishedId = $state<string | null>(null);
+
+	// `?cube=<id>`: fetch the cube and hydrate its cards so the form can start
+	// from it. Any failure leaves the plain upload form — never a dead form.
+	let cubeCards = $state<any[] | null>(null);
+	let cubeName = $state<string | null>(null);
+	let cubeError = $state<string | null>(null);
+	let cubeLoading = $state(false);
+
+	$effect(() => {
+		const id = sourceCubeId;
+		if (!id) return;
+		let cancelled = false;
+		cubeLoading = true;
+		cubeCards = null;
+		cubeName = null;
+		cubeError = null;
+
+		(async () => {
+			try {
+				const cube = await getCube(id);
+				if (cancelled) return;
+				// Unlisted cubes stay reachable by link but are not draftable here.
+				if (cube.visibility !== 'public') {
+					cubeError = `“${cube.name}” isn't a public cube, so it can't be drafted from the library.`;
+					return;
+				}
+				// Same hydration the cube detail page uses: ids → card bodies.
+				const rows = await getCards([...new Set(cube.cards.map((c) => c.card_id))]);
+				if (cancelled) return;
+				const byId = new Map(rows.map((row) => [row.id, row]));
+				const merged = [...cube.cards]
+					.sort((a, b) => a.index - b.index)
+					.flatMap((c) => {
+						const row = byId.get(c.card_id);
+						return row ? [{ ...row, custom_rarity: c.custom_rarity ?? null }] : [];
+					});
+				cubeCards = formatCardsFromDatabase(merged);
+				cubeName = cube.name;
+			} catch (e) {
+				if (!cancelled) cubeError = e instanceof ApiError ? e.message : 'Could not load this cube.';
+			} finally {
+				if (!cancelled) cubeLoading = false;
+			}
+		})();
+
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	// Builder handoff: /builder writes a one-shot `pendingCube` and sends the
+	// visitor here. Read and clear it once on mount — a refresh must not reload
+	// it — then hydrate it the same way the `?cube=` path does. The value is
+	// user-writable, so it is validated before any of it is trusted.
+	let fromBuilder = $state(false);
+
+	type PendingCube = { name?: string; cards: { card_id: number; custom_rarity: string | null }[] };
+
+	function parsePendingCube(raw: string): PendingCube | null {
+		let data: unknown;
+		try {
+			data = JSON.parse(raw);
+		} catch {
+			return null;
+		}
+		if (!data || typeof data !== 'object') return null;
+		const d = data as Record<string, unknown>;
+		if (!Array.isArray(d.cards) || d.cards.length === 0) return null;
+		const cards: PendingCube['cards'] = [];
+		for (const entry of d.cards) {
+			if (!entry || typeof entry !== 'object') return null;
+			const c = entry as Record<string, unknown>;
+			if (typeof c.card_id !== 'number' || !Number.isFinite(c.card_id)) return null;
+			cards.push({
+				card_id: c.card_id,
+				custom_rarity: typeof c.custom_rarity === 'string' ? c.custom_rarity : null
+			});
+		}
+		return { name: typeof d.name === 'string' ? d.name : undefined, cards };
+	}
+
+	onMount(() => {
+		const raw = sessionStorage.getItem('pendingCube');
+		if (raw === null) return;
+		sessionStorage.removeItem('pendingCube');
+		const pending = parsePendingCube(raw);
+		if (!pending) return;
+		fromBuilder = true;
+		cubeName = pending.name ?? null;
+		cubeLoading = true;
+
+		(async () => {
+			try {
+				// Same hydration the cube detail page uses: ids → card bodies.
+				const rows = await getCards([...new Set(pending.cards.map((c) => c.card_id))]);
+				const byId = new Map(rows.map((row) => [row.id, row]));
+				const merged = pending.cards.flatMap((c) => {
+					const row = byId.get(c.card_id);
+					return row ? [{ ...row, custom_rarity: c.custom_rarity }] : [];
+				});
+				cubeCards = formatCardsFromDatabase(merged);
+			} catch (e) {
+				cubeError = e instanceof ApiError ? e.message : 'Could not load this cube.';
+			} finally {
+				cubeLoading = false;
+			}
+		})();
+	});
 
 	// Publishing needs a permanent, email-verified account (server `canPublish`).
 	type SessionUser = { isAnonymous?: boolean; emailVerified?: boolean };
@@ -56,7 +167,6 @@
 	>
 		<!-- Intro -->
 		<header class="gap-gutter-md flex max-w-2xl flex-col items-center text-center">
-			<Pill variant="primary">Cube Creator</Pill>
 			<h1 class="font-display text-display-lg-mobile text-on-surface md:text-display-lg">
 				Create a Yu-Gi-Oh! cube draft
 			</h1>
@@ -100,22 +210,48 @@
 					rarity-based drafting.
 				</li>
 				<li>
-					<strong>Upload the CSV below</strong> — or start from one of the built-in pre-made cubes —
-					then choose a draft method and settings. Starting the draft gives you a shareable room link
-					for your players.
+					<strong>Upload the CSV below</strong> — or browse the
+					<a href={resolve('/cubes')}>public cube library</a> and start from one of those cubes — then
+					choose a draft method and settings. Starting the draft gives you a shareable room link for
+					your players.
 				</li>
 			</ol>
 		</div>
 
 		<!-- The cube-creator flow. Sign-in is only required for the create action. -->
-		{#if sourceCubeId}
-			<p class="font-body text-body-md text-on-surface-variant">Drafting from a published cube.</p>
+		{#if sourceCubeId || fromBuilder}
+			{#if cubeError}
+				<Alert variant="error" title="Couldn't load that cube" class="w-full max-w-xl">
+					{cubeError} You can still upload your own cube below.
+				</Alert>
+			{:else if cubeLoading}
+				<div class="flex w-full max-w-xl justify-center">
+					<Loading label="Loading the cube…" />
+				</div>
+			{:else if fromBuilder}
+				<p class="font-body text-body-md text-on-surface-variant" data-testid="cube-source-notice">
+					{#if cubeName}
+						Drafting from <strong class="text-on-surface">{cubeName}</strong>.
+					{:else}
+						Drafting from the cube you just built.
+					{/if}
+				</p>
+			{:else if cubeName}
+				<p class="font-body text-body-md text-on-surface-variant" data-testid="cube-source-notice">
+					Drafting from the public cube <strong class="text-on-surface">{cubeName}</strong>.
+				</p>
+			{/if}
 		{/if}
 		<Card class="w-full max-w-xl">
-			<DraftForm {sourceCubeId} onCubeUploaded={(cube) => (loadedCube = cube)} />
+			<DraftForm
+				{sourceCubeId}
+				initialCube={cubeCards ?? undefined}
+				onCubeUploaded={(cube) => (loadedCube = cube)}
+			/>
 		</Card>
 
-		<!-- Publish entry: appears once a cube is loaded. Anonymous/unverified
+		<!-- Publish entry: publishing is always an explicit, separate action — loading a
+		     cube (build, browse or upload) never publishes it. Anonymous/unverified
 		     visitors see why they can't publish instead of a failing request. -->
 		{#if !authStore.loading}
 			<Card class="w-full max-w-xl">
@@ -129,7 +265,7 @@
 
 					{#if !loadedCube}
 						<p class="font-body text-body-md text-on-surface-variant">
-							Upload a cube above to publish it to the library.
+							Load a cube above first — then you can publish it here.
 						</p>
 					{:else if publishedId}
 						<Alert variant="success">

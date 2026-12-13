@@ -66,9 +66,8 @@ export const auth = betterAuth({
 		// Profile fields we own. `input: false` on every one is the whole point:
 		// better-auth then rejects them on `/api/auth/update-user`, so the only
 		// way to write them is our own `PATCH /api/profile`, which re-validates
-		// each value itself. `handle` is unique (a unique index backs it).
+		// each value itself.
 		additionalFields: {
-			handle: { type: 'string', required: false, input: false, unique: true },
 			pfp_card_id: { type: 'number', required: false, input: false },
 			pfp_crop: { type: 'string', required: false, input: false }
 		},
@@ -136,6 +135,11 @@ export const auth = betterAuth({
 				const to = newUser.user.id;
 				await db.run(sql`UPDATE drafts SET created_by = ${to} WHERE created_by = ${from}`);
 				await db.run(sql`UPDATE cubes SET owner = ${to} WHERE owner = ${from}`);
+				// A finished draft's launch row is attributed to its creator, who may
+				// still be anonymous at finish time (a launch counts once ≥ 2 permanent
+				// participants took part). Re-point it, or the guest's contribution is
+				// orphaned by the FK's `ON DELETE SET NULL` when the anon row goes.
+				await db.run(sql`UPDATE cube_launches SET user_id = ${to} WHERE user_id = ${from}`);
 				// Favourites are private rows keyed on user_id (PK `(cube_id, user_id)`).
 				// `OR REPLACE` keeps the favourite when the destination account
 				// already holds the same cube (linking happens on sign-in to an
@@ -150,6 +154,28 @@ export const auth = betterAuth({
 				await db.run(
 					sql`UPDATE drafts SET participants = replace(participants, ${from}, ${to}) WHERE participants LIKE ${'%' + from + '%'}`
 				);
+				// The anon row is deleted right after this callback returns, so the
+				// guest's `name` and `pfp_*` are lost unless copied onto the new user.
+				// But this callback also fires when someone signs in to an EXISTING
+				// account while an anonymous cookie is present (better-auth calls it
+				// before its `isSameUser`/anon checks); there the anon row is the
+				// throwaway, and copying its generated name would clobber the
+				// account's own name and clear its avatar. Discriminate on age: on a
+				// real upgrade the anon row was created when the visitor first arrived,
+				// so it predates the account it links to, while a pre-existing account
+				// is older than the anonymous session. Copy only when the destination
+				// is newer.
+				//
+				// `user.name` is UNIQUE and the anon row still holds the name we want,
+				// so free it first — rename the anon row to a unique placeholder — then
+				// give the real name to the new row. The placeholder row is deleted
+				// immediately afterwards, so it never surfaces.
+				if (newUser.user.createdAt.getTime() > anonymousUser.user.createdAt.getTime()) {
+					await db.run(sql`UPDATE user SET name = ${'deleted-' + from} WHERE id = ${from}`);
+					await db.run(
+						sql`UPDATE user SET name = ${anonymousUser.user.name}, pfp_card_id = ${anonymousUser.user.pfp_card_id ?? null}, pfp_crop = ${anonymousUser.user.pfp_crop ?? null} WHERE id = ${to}`
+					);
+				}
 			}
 		}),
 		// Bot protection for the endpoints a bot could farm. The browser sends the

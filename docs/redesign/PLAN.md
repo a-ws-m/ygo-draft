@@ -149,9 +149,12 @@ emailVerified`, `src/lib/server/cubes-guard.ts`). Anonymous guests keep drafting
 
 - **Moderation UI** — better-auth's `admin()` role/ban fields and content-flag
   columns are not wired to any UI yet.
-- **"My cubes" / draft-history list** — `/my` is the friends/account page; the
-  `mine=1` API exists but the browse page has no dedicated "my cubes" view.
-- **Cube templates** — no starter/template cubes.
+- **"My drafts" index** — an async draft is still reachable only by its URL (the
+  "My cubes" UI shipped, but there is no list of your drafts).
+- **Cube templates / saving an unpublished cube** — **not planned** (owner,
+  2026-12-13): an unpublished cube is deliberately **not** stored anywhere.
+  Building or uploading a cube only fills the draft form; only publishing
+  persists it.
 - **Notification emails beyond verification** — only account verification and
   email-change confirmation are sent.
 - **The WAF rate-limit rule is live** (no longer deferred): 120 req / 10 s per
@@ -405,22 +408,17 @@ A greenfield review of the community/auth/queue surface. For social sign-ins see
 
 ### Deferred / open decisions
 
-- **Favourites: open to any signed-in session instead of verified-only** — a
-  private bookmark arguably shouldn't need email verification (the review
-  recommends opening it). Anonymous favourites would also need a line added to
-  the `onLinkAccount` migration.
 - **`POST /api/account/delete` performs no re-auth** — a stolen session can
   delete the account outright.
 - **better-auth rate limiting is per-isolate in-memory on Workers** — effectively
   per-isolate; password sign-in is not CAPTCHA'd.
 - **`POST /api/friends` is unrate-limited** — a verified account can spam pending
-  requests to enumerable handles.
+  requests to enumerable display names.
 - **Publish quota is check-then-insert, no transaction** — D1 has none;
   cosmetic overrun only.
 - **`GET /api/drafts/:id` returns `participants`/`created_by` user ids publicly**
   — low exploitability, but ids are personal data; the client currently derives
   its own player index from `participants`, so removing it is not free.
-- **Anonymous sessions can claim handles** — squatting.
 - **DO cleanup alarm fires only on _finish_** — an abandoned mid-draft snapshot
   persists (KBs, effectively free); setting it at `start()` risks deleting a live
   draft, so treat it as a design decision, not a one-liner.
@@ -432,11 +430,32 @@ A greenfield review of the community/auth/queue surface. For social sign-ins see
   irrelevant to production, where the de-duplication matched **0 rows** (2 users
   total); a one-off rename through the card-name generator would tidy the dev DB.
 
+### Resolved by owner decision (2026-12-13)
+
+- **Favourites are open to any signed-in session** (anonymous included) — a private
+  bookmark shouldn't need email verification. Publishing, upvoting and friends stay
+  verified-only, and `cube_favourites` is re-pointed in the `onLinkAccount`
+  migration so anonymous favourites survive an upgrade.
+- **The `handle` field is dropped.** Display names are unique now (card-derived
+  PascalCase + a UNIQUE index), so a second unique identifier earned nothing: it
+  meant two collision paths, two editor fields and two concepts for one idea.
+  Friend-add and the cube author line move to the display name; the migration drops
+  `user.handle` + its index and `public_cubes.author_handle`. Trade-off accepted:
+  renaming your display name changes how people find you (existing friendships are
+  by user id, so they are unaffected). Anonymous handle-squatting disappears with it.
+- **The theme stays browser-local** — the preference lives in `localStorage`
+  (`storedUseDark`) and is deliberately **not** stored on the account, so it does not
+  follow a user across devices. The reported bug (the `.dark` class was applied only
+  when the authenticated header mounted, so a refresh or a signed-out visitor
+  rendered light while the switcher showed the OS preference) is fixed by
+  `src/lib/utils/theme.ts` (one `resolveDarkMode` decision), `initDarkMode` applying
+  it on load, and a pre-paint boot script in `app.html`; Chart.js colours follow it.
+
 ### UX list (open)
 
 - **"My drafts" index** — an async draft is currently reachable only by its URL.
-- **"My cubes" view** — `mine=1` exists, no UI.
-- **Display-name prompt at sign-up.**
+- ~~**"My cubes" view**~~ — **shipped** (owner, 2026-12-13): a Mine filter on
+  `/cubes`, a "My cubes" button on the draft screen, and a "My cubes" tab on `/my`.
 - **Pending-friend-request badge** in the nav.
 - **Card-_name_ → cube search** — resolve names via `/api/cards/search`, feed the
   ids to `cards=`.

@@ -2,13 +2,10 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
 	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
-	import { setContentColors } from '#lib/utils/setContentColor.svelte.ts';
+	import { setDarkMode } from '#lib/utils/theme.svelte.ts';
 
 	function toggleTheme() {
-		themeStore.useDarkMode = !themeStore.useDarkMode;
-		window.localStorage.setItem('storedUseDark', String(themeStore.useDarkMode));
-		document.documentElement.classList.toggle('dark', themeStore.useDarkMode);
-		setContentColors();
+		setDarkMode(!themeStore.useDarkMode);
 	}
 </script>
 

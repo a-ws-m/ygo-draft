@@ -4,15 +4,22 @@
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
+	import Divider from '#lib/ui/Divider.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
 	import { normalizeCrop, percentToCrop } from '#lib/utils/pfp-crop.ts';
 	import Cropper from 'svelte-easy-crop';
 	import type { OnCropCompleteEvent } from 'svelte-easy-crop';
 	import { cardImageUrl } from '#lib/card-image.ts';
 	import { ApiError, patchProfile, searchCards } from '#lib/api/index.ts';
 	import type { CardSearchResult, ProfileCrop, ProfilePatch } from '#lib/api/types.ts';
-	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
+	import {
+		store as authStore,
+		signOut,
+		deleteAccount,
+		resendVerificationEmail
+	} from '#lib/stores/authStore.svelte.ts';
 	import { onDestroy } from 'svelte';
 
 	// Opened from the nav; the parent mounts it only while shown (like the
@@ -26,18 +33,25 @@
 	// doesn't know the server's `additionalFields`, so read them through a shape.
 	type ProfileUser = {
 		name?: string | null;
-		handle?: string | null;
 		pfp_card_id?: number | null;
 		pfp_crop?: unknown;
+		isAnonymous?: boolean;
+		emailVerified?: boolean;
+		email?: string | null;
 	};
+	// Snapshot for the editable profile fields: their "original" values, taken
+	// once when the modal opens, for the save diff.
 	const user = authStore.session?.user as ProfileUser | undefined;
+	// Live view for the account section. An in-place upgrade swaps the session
+	// user, and this section has to follow it without a remount.
+	const sessionUser = $derived(authStore.session?.user as ProfileUser | undefined);
+	const isAnonymous = $derived(!!sessionUser?.isAnonymous);
+	const emailVerified = $derived(!!sessionUser?.emailVerified);
 	const initialName = user?.name ?? '';
-	const initialHandle = user?.handle ?? null;
 	const initialCardId = typeof user?.pfp_card_id === 'number' ? user.pfp_card_id : null;
 	const initialCrop = normalizeCrop(user?.pfp_crop);
 
 	let name = $state(initialName);
-	let handle = $state(initialHandle ?? '');
 	let storedCrop = $state<ProfileCrop | null>(initialCrop);
 	let storedCardId = $state<number | null>(initialCardId);
 
@@ -69,16 +83,6 @@
 	const trimmedName = $derived(name.trim());
 	const nameErr = $derived(
 		trimmedName.length < 1 || trimmedName.length > 40 ? 'Name must be 1–40 characters.' : undefined
-	);
-	const handleValue = $derived(handle.trim().toLowerCase());
-	const handleErr = $derived(
-		handleValue === ''
-			? undefined
-			: handleValue.length < 3 || handleValue.length > 24
-				? 'Handle must be 3–24 characters.'
-				: !/^[a-z0-9-]+$/.test(handleValue)
-					? 'Only lowercase letters, numbers and hyphens.'
-					: undefined
 	);
 
 	let saving = $state(false);
@@ -129,7 +133,7 @@
 	}
 
 	async function save() {
-		if (nameErr || handleErr) return;
+		if (nameErr) return;
 		const payload: ProfilePatch = {};
 		if (removePfp) {
 			payload.pfp_card_id = null;
@@ -139,7 +143,6 @@
 			payload.pfp_crop = liveCrop ?? { x: 50, y: 50, scale: 1 };
 		}
 		if (trimmedName !== initialName.trim()) payload.name = trimmedName;
-		if ((handleValue || null) !== (initialHandle || null)) payload.handle = handleValue || null;
 
 		if (Object.keys(payload).length === 0) {
 			error = 'Nothing to save yet.';
@@ -151,7 +154,7 @@
 		try {
 			const updated = await patchProfile(payload);
 			// Update the shared session store in place so the header reflects the
-			// new handle/avatar before this modal unmounts.
+			// new name/avatar before this modal unmounts.
 			if (authStore.session) Object.assign(authStore.session.user, updated);
 			if (updated.pfp_card_id !== undefined) storedCardId = updated.pfp_card_id;
 			onClose();
@@ -159,6 +162,69 @@
 			error = e instanceof ApiError ? e.message : 'Something went wrong. Please try again.';
 		} finally {
 			saving = false;
+		}
+	}
+
+	// ── Account actions ──────────────────────────────────────────────────────
+	let accountBusy = $state(false);
+	let accountError = $state<string | null>(null);
+
+	function handleSignOut() {
+		// Close first: the layout keeps this modal mounted across the sign-out
+		// redirect, so it would otherwise linger over the signed-out page.
+		onClose();
+		signOut();
+	}
+
+	async function confirmDelete() {
+		if (!confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
+			return;
+		}
+		accountError = null;
+		accountBusy = true;
+		try {
+			const res = await deleteAccount();
+			if (res.success) {
+				onClose(); // deleteAccount signs out and redirects to /
+			} else {
+				accountError =
+					res.error instanceof Error
+						? res.error.message
+						: 'Could not delete your account. Please try again.';
+			}
+		} finally {
+			accountBusy = false;
+		}
+	}
+
+	// ── Upgrade / verification ────────────────────────────────────────────────
+	// The nested modal hosts `LoginPrompt`, so the guest creates the account
+	// here rather than being bounced to /my.
+	let upgrading = $state(false);
+
+	// `LoginPrompt` fires this once the guest has signed in or signed up; the
+	// session store now holds the permanent account, so closing the nested modal
+	// reveals the verify state in this one.
+	function handleUpgraded() {
+		upgrading = false;
+	}
+
+	let resending = $state(false);
+	let resendMsg = $state<string | null>(null);
+	let resendErr = $state<string | null>(null);
+
+	async function resendVerification() {
+		const email = sessionUser?.email;
+		if (!email) return;
+		resending = true;
+		resendMsg = null;
+		resendErr = null;
+		try {
+			const r = await resendVerificationEmail(email);
+			if (r.success) resendMsg = `Verification email sent to ${email}.`;
+			else resendErr = 'Could not resend the verification email. Please try again.';
+		} finally {
+			resending = false;
 		}
 	}
 </script>
@@ -170,7 +236,7 @@
 		{/if}
 
 		<div class="gap-gutter-md flex items-center">
-			<Avatar cardId={previewCardId} crop={previewCrop} name={trimmedName || handle} size={72} />
+			<Avatar cardId={previewCardId} crop={previewCrop} name={trimmedName} size={72} />
 			<div class="gap-gutter-xs flex flex-col">
 				<span class="text-label-lg text-on-surface font-semibold">Picture</span>
 				<span class="text-label-sm text-on-surface-variant">
@@ -278,19 +344,81 @@
 			<Input id="profile-name" bind:value={name} maxlength={40} invalid={!!nameErr} />
 		</Field>
 
-		<Field
-			label="Handle"
-			id="profile-handle"
-			error={handleErr}
-			hint="3–24 characters: a–z, 0–9 and hyphens. Leave blank for none."
-		>
-			<Input
-				id="profile-handle"
-				bind:value={handle}
-				placeholder="your-handle"
-				invalid={!!handleErr}
-			/>
-		</Field>
+		<Divider />
+
+		<section class="gap-gutter-sm flex flex-col" data-testid="profile-account">
+			<h3 class="text-label-lg text-on-surface font-semibold">Account</h3>
+			{#if isAnonymous}
+				<p class="text-body-md text-on-surface-variant">
+					You're drafting anonymously. Create a free account to keep your drafts, cubes and
+					favourites — we'll email you a link to verify it.
+				</p>
+				<div>
+					<Button
+						variant="secondary"
+						icon="user"
+						onclick={() => (upgrading = true)}
+						data-testid="profile-create-account"
+					>
+						Create an account
+					</Button>
+				</div>
+			{:else}
+				<p class="text-body-md text-on-surface-variant max-w-full break-all">
+					{sessionUser?.email}
+				</p>
+				{#if !emailVerified}
+					<div class="gap-gutter-sm flex flex-col" data-testid="profile-verify">
+						<Alert variant="info" title="Verify your email">
+							Publishing, upvoting and adding friends need a verified account. We sent a link to
+							your inbox — check it, or resend it below.
+						</Alert>
+						{#if resendMsg}<Alert variant="success">{resendMsg}</Alert>{/if}
+						{#if resendErr}<Alert variant="error">{resendErr}</Alert>{/if}
+						<div>
+							<Button
+								variant="secondary"
+								icon="shield"
+								loading={resending}
+								onclick={resendVerification}
+								data-testid="profile-resend"
+							>
+								Resend verification email
+							</Button>
+						</div>
+					</div>
+				{:else}
+					<Alert variant="success" title="Email verified" data-testid="profile-verified">
+						Your account is fully set up — you can publish cubes, upvote and add friends.
+					</Alert>
+				{/if}
+			{/if}
+
+			{#if accountError}
+				<Alert variant="error">{accountError}</Alert>
+			{/if}
+
+			<div class="gap-gutter-xs flex flex-wrap">
+				<Button
+					variant="secondary"
+					icon="log-out"
+					loading={accountBusy}
+					onclick={handleSignOut}
+					data-testid="profile-signout"
+				>
+					Sign out
+				</Button>
+				<Button
+					variant="danger"
+					icon="trash"
+					loading={accountBusy}
+					onclick={confirmDelete}
+					data-testid="profile-delete"
+				>
+					Delete account
+				</Button>
+			</div>
+		</section>
 	</div>
 
 	{#snippet footer()}
@@ -299,4 +427,13 @@
 			>Save</Button
 		>
 	{/snippet}
+</Modal>
+
+<!-- Upgrade: the same sign-in / create-account prompt the rest of the app uses,
+     opened over this modal so an anonymous guest can turn their session into a
+     real account without leaving the page. -->
+<Modal bind:open={upgrading} labelledby="login-prompt-heading">
+	<div data-testid="profile-upgrade">
+		<LoginPrompt onLogin={handleUpgraded} />
+	</div>
 </Modal>
