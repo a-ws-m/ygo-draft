@@ -21,6 +21,7 @@
 	import { formatCardsFromDatabase } from '#lib/services/cardService.ts';
 	import CardChart from '#lib/components/CardChart.svelte';
 	import CardList from '#lib/components/CardList.svelte';
+	import CardSearchDropdown from '#lib/components/CardSearchDropdown.svelte';
 	import RaritySelect from '#lib/components/RaritySelect.svelte';
 	import CubePublishForm from '#lib/components/CubePublishForm.svelte';
 	import UnsavedChangesModal from '#lib/components/UnsavedChangesModal.svelte';
@@ -189,6 +190,12 @@
 	let debounce: ReturnType<typeof setTimeout> | undefined;
 	let searchToken = 0;
 
+	/** The results, formatted for the dropdown (image URLs + CardDetails shape). */
+	const resultCards = $derived(formatCardsFromDatabase(results));
+
+	const dropdownChrome =
+		'rounded-base border-ink bg-surface-lowest shadow-ink-lg mt-gutter-xs absolute z-20 max-h-80 w-full overflow-hidden';
+
 	function onSearchInput() {
 		clearTimeout(debounce);
 		const q = query.trim();
@@ -221,8 +228,8 @@
 		}
 	}
 
-	function addResult(result: CardSearchResult) {
-		addCard(result.id);
+	function addResult({ id }: { id: number }) {
+		addCard(id);
 		query = '';
 		results = [];
 		open = false;
@@ -595,7 +602,7 @@
 									aria-controls="builder-results"
 									aria-autocomplete="list"
 									aria-activedescendant={activeIndex >= 0
-										? `builder-option-${activeIndex}`
+										? `builder-results-option-${activeIndex}`
 										: undefined}
 									placeholder="e.g. Blue-Eyes White Dragon"
 									autocomplete="off"
@@ -604,44 +611,32 @@
 								<p class="sr-only" aria-live="polite">{liveMessage}</p>
 
 								{#if open}
-									<ul
-										id="builder-results"
-										role="listbox"
-										data-testid="builder-results"
-										class="rounded-base border-ink bg-surface-lowest shadow-ink-lg mt-gutter-xs absolute z-20 max-h-80 w-full overflow-y-auto border-2"
-									>
-										{#if searching && results.length === 0}
-											<li class="p-gutter-md">
-												<Loading size="sm" label="Searching…" />
-											</li>
-										{:else if results.length === 0}
+									{#if results.length === 0}
+										<ul
+											id="builder-results"
+											role="listbox"
+											data-testid="builder-results"
+											class={dropdownChrome}
+										>
 											<li class="p-gutter-md font-body text-body-md text-on-surface-variant">
-												No cards match “{query}”.
+												{#if searching}
+													<Loading size="sm" label="Searching…" />
+												{:else}
+													No cards match “{query}”.
+												{/if}
 											</li>
-										{:else}
-											{#each results as result, i (result.id)}
-												<li
-													id={`builder-option-${i}`}
-													role="option"
-													aria-selected={i === activeIndex}
-													class={[
-														'gap-gutter-xs px-gutter-md py-gutter-sm flex cursor-pointer flex-col',
-														i === activeIndex ? 'bg-surface-container' : 'hover:bg-surface-low'
-													]}
-													onmousedown={(event) => {
-														event.preventDefault();
-														addResult(result);
-													}}
-													data-testid="builder-add"
-												>
-													<span class="font-body text-body-md text-on-surface">{result.name}</span>
-													<span class="font-body text-label-sm text-on-surface-variant"
-														>{result.type}</span
-													>
-												</li>
-											{/each}
-										{/if}
-									</ul>
+										</ul>
+									{:else}
+										<CardSearchDropdown
+											id="builder-results"
+											cards={resultCards}
+											details
+											rowTestId="builder-add"
+											bind:activeIndex
+											class={dropdownChrome}
+											onselect={addResult}
+										/>
+									{/if}
 								{/if}
 							</div>
 						</Field>

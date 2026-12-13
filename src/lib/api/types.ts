@@ -128,11 +128,36 @@ export interface ProfileResponse {
 	pfp_crop: ProfileCrop | null;
 }
 
-/** One row of `GET /api/cards/search?q=` (≤20). */
+/**
+ * One row of `GET /api/cards/search?q=` (≤20). `api_data` is the same projection
+ * `/api/cards` returns, so the dropdown can show a card's details without a
+ * second request.
+ */
 export interface CardSearchResult {
 	id: number;
 	name: string;
 	type: string;
+	api_data: unknown;
+}
+
+/** A search row after `formatCardsFromDatabase` — what `CardSearchDropdown` renders. */
+export interface CardSearchCard {
+	id: number;
+	name: string;
+	type: string;
+	smallImageUrl: string;
+	apiData: {
+		type: string;
+		desc: string;
+		atk?: number;
+		def?: number;
+		level?: number;
+		race: string;
+		attribute?: string;
+		archetype?: string;
+		rarity?: string;
+	};
+	custom_rarity?: string | null;
 }
 
 // ── Public cube library (F5-3) ───────────────────────────────────────────────

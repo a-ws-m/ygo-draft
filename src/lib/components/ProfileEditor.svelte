@@ -13,7 +13,14 @@
 	import type { OnCropCompleteEvent } from 'svelte-easy-crop';
 	import { cardImageUrl } from '#lib/card-image.ts';
 	import { ApiError, patchProfile, searchCards } from '#lib/api/index.ts';
-	import type { CardSearchResult, ProfileCrop, ProfilePatch } from '#lib/api/types.ts';
+	import type {
+		CardSearchCard,
+		CardSearchResult,
+		ProfileCrop,
+		ProfilePatch
+	} from '#lib/api/types.ts';
+	import { formatCardsFromDatabase } from '#lib/services/cardService.ts';
+	import CardSearchDropdown from '#lib/components/CardSearchDropdown.svelte';
 	import {
 		store as authStore,
 		signOut,
@@ -59,11 +66,14 @@
 	// picks a card the preview keeps showing the currently saved picture.
 	let picking = $state(false);
 	let removePfp = $state(false);
-	let selected = $state<CardSearchResult | null>(null);
+	let selected = $state<CardSearchCard | null>(null);
 	let liveCrop = $state<ProfileCrop | null>(null);
 
 	let q = $state('');
 	let results = $state<CardSearchResult[]>([]);
+	/** The results, formatted for the dropdown (image URLs + selected highlight). */
+	const resultCards = $derived(formatCardsFromDatabase(results));
+	let activeIndex = $state(-1);
 	let searching = $state(false);
 	let searchError = $state<string | null>(null);
 	let seq = 0;
@@ -98,7 +108,7 @@
 		removePfp = false;
 	}
 
-	function selectCard(card: CardSearchResult) {
+	function selectCard(card: CardSearchCard) {
 		selected = card;
 		cropperCrop = { x: 0, y: 0 };
 		zoom = 1;
@@ -287,29 +297,14 @@
 					{:else if searchError}
 						<Alert variant="error">{searchError}</Alert>
 					{:else if results.length}
-						<ul
-							class="gap-gutter-xs flex max-h-48 flex-col overflow-y-auto"
-							data-testid="card-search-results"
-						>
-							{#each results as card (card.id)}
-								<li>
-									<button
-										type="button"
-										onclick={() => selectCard(card)}
-										aria-pressed={selected?.id === card.id}
-										class={[
-											'rounded-base border-ink gap-gutter-sm px-gutter-sm py-gutter-xs font-body text-label-lg ease-state-change flex w-full cursor-pointer items-center justify-between border-2 transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none',
-											selected?.id === card.id
-												? 'bg-primary-container text-on-primary-container'
-												: 'bg-surface-lowest text-on-surface hover:bg-surface-container'
-										]}
-									>
-										<span class="truncate">{card.name}</span>
-										<span class="text-label-sm text-on-surface-variant shrink-0">{card.type}</span>
-									</button>
-								</li>
-							{/each}
-						</ul>
+						<CardSearchDropdown
+							id="card-search-results"
+							cards={resultCards}
+							mode="picker"
+							bind:activeIndex
+							class="max-h-48"
+							onselect={selectCard}
+						/>
 					{:else if q.trim()}
 						<p class="text-label-sm text-on-surface-variant font-body">No cards matched.</p>
 					{/if}
