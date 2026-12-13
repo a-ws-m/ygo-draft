@@ -111,7 +111,10 @@ export async function signOut() {
 	}
 }
 
-// Delete user account
+// Delete user account. Anonymous sessions have no email/password to re-auth
+// with, so they go through the anonymous plugin's own endpoint; permanent
+// accounts keep the `/api/account/delete` seam (which will add password
+// confirmation later). Either way, end signed out on the home page.
 export async function deleteAccount() {
 	try {
 		if (!store.session) {
@@ -120,9 +123,13 @@ export async function deleteAccount() {
 
 		store.loading = true;
 
-		// Server route deletes the better-auth user for the current session.
-		const res = await fetch('/api/account/delete', { method: 'POST' });
-		if (!res.ok) throw new Error('Failed to delete account');
+		if (store.session.user.isAnonymous) {
+			const { error } = await authClient.deleteAnonymousUser();
+			if (error) throw error;
+		} else {
+			const res = await fetch('/api/account/delete', { method: 'POST' });
+			if (!res.ok) throw new Error('Failed to delete account');
+		}
 
 		// Sign out the user after account deletion
 		await authClient.signOut();

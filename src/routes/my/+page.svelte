@@ -146,8 +146,8 @@
 </svelte:head>
 
 <div class="bg-surface">
-	<div class="max-w-site px-page-margin py-section mx-auto flex flex-col">
-		<header class="gap-gutter-sm mb-section flex max-w-2xl flex-col">
+	<div class="max-w-site px-page-margin py-section mx-auto flex flex-col items-center">
+		<header class="gap-gutter-sm mb-section flex w-full max-w-2xl flex-col">
 			<Pill variant="primary">My account</Pill>
 			<h1 class="font-display text-display-lg-mobile text-on-surface md:text-display-lg">
 				Friends
@@ -161,15 +161,15 @@
 			items={[{ value: 'friends', label: 'Friends' }]}
 			bind:value={tab}
 			label="Account sections"
-			class="mb-gutter-lg self-start"
+			class="mb-gutter-lg"
 		/>
 
 		{#if authStore.loading}
-			<div class="py-section flex justify-center">
+			<div class="py-section flex w-full justify-center">
 				<Loading label="Loading…" />
 			</div>
 		{:else if !verified}
-			<div class="gap-gutter-lg flex max-w-xl flex-col">
+			<div class="gap-gutter-lg flex w-full max-w-2xl flex-col">
 				<Alert variant="info" title="Friends need a verified account">
 					{#if !signedIn}
 						Sign in with a free account to add friends and see who's online.
@@ -195,7 +195,7 @@
 				{/if}
 			</div>
 		{:else if data}
-			<div data-testid="my-friends" class="gap-gutter-lg flex flex-col">
+			<div data-testid="my-friends" class="gap-gutter-lg flex w-full max-w-2xl flex-col">
 				{#if actionError}
 					<Alert variant="error">{actionError}</Alert>
 				{/if}
@@ -367,9 +367,11 @@
 				</Panel>
 			</div>
 		{:else if loadError}
-			<Alert variant="error" title="Couldn't load your friends">{loadError}</Alert>
+			<Alert variant="error" title="Couldn't load your friends" class="w-full max-w-2xl"
+				>{loadError}</Alert
+			>
 		{:else}
-			<div class="py-section flex justify-center">
+			<div class="py-section flex w-full justify-center">
 				<Loading label="Loading your friends…" />
 			</div>
 		{/if}

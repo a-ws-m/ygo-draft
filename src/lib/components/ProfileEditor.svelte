@@ -4,6 +4,7 @@
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
+	import Divider from '#lib/ui/Divider.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { normalizeCrop, percentToCrop } from '#lib/utils/pfp-crop.ts';
@@ -12,7 +13,8 @@
 	import { cardImageUrl } from '#lib/card-image.ts';
 	import { ApiError, patchProfile, searchCards } from '#lib/api/index.ts';
 	import type { CardSearchResult, ProfileCrop, ProfilePatch } from '#lib/api/types.ts';
-	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
+	import { store as authStore, signOut, deleteAccount } from '#lib/stores/authStore.svelte.ts';
+	import { goto } from '$app/navigation';
 	import { onDestroy } from 'svelte';
 
 	// Opened from the nav; the parent mounts it only while shown (like the
@@ -29,8 +31,11 @@
 		handle?: string | null;
 		pfp_card_id?: number | null;
 		pfp_crop?: unknown;
+		isAnonymous?: boolean;
+		email?: string | null;
 	};
 	const user = authStore.session?.user as ProfileUser | undefined;
+	const isAnonymous = !!user?.isAnonymous;
 	const initialName = user?.name ?? '';
 	const initialHandle = user?.handle ?? null;
 	const initialCardId = typeof user?.pfp_card_id === 'number' ? user.pfp_card_id : null;
@@ -160,6 +165,43 @@
 		} finally {
 			saving = false;
 		}
+	}
+
+	// ── Account actions ──────────────────────────────────────────────────────
+	let accountBusy = $state(false);
+	let accountError = $state<string | null>(null);
+
+	function handleSignOut() {
+		// Close first: the layout keeps this modal mounted across the sign-out
+		// redirect, so it would otherwise linger over the signed-out page.
+		onClose();
+		signOut();
+	}
+
+	async function confirmDelete() {
+		if (!confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
+			return;
+		}
+		accountError = null;
+		accountBusy = true;
+		try {
+			const res = await deleteAccount();
+			if (res.success) {
+				onClose(); // deleteAccount signs out and redirects to /
+			} else {
+				accountError =
+					res.error instanceof Error
+						? res.error.message
+						: 'Could not delete your account. Please try again.';
+			}
+		} finally {
+			accountBusy = false;
+		}
+	}
+
+	function goToSignUp() {
+		onClose();
+		goto('/my');
 	}
 </script>
 
@@ -291,6 +333,54 @@
 				invalid={!!handleErr}
 			/>
 		</Field>
+
+		<Divider />
+
+		<section class="gap-gutter-sm flex flex-col" data-testid="profile-account">
+			<h3 class="text-label-lg text-on-surface font-semibold">Account</h3>
+			{#if isAnonymous}
+				<p class="text-body-md text-on-surface-variant">
+					You're drafting anonymously. Create a free account to keep your drafts, cubes and friends.
+				</p>
+				<div>
+					<Button
+						variant="secondary"
+						icon="user"
+						onclick={goToSignUp}
+						data-testid="profile-create-account"
+					>
+						Create an account
+					</Button>
+				</div>
+			{:else}
+				<p class="text-body-md text-on-surface-variant max-w-full break-all">{user?.email}</p>
+			{/if}
+
+			{#if accountError}
+				<Alert variant="error">{accountError}</Alert>
+			{/if}
+
+			<div class="gap-gutter-xs flex flex-wrap">
+				<Button
+					variant="secondary"
+					icon="log-out"
+					loading={accountBusy}
+					onclick={handleSignOut}
+					data-testid="profile-signout"
+				>
+					Sign out
+				</Button>
+				<Button
+					variant="danger"
+					icon="trash"
+					loading={accountBusy}
+					onclick={confirmDelete}
+					data-testid="profile-delete"
+				>
+					Delete account
+				</Button>
+			</div>
+		</section>
 	</div>
 
 	{#snippet footer()}

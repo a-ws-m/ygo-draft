@@ -4,9 +4,7 @@
 	import {
 		store as authStore,
 		initializeAuth,
-		subscribeToAuthChanges,
-		signOut,
-		deleteAccount
+		subscribeToAuthChanges
 	} from '#lib/stores/authStore.svelte.ts';
 	import { resolve } from '$app/paths';
 	import PrivacyPolicyModal from '#lib/components/PrivacyPolicyModal.svelte';
@@ -57,19 +55,11 @@
 		return () => clearInterval(id);
 	});
 
-	function confirmDeleteAccount() {
-		if (confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
-			deleteAccount();
-		}
-	}
-
 	function togglePrivacyPolicy() {
 		showPrivacyPolicy = !showPrivacyPolicy;
 	}
 
 	// `<summary>` can't be the `Button` primitive, so it mirrors the button recipe.
-	const summaryPrimary =
-		'rounded-base border-ink bg-[var(--primary)] text-on-primary hover:bg-primary-container shadow-ink-sm focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none motion-safe:active:translate-x-px motion-safe:active:translate-y-px inline-flex h-8 cursor-pointer items-center gap-gutter-xs border-2 px-gutter-sm font-body text-label-sm font-semibold transition-[color,background-color,border-color,transform] duration-100 ease-state-change select-none list-none [&::-webkit-details-marker]:hidden';
 	const summaryGhost =
 		'rounded-base border-transparent text-on-surface hover:bg-surface-container focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none motion-safe:active:translate-x-px motion-safe:active:translate-y-px inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center border-2 transition-[color,background-color,border-color,transform] duration-100 ease-state-change select-none list-none [&::-webkit-details-marker]:hidden';
 	const menuPanel =
@@ -149,35 +139,6 @@
 						Friends
 					</a>
 
-					<!-- Account dropdown using details/summary -->
-					<details class="relative">
-						<summary class={summaryPrimary}>
-							<span aria-hidden="true"><Icon name="user" size="16" /></span>
-							Account
-						</summary>
-						<ul class={menuPanel} role="menu">
-							{#if authStore.session.user.email}
-								<li
-									class="text-on-surface-variant px-gutter-sm py-gutter-xs font-body text-label-sm"
-								>
-									{authStore.session.user.email}
-								</li>
-							{/if}
-							<li>
-								<button onclick={signOut} class={menuItem}>
-									<span aria-hidden="true"><Icon name="log-out" size="16" /></span>
-									Sign Out
-								</button>
-							</li>
-							<li>
-								<button onclick={confirmDeleteAccount} class="{menuItem} text-[var(--error)]">
-									<span aria-hidden="true"><Icon name="trash" size="16" /></span>
-									Delete Account
-								</button>
-							</li>
-						</ul>
-					</details>
-
 					<!-- Privacy Policy - always visible -->
 					<Button variant="ghost" size="sm" icon="shield" onclick={togglePrivacyPolicy}>
 						Privacy Policy
@@ -191,6 +152,18 @@
 						<ul class={menuPanel} role="menu">
 							<li role="menuitem"><ThemeChanger /></li>
 
+							<li role="menuitem">
+								<a href="/cubes" class={menuItem} data-testid="nav-cubes-mobile">
+									<span aria-hidden="true"><Icon name="grid" size="16" /></span>
+									Browse cubes
+								</a>
+							</li>
+							<li role="menuitem">
+								<a href="/create" class={menuItem} data-testid="nav-create-mobile">
+									<span aria-hidden="true"><Icon name="package" size="16" /></span>
+									Create a cube
+								</a>
+							</li>
 							<li role="menuitem">
 								<a
 									href="https://github.com/a-ws-m/ygo-draft/issues"
@@ -219,6 +192,14 @@
 					<!-- Desktop navigation options -->
 					<div class="gap-gutter-xs hidden items-center md:flex">
 						<ThemeChanger />
+						<a href="/cubes" class={ghostLink} data-testid="nav-cubes">
+							<span aria-hidden="true"><Icon name="grid" size="16" /></span>
+							Browse cubes
+						</a>
+						<a href="/create" class={ghostLink} data-testid="nav-create">
+							<span aria-hidden="true"><Icon name="package" size="16" /></span>
+							Create a cube
+						</a>
 						<a href="https://github.com/a-ws-m/ygo-draft/issues" target="_blank" class={ghostLink}>
 							<span aria-hidden="true"><Icon name="alert-circle" size="16" /></span>
 							Bug reports
