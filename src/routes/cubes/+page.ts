@@ -18,9 +18,9 @@ const empty = () => ({ cubes: [] as PublicCubeRow[], favouritedIds: [] as string
  * crawlable `/cubes/{id}` links. Sort/window/search are client-side state, so
  * this load reads no URL params — the canonical URL stays clean.
  *
- * `favouritedIds` seeds the star state for a verified visitor: the list endpoint
- * carries no per-cube favourite flag, and favourites require a verified account
- * (the request 401s otherwise, which we treat as "none").
+ * `favouritedIds` seeds the star state for a signed-in visitor: the list endpoint
+ * carries no per-cube favourite flag, so the caller's favourites are fetched
+ * separately (with no session that request 401s, which we treat as "none").
  */
 export const load: PageLoad = async ({ fetch }) => {
 	try {
@@ -34,7 +34,7 @@ export const load: PageLoad = async ({ fetch }) => {
 			if (favRes.ok)
 				favouritedIds = ((await favRes.json()) as CubeListResponse).cubes.map((c) => c.id);
 		} catch {
-			/* anonymous / not verified — no favourites */
+			/* no session — no favourites */
 		}
 
 		return { cubes, favouritedIds, error: null };

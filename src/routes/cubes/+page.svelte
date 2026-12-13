@@ -64,6 +64,9 @@
 	let tcgDateMax = $state('');
 
 	const sessionUser = $derived(authStore.session?.user as SessionUser | undefined);
+	// Favourites are a private bookmark: any signed-in session (anonymous
+	// included) may save them. Publishing still requires a verified account.
+	const signedIn = $derived(!!sessionUser);
 	const verified = $derived(
 		!!sessionUser && !sessionUser.isAnonymous && !!sessionUser.emailVerified
 	);
@@ -269,7 +272,7 @@
 				</div>
 			</div>
 
-			{#if !authStore.loading && verified}
+			{#if !authStore.loading && signedIn}
 				<div class="border-outline-variant mt-gutter-md pt-gutter-md border-t">
 					<Switch
 						bind:checked={favouritesOnly}
@@ -367,7 +370,8 @@
 
 		{#if !authStore.loading && !verified}
 			<Alert variant="info" class="mb-gutter-lg">
-				Sign in with a free account to publish your own cubes or save your favourites.
+				Sign in with a free account to publish cubes and upvote — saving favourites only needs a
+				session.
 			</Alert>
 		{/if}
 
@@ -400,7 +404,7 @@
 						<CubeCard
 							{cube}
 							favourited={favouritedIds.includes(cube.id)}
-							onToggleFavourite={verified ? toggleFavourite : undefined}
+							onToggleFavourite={signedIn ? toggleFavourite : undefined}
 							onEdit={isMine(cube) ? openEdit : undefined}
 						/>
 					</li>

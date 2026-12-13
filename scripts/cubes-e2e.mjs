@@ -8,7 +8,7 @@
  *   1. publish auth gate (anonymous 403, verified permanent 201)
  *   2. duplicate detection (409 + existingCube, allowDuplicate 201)
  *   3. card-list PATCH (author 200 + recomputed hash, non-author 403, re-checked dup)
- *   4. favourites toggle + `favourites=1` list (anonymous 403)
+ *   4. favourites toggle + `favourites=1` list (any session; no session 401)
  *   5. upvote toggle, one vote per user
  *   6. list sorts/windows, search (q / cards / archetype) and range filters
  *   7. launch-on-finish guard (cube_launches rows, 3/user/cube/day cap)
@@ -380,12 +380,33 @@ async function main() {
 	});
 	assert.equal(favOff.res.status, 200, `favourite off -> 200 (got ${favOff.res.status})`);
 	assert.equal(favOff.body?.favourited, false, 'favourite toggled off');
+	// Any signed-in session may favourite (anonymous included) — it is a private
+	// bookmark, not a public action. A missing session is still rejected.
 	const favAnon = await http(`/api/cubes/${cubeA.body.id}/favourite`, {
 		method: 'POST',
 		cookie: anon.cookie
 	});
-	assert.equal(favAnon.res.status, 403, `anonymous favourite -> 403 (got ${favAnon.res.status})`);
-	console.log('PASS  favourites: toggle on/off, favourites=1 lists it, anonymous 403');
+	assert.equal(
+		favAnon.res.status,
+		200,
+		`anonymous session favourite -> 200 (got ${favAnon.res.status})`
+	);
+	assert.equal(favAnon.body?.favourited, true, 'anonymous session favourite toggled on');
+	const favAnonList = await list({ favourites: '1' }, anon.cookie);
+	assert.equal(favAnonList.res.status, 200, 'anonymous session favourites list -> 200');
+	assert(
+		ids(favAnonList.body).includes(cubeA.body.id),
+		'anonymous session favourites list includes the cube'
+	);
+	const favNoSession = await http(`/api/cubes/${cubeA.body.id}/favourite`, { method: 'POST' });
+	assert.equal(
+		favNoSession.res.status,
+		401,
+		`no-session favourite -> 401 (got ${favNoSession.res.status})`
+	);
+	console.log(
+		'PASS  favourites: toggle on/off, favourites=1 lists it, anonymous session 200, no session 401'
+	);
 
 	// ── 5. Upvotes ──────────────────────────────────────────────────────────
 	const cubeCId = cubeC.body.id;

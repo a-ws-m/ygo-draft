@@ -225,7 +225,7 @@ export async function upvoteCube(id: string): Promise<UpvoteResponse> {
 	}
 }
 
-/** Toggle the caller's favourite (verified accounts only, private — no count). */
+/** Toggle the caller's favourite (any signed-in session, private — no count). */
 export async function favouriteCube(id: string): Promise<FavouriteResponse> {
 	try {
 		return await request<FavouriteResponse>(`/api/cubes/${id}/favourite`, { method: 'POST' });

@@ -4,7 +4,7 @@
  * The server half of the cube library is covered by `scripts/cubes-e2e.mjs`
  * (HTTP only); these specs drive the real UI: publish through the editor,
  * browse `/cubes`, open a detail page, hit the duplicate warning, and confirm
- * the verified-only gates.
+ * the auth gates (publish/upvote verified-only, favourites session-only).
  *
  * Runs against the Playwright `webServer` on 4173; D1 is seeded once by
  * `global-setup.ts` with the `CARDS` from `./helpers`. The fixture CSV only
@@ -134,9 +134,9 @@ test('an identical cube warns with a link, then "publish anyway" succeeds', asyn
 	await ctx.close();
 });
 
-// ── Verified gating ─────────────────────────────────────────────────────────
+// ── Auth gating ─────────────────────────────────────────────────────────────
 
-test('anonymous visitors get the explanatory state, never a failing request', async ({
+test('anonymous sessions may favourite; visitors without a session get the explanatory state', async ({
 	browser
 }) => {
 	const verified = await browser.newContext();
@@ -155,15 +155,19 @@ test('anonymous visitors get the explanatory state, never a failing request', as
 
 	const publishPosts: string[] = [];
 	page.on('request', (r) => {
-		if (r.method() === 'POST' && r.url().includes('/api/cubes')) publishPosts.push(r.url());
+		if (r.method() === 'POST' && new URL(r.url()).pathname === '/api/cubes')
+			publishPosts.push(r.url());
 	});
 
-	// Browse: the favourites-only switch is verified-only.
+	// Browse: an anonymous session sees the favourites-only switch (a private
+	// bookmark needs only a session); the publish hint still shows (verified-only).
 	await page.goto('/cubes');
 	await expect(
-		page.getByText('Sign in with a free account to publish your own cubes or save your favourites.')
+		page.getByText(
+			'Sign in with a free account to publish cubes and upvote — saving favourites only needs a session.'
+		)
 	).toBeVisible();
-	await expect(page.getByTestId('cubes-favourites')).toHaveCount(0);
+	await expect(page.getByTestId('cubes-favourites')).toBeVisible();
 
 	// Create page: with a cube loaded, the publish action explains instead of offering the form.
 	await page.goto('/create');
@@ -174,13 +178,26 @@ test('anonymous visitors get the explanatory state, never a failing request', as
 	).toBeVisible();
 	await expect(page.getByTestId('cube-publish')).toHaveCount(0);
 
-	// Detail: upvote/favourite explain instead of acting.
+	// Detail: the favourite star acts for the anonymous session; upvote stays gated.
 	await page.goto(`/cubes/${gateId}`);
 	await expect(page.getByTestId('cube-upvote')).toHaveText('Sign in to upvote');
-	await expect(page.getByTestId('cube-favourite')).toHaveText('Sign in to favourite');
+	const favourite = page.getByTestId('cube-favourite');
+	await expect(favourite).toHaveAttribute('aria-pressed', 'false');
+	await favourite.click();
+	await expect(favourite).toHaveAttribute('aria-pressed', 'true');
 
 	expect(publishPosts, 'the gated UI never fires a publish request').toHaveLength(0);
 	await anon.close();
+
+	// No session at all: the favourite control explains instead of acting.
+	const guest = await browser.newContext();
+	await guardNetwork(guest);
+	const guestPage = await guest.newPage();
+	await guestPage.goto('/cubes');
+	await expect(guestPage.getByTestId('cubes-favourites')).toHaveCount(0);
+	await guestPage.goto(`/cubes/${gateId}`);
+	await expect(guestPage.getByTestId('cube-favourite')).toHaveText('Sign in to favourite');
+	await guest.close();
 });
 
 // ── Detail interactions ─────────────────────────────────────────────────────

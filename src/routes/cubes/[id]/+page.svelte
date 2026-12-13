@@ -24,10 +24,11 @@
 	let { data }: PageProps = $props();
 	const cube = $derived(data.cube);
 
-	// Verified = a permanent, email-verified account. Anonymous sessions can
-	// neither upvote nor favourite (the API 403s), so the controls stay hidden.
+	// Verified = a permanent, email-verified account; upvoting requires one.
+	// Favourites are a private bookmark, so any signed-in session may toggle one.
 	type SessionUser = { isAnonymous?: boolean; emailVerified?: boolean };
 	const sessionUser = $derived(authStore.session?.user as SessionUser | undefined);
+	const signedIn = $derived(!!sessionUser);
 	const verified = $derived(
 		!!sessionUser && !sessionUser.isAnonymous && !!sessionUser.emailVerified
 	);
@@ -133,7 +134,7 @@
 	}
 
 	async function toggleFavourite() {
-		if (favouriting || !verified) return;
+		if (favouriting || !signedIn) return;
 		const prev = favourited;
 		favouriting = true;
 		favouriteOverride = { id: cube.id, favourited: !prev };
@@ -251,7 +252,7 @@
 							>
 						{/if}
 
-						{#if verified}
+						{#if signedIn}
 							<button
 								type="button"
 								class={[

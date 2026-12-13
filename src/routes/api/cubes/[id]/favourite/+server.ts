@@ -2,18 +2,17 @@ import { and, eq } from 'drizzle-orm';
 import { getDb } from '#lib/server/db/index.ts';
 import { cubeFavourites, publicCubes } from '#lib/server/db/schema.ts';
 import { fail } from '#lib/server/api.ts';
-import { canPublish } from '#lib/server/cubes-guard.ts';
 
 export const prerender = false;
 
 /**
  * Toggle the caller's favourite: the `cube_favourites` PK row IS the state, so
- * this is an insert (on) or delete (off). Verified accounts only, same gate as
- * upvotes. Favourites are **private** — the response carries no public count.
+ * this is an insert (on) or delete (off). Any signed-in session may favourite —
+ * it is a private bookmark, not a public action (unlike upvotes). Favourites are
+ * **private** — the response carries no public count.
  */
 export const POST = async ({ params, locals }) => {
 	if (!locals.user) return fail(401, 'Unauthorized');
-	if (!canPublish(locals.user)) return fail(403, 'A verified account is required to favourite');
 
 	const db = getDb();
 	const [cube] = await db

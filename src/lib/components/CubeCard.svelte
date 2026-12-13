@@ -8,7 +8,7 @@
 
 	interface Props {
 		cube: PublicCubeRow;
-		/** Current favourite state (verified users only). */
+		/** Current favourite state (signed-in users). */
 		favourited?: boolean;
 		/** When set, the star toggle renders; omit it for visitors who cannot favourite. */
 		onToggleFavourite?: (id: string) => void;
