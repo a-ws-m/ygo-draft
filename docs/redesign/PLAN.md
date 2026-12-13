@@ -468,3 +468,16 @@ A greenfield review of the community/auth/queue surface. For social sign-ins see
 - **Pending-friend-request badge** in the nav.
 - **Card-_name_ → cube search** — resolve names via `/api/cards/search`, feed the
   ids to `cards=`.
+- **Card-search dropdown: thumbnails + description (owner, 2026-12-13).** The
+  "Add a card from the database" combobox in `CubeBuilder` — and the same applies
+  to the PFP card picker in `ProfileEditor` — should show a **thumbnail per row**
+  and the card's **description on hover**, the way hovering a card already
+  behaves. Explicitly **not** a description inline in each row: that is what makes
+  flicking through a list by name hard. The owner's suggested alternative, worth
+  preferring if it reads better, is a **split panel** — results list on one side,
+  the focused card's description on the other behind a divider. Notes for whoever
+  builds it: thumbnails need no new data (`cardImageUrl(id, true)`; the ids are
+  already in the search response, and the images are already re-hosted); the
+  description does, because `GET /api/cards/search` returns only
+  `{ id, name, type }` — either widen that response (20 rows × ~180 B ≈ 3.6 KB) or
+  fetch the focused card from the now edge-cached `/api/cards?ids=`.

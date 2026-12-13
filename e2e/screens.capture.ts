@@ -14,12 +14,47 @@
  * use the app's `data-testid` contract).
  */
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { BASE, CARDS, createDraft, openDraft, signIn } from './helpers';
+import { BASE, CARDS, createDraft, openDraft, signIn, signUpPermanent } from './helpers';
 
 const DIR = path.resolve('e2e/__screens__');
 mkdirSync(DIR, { recursive: true });
+
+// Per-load stamp: keeps the published cube's name (and its author's email) unique
+// across runs, so a leftover row in local D1 never collides on a re-run.
+const RUN = Date.now().toString(36);
+
+/**
+ * Delete a screens-provisioned public cube + its permanent author from local D1.
+ *
+ * Deleting is chosen over naming the cube under the `E2E Browser%` prefix: that
+ * prefix is cleaned only by `cubes.spec.ts`'s own `beforeAll`, so a screens cube
+ * left before that suite's first publish would make its fixture publish a 409
+ * (the duplicate check hashes card content globally, and the fixture is the same
+ * card set). This is self-contained — the capture removes exactly what it made.
+ * Children first: SQLite only honours the FK cascades with `foreign_keys=ON`.
+ */
+function deleteScreensCube(name: string, email: string) {
+	const sql = [
+		`delete from cube_upvotes where cube_id in (select id from public_cubes where name = '${name}')`,
+		`delete from cube_favourites where cube_id in (select id from public_cubes where name = '${name}')`,
+		`delete from cube_launches where cube_id in (select id from public_cubes where name = '${name}')`,
+		`delete from public_cubes where name = '${name}'`,
+		`delete from account where user_id in (select id from user where email = '${email}')`,
+		`delete from session where user_id in (select id from user where email = '${email}')`,
+		`delete from user where email = '${email}'`
+	].join(';\n');
+	const file = '/tmp/opencode/ygo-screens-cleanup.sql';
+	writeFileSync(file, sql);
+	const r = spawnSync(
+		'pnpm',
+		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file],
+		{ stdio: 'inherit' }
+	);
+	if (r.status !== 0) throw new Error(`screens cube cleanup failed (${r.status})`);
+}
 
 const fileFor = (screen: string, dark: boolean, testInfo: TestInfo) =>
 	path.join(
@@ -230,4 +265,81 @@ test('async draft', async ({ browser }, testInfo) => {
 	await expect(page.getByRole('button', { name: 'Join Draft' })).toHaveCount(0);
 	await capture(page, 'async-draft', testInfo);
 	await ctx.close();
+});
+
+// ── cube builder (import a list; no verified account needed) ────────────────
+
+test('cube builder (imported cube)', async ({ browser }, testInfo) => {
+	const ctx = await browser.newContext();
+	await signIn(ctx);
+	const page = await ctx.newPage();
+	await page.goto('/builder');
+	// `nav-my` renders only after the client session has hydrated (auth is
+	// initialised in onMount) — the same gate cubes.spec.ts uses before driving
+	// the editor, so the file `change` never fires before its handler is bound.
+	await expect(page.getByTestId('nav-my')).toBeVisible();
+
+	// Same tiny fixture the create-draft capture uploads: 24 seeded ids, so card
+	// bodies hydrate from local D1 and nothing reaches YGOProDeck.
+	const csv = CARDS.map((c) => `${c.id},${c.name},Normal Monster,1`).join('\n');
+	await page.getByTestId('builder-import-file').setInputFiles({
+		name: 'e2e-cube.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from(csv)
+	});
+	await expect(page.getByTestId('builder-card').first()).toBeVisible({ timeout: 20_000 });
+	await capture(page, 'cube-builder', testInfo);
+	await ctx.close();
+});
+
+// ── account page /my (default tab) ─────────────────────────────────────────
+
+test('account page (default tab)', async ({ browser }, testInfo) => {
+	const ctx = await browser.newContext();
+	await signIn(ctx);
+	const page = await ctx.newPage();
+	await page.goto('/my');
+	await expect(page.getByTestId('profile-editor')).toBeVisible();
+	await capture(page, 'account', testInfo);
+	await ctx.close();
+});
+
+// ── cube detail page (a freshly published cube) ────────────────────────────
+
+test('cube detail (published cube)', async ({ browser }, testInfo) => {
+	const ctx = await browser.newContext();
+	// Publishing needs a verified account (`canPublish`), so this signs up a
+	// permanent one and flips its verified flag in local D1 — the exact setup
+	// e2e/cubes.spec.ts uses. The suffix keeps the email/name unique per project.
+	const suffix = `${RUN}-${testInfo.project.name}`;
+	const name = `E2E Screens Cube ${suffix}`;
+	const email = `screens-detail-${suffix}@e2e.test`;
+
+	try {
+		await signUpPermanent(ctx, email, 'password1234');
+
+		// Publish through the API. Duplicate detection hashes the card set
+		// globally, so a same-set re-run is allowed explicitly.
+		const res = await ctx.request.post('/api/cubes', {
+			headers: { origin: BASE },
+			data: {
+				name,
+				visibility: 'public',
+				allowDuplicate: true,
+				cards: CARDS.map((c, index) => ({ card_id: c.id, index }))
+			}
+		});
+		expect(res.status(), 'publish cube').toBe(201);
+		const { id } = (await res.json()) as { id: string };
+
+		const page = await ctx.newPage();
+		await page.goto(`/cubes/${id}`);
+		await expect(page.getByTestId('cube-name')).toBeVisible();
+		await capture(page, 'cube-detail', testInfo);
+	} finally {
+		// Always remove the cube + author: a leftover cube of this content would
+		// otherwise fail cubes.spec.ts's first publish with a 409.
+		deleteScreensCube(name, email);
+		await ctx.close();
+	}
 });

@@ -275,6 +275,11 @@
 		optionErrorMessage = '';
 		showUnevenPoolWarning = false; // Reset the warning flag
 
+		// Nothing to validate until a cube is loaded: without one the option
+		// defaults trip the minimums below, so the form would blame the options
+		// when the real reason it can't start is that there is no cube yet.
+		if (cube.length === 0) return;
+
 		// App-wide minimums, enforced server-side too: block an undersized cube here
 		// and say which field is short.
 		if (
