@@ -14,8 +14,9 @@ const MISS_WRITE_CHUNK = 50; // card_misses has 2 cols → 2 × 50 = 100 bound p
 const MAX_IDS = 500; // reject oversized requests rather than scanning them.
 const PROBE_BUDGET = 20; // cap unknown-id bisection probes per request (self-DoS guard).
 const MISS_TTL = 24 * 60 * 60 * 1000; // unknown ids are re-checked after a day.
-// Public cards change rarely; serve them from the edge with a short revalidate.
-const CACHE_HEADER = 'public, max-age=360, stale-while-revalidate=60';
+// Public cards change rarely, so cache hard at the edge and in the browser. The
+// Workers Cache API write below honours this max-age as its TTL.
+const CACHE_HEADER = 'public, max-age=86400, stale-while-revalidate=86400';
 
 type CardSelect = typeof cards.$inferSelect;
 type YgoCard = { id: number; name: string; type: string };
@@ -78,6 +79,27 @@ export const GET = async ({ url }) => {
 		return Response.json({ cards: [] }, { headers: { 'cache-control': CACHE_HEADER } });
 	if (ids.length > MAX_IDS) return fail(413, `Too many ids (max ${MAX_IDS})`);
 
+	// The response is a pure function of the id *set*, and cubes routinely share
+	// id prefixes, so key on the set — sorted and joined — not on the request
+	// path+query verbatim (a prefix must never alias a longer set). Integers hold
+	// no comma, so the sorted join is unique per set. `ids` is already deduped.
+	const cacheKey = `https://cards.cache/api/cards?ids=${[...ids].sort((a, b) => a - b).join(',')}`;
+	// `caches.default` is Workers-only, and the DOM `CacheStorage` in svelte-check's
+	// lib has no `default`, so reach it through a narrow cast. Under `vite dev`/node
+	// it is simply absent and the route runs uncached.
+	const cache = (
+		globalThis as unknown as {
+			caches?: {
+				default: {
+					match(url: string): Promise<Response | undefined>;
+					put(url: string, res: Response): Promise<void>;
+				};
+			};
+		}
+	).caches?.default;
+	const hit = await cache?.match(cacheKey);
+	if (hit) return hit;
+
 	const db = getDb();
 
 	const existing: CardSelect[] = [];
@@ -118,5 +140,19 @@ export const GET = async ({ url }) => {
 	for (const part of chunk(ids, ID_CHUNK))
 		all.push(...(await db.select().from(cards).where(inArray(cards.id, part))));
 
-	return Response.json({ cards: all.map(toCard) }, { headers: { 'cache-control': CACHE_HEADER } });
+	const response = Response.json(
+		{ cards: all.map(toCard) },
+		{ headers: { 'cache-control': CACHE_HEADER } }
+	);
+
+	// Cache only a *complete* answer. An id still unresolved after the fetch pass
+	// (upstream transient failure, or the probe budget was spent) means this
+	// response is partial — caching it would pin the gap for the whole TTL.
+	// Ids known to be unknown count as complete (absent by design).
+	const present = new Set(all.map((c) => c.id));
+	const settled = ids.every((id) => present.has(id) || knownMissing.has(id));
+	// A cache write must never fail the request it is meant to speed up.
+	if (cache && settled) await cache.put(cacheKey, response.clone()).catch(() => {});
+
+	return response;
 };

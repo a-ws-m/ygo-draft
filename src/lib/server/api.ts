@@ -38,9 +38,39 @@ export const toCube = (c: CubeSelect): CubeRow => ({
 	custom_rarity: c.customRarity
 });
 
+/**
+ * Project a full stored `api_data` blob to the fields the client actually reads.
+ *
+ * D1 keeps the whole record — `refreshCardData` and the public-cube seeder read
+ * `misc_info[0].tcg_date` etc. straight off the row, so only the `/api/cards`
+ * HTTP response is slimmed. The client reads `type`, `desc`, `atk`, `def`,
+ * `level`, `race`, `attribute`, `archetype` (`formatCardsFromDatabase`, then
+ * `CardDetails`/`CardList`/`CardChart` and the YDK/CSV exporters) and
+ * `misc_info[0].md_rarity` (the rarity badge). Everything else — `card_sets`,
+ * `card_prices`, `card_images`, `ygoprodeck_url`, the rest of `misc_info` — is
+ * dropped; that is ~79% of the payload.
+ */
+export function projectApiData(apiData: unknown): CardRow['api_data'] {
+	const d = (apiData ?? {}) as Record<string, unknown>;
+	const misc = Array.isArray(d.misc_info)
+		? (d.misc_info[0] as Record<string, unknown> | undefined)
+		: undefined;
+	return {
+		type: d.type,
+		desc: d.desc,
+		atk: d.atk,
+		def: d.def,
+		level: d.level,
+		race: d.race,
+		attribute: d.attribute,
+		archetype: d.archetype,
+		misc_info: misc ? [{ md_rarity: misc.md_rarity }] : []
+	};
+}
+
 export const toCard = (c: CardSelect): CardRow => ({
 	id: c.id,
 	name: c.name,
 	type: c.type,
-	api_data: c.apiData
+	api_data: projectApiData(c.apiData)
 });

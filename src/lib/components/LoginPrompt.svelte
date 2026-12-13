@@ -313,7 +313,7 @@
 				<div class="gap-gutter-sm flex w-full flex-col">
 					<Button
 						variant="secondary"
-						icon="github"
+						icon="github-mark"
 						class="w-full"
 						disabled={isProcessing}
 						onclick={() => handleSocialLogin('github')}
@@ -323,6 +323,7 @@
 					</Button>
 					<Button
 						variant="secondary"
+						icon="discord"
 						class="w-full"
 						disabled={isProcessing}
 						onclick={() => handleSocialLogin('discord')}

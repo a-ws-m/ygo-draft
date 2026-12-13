@@ -25,7 +25,15 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// Cloudflare `_headers` don't apply to Worker-generated responses, so keep the
 	// API out of the index here.
 	if (event.url.pathname.startsWith('/api/')) {
-		response.headers.set('X-Robots-Tag', 'noindex');
+		// Clone rather than mutate: a response served from `caches.default` has
+		// immutable headers, and setting one throws at runtime.
+		const headers = new Headers(response.headers);
+		headers.set('X-Robots-Tag', 'noindex');
+		return new Response(response.body, {
+			status: response.status,
+			statusText: response.statusText,
+			headers
+		});
 	}
 
 	return response;

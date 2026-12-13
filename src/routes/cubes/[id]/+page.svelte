@@ -201,7 +201,7 @@
 
 		<header class="mt-gutter-lg">
 			<div class="gap-gutter-lg flex flex-col lg:flex-row lg:items-start lg:justify-between">
-				<div class="gap-gutter-sm flex min-w-0 flex-col">
+				<div class="gap-gutter-sm flex min-w-0 flex-col lg:flex-1">
 					{#if cube.visibility !== 'public'}
 						<Pill variant="muted">Unlisted cube</Pill>
 					{/if}
@@ -232,91 +232,100 @@
 					</div>
 				</div>
 
-				<div
-					class="gap-gutter-md flex shrink-0 flex-col sm:flex-row sm:flex-wrap sm:items-center lg:flex-col lg:items-end"
-				>
-					<a href="/?cube={cube.id}" class={primaryCta} data-testid="cube-draft-cta">
-						<Icon name="play-circle" size="1em" />
-						Draft this cube
-					</a>
+				<div class="gap-gutter-md flex shrink-0 flex-col">
+					<div
+						class="gap-gutter-md flex flex-col sm:flex-row sm:flex-wrap sm:items-center lg:flex-col lg:items-end"
+					>
+						<a href="/?cube={cube.id}" class={primaryCta} data-testid="cube-draft-cta">
+							<Icon name="play-circle" size="1em" />
+							Draft this cube
+						</a>
 
-					<div class="gap-gutter-sm flex flex-wrap items-center">
-						{#if verified}
+						<div class="gap-gutter-sm flex flex-wrap items-center">
+							{#if verified}
+								<Button
+									variant={upvoted ? 'primary' : 'secondary'}
+									size="sm"
+									icon="zap"
+									loading={upvoting}
+									aria-pressed={upvoted}
+									onclick={toggleUpvote}
+									data-testid="cube-upvote"
+								>
+									{upvoted ? 'Upvoted' : 'Upvote'}
+								</Button>
+							{/if}
+
+							{#if signedIn}
+								<button
+									type="button"
+									class={[
+										starButton,
+										favourited ? 'border-[var(--primary)] text-[var(--primary)]' : ''
+									]}
+									aria-pressed={favourited}
+									aria-label={favourited
+										? `Remove ${cube.name} from favourites`
+										: `Add ${cube.name} to favourites`}
+									disabled={favouriting}
+									onclick={toggleFavourite}
+									data-testid="cube-favourite"
+								>
+									<Icon name="star" size="1em" class={favourited ? 'fill-current' : ''} />
+								</button>
+							{/if}
+
 							<Button
-								variant={upvoted ? 'primary' : 'secondary'}
+								variant="ghost"
 								size="sm"
-								icon="zap"
-								loading={upvoting}
-								aria-pressed={upvoted}
-								onclick={toggleUpvote}
-								data-testid="cube-upvote"
+								icon="clipboard"
+								onclick={copyLink}
+								data-testid="cube-share"
 							>
-								{upvoted ? 'Upvoted' : 'Upvote'}
+								{copied ? 'Copied!' : 'Copy link'}
 							</Button>
-						{:else}
-							<span
-								class="font-body text-label-sm text-on-surface-variant"
-								data-testid="cube-upvote"
-								><SignInAction>Sign in</SignInAction> to upvote — you'll need a verified email.</span
+
+							<Button
+								variant="ghost"
+								size="sm"
+								icon="download"
+								disabled={!cards?.length}
+								onclick={() => cards && downloadCubeCsv(cards, cube.name)}
+								data-testid="cube-download-csv"
 							>
-						{/if}
+								Download CSV
+							</Button>
 
-						{#if signedIn}
-							<button
-								type="button"
-								class={[
-									starButton,
-									favourited ? 'border-[var(--primary)] text-[var(--primary)]' : ''
-								]}
-								aria-pressed={favourited}
-								aria-label={favourited
-									? `Remove ${cube.name} from favourites`
-									: `Add ${cube.name} to favourites`}
-								disabled={favouriting}
-								onclick={toggleFavourite}
-								data-testid="cube-favourite"
+							<Button
+								variant="secondary"
+								size="sm"
+								icon="download"
+								onclick={() => (showImport = true)}
+								data-testid="cube-import"
 							>
-								<Icon name="star" size="1em" class={favourited ? 'fill-current' : ''} />
-							</button>
-						{:else}
-							<span
-								class="font-body text-label-sm text-on-surface-variant"
-								data-testid="cube-favourite"
-								><SignInAction>Sign in</SignInAction> to save favourites.</span
-							>
-						{/if}
-
-						<Button
-							variant="ghost"
-							size="sm"
-							icon="clipboard"
-							onclick={copyLink}
-							data-testid="cube-share"
-						>
-							{copied ? 'Copied!' : 'Copy link'}
-						</Button>
-
-						<Button
-							variant="ghost"
-							size="sm"
-							icon="download"
-							disabled={!cards?.length}
-							onclick={() => cards && downloadCubeCsv(cards, cube.name)}
-							data-testid="cube-download-csv"
-						>
-							Download CSV
-						</Button>
-
-						<Button
-							variant="secondary"
-							size="sm"
-							icon="download"
-							onclick={() => (showImport = true)}
-							data-testid="cube-import"
-						>
-							Import / copy to my cubes
-						</Button>
+								Import / copy to my cubes
+							</Button>
+						</div>
 					</div>
+
+					<!-- Gates for anonymous/unverified visitors: informational, so they
+					     sit below the actions (capped) rather than widening the button row. -->
+					{#if !verified || !signedIn}
+						<div
+							class="gap-gutter-xs font-body text-label-sm text-on-surface-variant flex max-w-xs flex-col lg:self-end"
+						>
+							{#if !verified}
+								<span data-testid="cube-upvote"
+									><SignInAction>Sign in</SignInAction> to upvote — you'll need a verified email.</span
+								>
+							{/if}
+							{#if !signedIn}
+								<span data-testid="cube-favourite"
+									><SignInAction>Sign in</SignInAction> to save favourites.</span
+								>
+							{/if}
+						</div>
+					{/if}
 				</div>
 			</div>
 		</header>
