@@ -14,6 +14,14 @@
  * their `ON DELETE CASCADE` FKs. Batched because D1 caps a statement at 100
  * bound params (100 ids/delete).
  *
+ * The draft-reference guard is built once in JS (D rows) rather than as a
+ * correlated `NOT EXISTS`: the old `created_by = u.id OR participants LIKE
+ * '%"id"%'` shape defeated both the `drafts_created_by_idx` (the `OR`) and the
+ * `participants` JSON (a mid-string `LIKE` is unindexable), so SQLite full-scanned
+ * `drafts` once per anonymous user — tens of millions of rows read at a few
+ * thousand of each. Loading `created_by`/`participants` in one pass keeps the run
+ * at O(anonymous users + drafts).
+ *
  * Plain TS: takes the D1 binding directly, no runtime-only imports.
  */
 
@@ -24,6 +32,21 @@ export async function sweepAnonymousUsers(env: Env): Promise<number> {
 	const db = env.DB;
 	const cutoff = Date.now() - IDLE_MS;
 
+	// Every id referenced by a draft, in one pass. `created_by` is a plain id;
+	// `participants` is a JSON array, so pull the quoted strings out of it — the
+	// same "id appears as a quoted string" test the old `LIKE '%"id"%'` used.
+	const protectedIds = new Set<string>();
+	const { results: draftRows } = await db
+		.prepare(`SELECT created_by AS createdBy, participants FROM drafts`)
+		.all<{ createdBy: string | null; participants: string | null }>();
+	for (const row of draftRows) {
+		if (row.createdBy) protectedIds.add(row.createdBy);
+		if (row.participants)
+			for (const m of row.participants.matchAll(/"([^"]+)"/g)) protectedIds.add(m[1]);
+	}
+
+	// Stale anonymous users that pass the indexed guards; the draft guard is
+	// applied in JS below from `protectedIds`.
 	const { results } = await db
 		.prepare(
 			`SELECT u.id AS id FROM user u
@@ -31,11 +54,6 @@ export async function sweepAnonymousUsers(env: Env): Promise<number> {
 			    AND NOT EXISTS (
 			      SELECT 1 FROM session s
 			       WHERE s.user_id = u.id AND s.expires_at > ?
-			    )
-			    AND NOT EXISTS (
-			      SELECT 1 FROM drafts d
-			       WHERE d.created_by = u.id
-			          OR d.participants LIKE '%"' || u.id || '"%'
 			    )
 			    AND NOT EXISTS (
 			      SELECT 1 FROM friendships f
@@ -48,7 +66,7 @@ export async function sweepAnonymousUsers(env: Env): Promise<number> {
 		.bind(cutoff)
 		.all<{ id: string }>();
 
-	const ids = results.map((r) => r.id);
+	const ids = results.map((r) => r.id).filter((id) => !protectedIds.has(id));
 	for (let i = 0; i < ids.length; i += ID_CHUNK) {
 		const part = ids.slice(i, i + ID_CHUNK);
 		const placeholders = part.map(() => '?').join(',');

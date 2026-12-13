@@ -24,6 +24,10 @@ export const prerender = false;
 const NAME_MAX = 80;
 const DESC_MAX = 2000;
 const LIST_LIMIT = 200;
+// The session-independent list (no session, no `mine`/`favourites`) carries no
+// per-user fields and is the app's most expensive query, so let the edge serve
+// it. Per-user variants must stay uncached.
+const LIST_CACHE_HEADER = 'public, s-maxage=60, stale-while-revalidate=300';
 // Per-account publish quota (F7): a total cap plus a daily rate.
 const MAX_PUBLISHED = 20;
 const MAX_PUBLISHED_PER_DAY = 3;
@@ -226,5 +230,12 @@ export const GET = async ({ url, locals }) => {
 		.orderBy(sql`is_featured desc`, sql`${orderCol} desc`, sql`created_at desc`)
 		.limit(LIST_LIMIT);
 
-	return Response.json({ cubes: rows.map((r) => toPublicCube(r, r)) });
+	// `toPublicCube` emits no per-user fields, and the query adds no per-user
+	// conditions unless `mine`/`favourites` is set, so the list is identical for
+	// every visitor without a session. `mine`/`favourites` already require a
+	// session (401 above), so `!locals.user` is the cacheable variant.
+	const cacheable = !locals.user && !mine && !favourites;
+	const response = Response.json({ cubes: rows.map((r) => toPublicCube(r, r)) });
+	if (cacheable) response.headers.set('Cache-Control', LIST_CACHE_HEADER);
+	return response;
 };

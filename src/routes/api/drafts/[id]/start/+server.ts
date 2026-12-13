@@ -20,6 +20,11 @@ export const POST = async ({ params, locals }) => {
 	const [draft] = await db.select().from(drafts).where(eq(drafts.id, params.id));
 	if (!draft) return fail(404, 'Draft not found');
 	if (draft.createdBy !== locals.user.id) return fail(403, 'Only the creator can start this draft');
+	// Start is a one-way transition out of `waiting`: re-running it on a live or
+	// finished draft would desync D1 from the DO (rewrite participants from current
+	// presence, or flip a finished room back to `active`).
+	if (draft.status !== 'waiting')
+		return fail(409, `Draft cannot be started from status '${draft.status}'`);
 
 	const room = env.DRAFT_ROOM;
 	if (!room) return fail(503, 'Realtime unavailable');

@@ -76,8 +76,14 @@ export async function signInWithEmail(email: string, password: string) {
 // verification email. The Turnstile token rides the `x-captcha-response` header
 // the server's captcha plugin checks on `/sign-up/email`.
 export async function signUpWithEmail(email: string, password: string, captchaToken: string) {
+	// Never use the email as the display name: `name` is broadcast publicly
+	// (draft-room presence frames, the cube `author_name` snapshot), so an email
+	// here would be permanently published. A neutral default keeps the account
+	// valid — better-auth requires a non-empty `name` — until the user sets a
+	// real one in the profile editor.
+	const name = `Player-${crypto.randomUUID().slice(0, 8)}`;
 	const { data, error } = await authClient.signUp.email(
-		{ email, password, name: email },
+		{ email, password, name },
 		{ headers: { 'x-captcha-response': captchaToken } }
 	);
 	if (error) return { success: false, error };

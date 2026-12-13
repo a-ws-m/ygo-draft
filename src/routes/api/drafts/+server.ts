@@ -60,6 +60,10 @@ export const POST = async ({ request, locals }) => {
 		d.number_of_players > MAX_PLAYERS
 	)
 		return fail(400, `number_of_players must be 1..${MAX_PLAYERS}`);
+	// Only async drafts may be solo: a single-account draft is a legitimate async
+	// flow, but a non-async draft below 2 players isn't a real multiplayer draft.
+	if (d.draft_method !== 'asynchronous' && d.number_of_players < 2)
+		return fail(400, 'number_of_players must be at least 2 for non-asynchronous drafts');
 	for (const [name, value] of [
 		['pack_size', d.pack_size],
 		['number_of_piles', d.number_of_piles],
@@ -89,6 +93,15 @@ export const POST = async ({ request, locals }) => {
 					`${d.number_of_players} players needs at least number_of_players × pack_size × ` +
 					`ceil(drafted_deck_size / picks_per_pack) = ${required}`
 			);
+		// The cube rows must cover every slice, not just fit within `pool_size`:
+		// a short payload leaves the later slices empty, so those picks 403 forever
+		// and the draft can never reach `finished`.
+		if (cubeInput.length < required)
+			return fail(
+				400,
+				`cubes has ${cubeInput.length} entries: an asynchronous draft for ` +
+					`${d.number_of_players} players needs at least ${required}`
+			);
 	}
 	if (cubeInput.length === 0 || cubeInput.length > d.pool_size)
 		return fail(400, `cubes must contain 1..${d.pool_size} entries`);
@@ -99,10 +112,19 @@ export const POST = async ({ request, locals }) => {
 		if (!Number.isInteger(c.index)) return fail(400, 'Each cube needs an integer index');
 	}
 	const cubeIndexes = new Set<number>();
+	let minIndex = Infinity;
+	let maxIndex = -Infinity;
 	for (const c of cubeInput) {
 		if (cubeIndexes.has(c.index)) return fail(400, 'Cube indexes must be unique');
 		cubeIndexes.add(c.index);
+		if (c.index < minIndex) minIndex = c.index;
+		if (c.index > maxIndex) maxIndex = c.index;
 	}
+	// Async slices address the pool as a contiguous 0-based range (the client
+	// packSlice and the pick route both index directly), so a gap or offset would
+	// hand a participant the wrong cards.
+	if (d.draft_method === 'asynchronous' && (minIndex !== 0 || maxIndex !== cubeInput.length - 1))
+		return fail(400, 'Cube indexes must be a contiguous 0-based range');
 
 	const db = getDb();
 

@@ -177,6 +177,14 @@ pnpm exec wrangler deploy
 - **Email Sending.** Verification and email-change mail needs the sending domain onboarded: Compute → Email Service → Email Sending → **Onboard Domain**, which creates the `cf-bounce` MX/SPF/DKIM records plus `_dmarc`. Until then, mail does not flow. Any-recipient sending requires a paid Workers plan (the free plan can only send to verified destinations).
 - **WAF rate-limit rule (live).** `/api/cards` is throttled at the zone: 120 requests / 10 s per `ip.src` + `cf.colo.id`, blocking for 10 s. The zone's plan only permits 10-second periods and mitigations, so the rule caps a crude flood rather than acting as a fine-grained limiter — the in-code bounds (bisection capped at 20 probes/request, 10 s fetch timeouts, 24 h negative-cache) are the primary protection against tripping YGOProDeck's shared-egress ban. See `TODO.md` for the ruleset ids and how to change it.
 
+### Ops notes
+
+- **Display names are never emails.** Sign-up assigns a neutral `Player-<suffix>` name (see `signUpWithEmail` in `src/lib/stores/authStore.svelte.ts`); the user sets a real name/handle later in the profile editor. `name` is broadcast publicly (draft-room presence frames, the cube `author_name` snapshot), so it must never hold an address. If any `user` row ever has its `name` equal to its `email` (production has none — email sign-up isn't deployed yet), run this one-off, idempotent cleanup:
+
+  ```sql
+  UPDATE user SET name = 'Player' WHERE name = email AND is_anonymous = 0;
+  ```
+
 ## Repository skills
 
 Agent skills are vendored and gitignored (`.agents/`). Restore them from `skills-lock.json`:

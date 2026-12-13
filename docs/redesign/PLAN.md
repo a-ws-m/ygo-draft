@@ -342,3 +342,57 @@ nothing beyond a console app and a redirect URI.**
 **Estimated effort:** config + secrets + `LoginPrompt` buttons + the
 `emailVerified`/linking decisions + tests ≈ **1 day for Discord/GitHub**, plus
 ~0.5 day for Google once the domain is verified.
+
+## F9 — Review follow-ups (greenfield review, 2026-12-13)
+
+A greenfield review of the community/auth/queue surface. For social sign-ins see
+**F8** above.
+
+### Fixed in this round (not "shipped" until the integration gate passes)
+
+- **Email-as-display-name PII leak** — sign-up now generates a display name (the
+  email is no longer the handle); README carries the backfill SQL.
+- **`number_of_players >= 2`** enforced server-side for non-async drafts.
+- **Async "unfinishable draft" gap** — card rows must cover every slice with
+  contiguous indexes.
+- **`start` status guard** — a draft cannot be started twice / from a wrong state.
+- **Join race** — concurrent joins can no longer double-occupy a slot.
+- **GDPR sweep** rewritten single-pass.
+- **Presence conditional upsert.**
+- **`/api/cubes` list cache header.**
+- **Image-queue dead-letter path** (`worker/index.ts`) — see below.
+- **Verbose cube-upload logs removed** (`src/lib/utils/cubeProcessor.ts`).
+- **`preview_urls: false`** (`wrangler.jsonc`).
+
+### Deferred / open decisions
+
+- **Favourites: open to any signed-in session instead of verified-only** — a
+  private bookmark arguably shouldn't need email verification (the review
+  recommends opening it). Anonymous favourites would also need a line added to
+  the `onLinkAccount` migration.
+- **`POST /api/account/delete` performs no re-auth** — a stolen session can
+  delete the account outright.
+- **better-auth rate limiting is per-isolate in-memory on Workers** — effectively
+  per-isolate; password sign-in is not CAPTCHA'd.
+- **`POST /api/friends` is unrate-limited** — a verified account can spam pending
+  requests to enumerable handles.
+- **Publish quota is check-then-insert, no transaction** — D1 has none;
+  cosmetic overrun only.
+- **`GET /api/drafts/:id` returns `participants`/`created_by` user ids publicly**
+  — low exploitability, but ids are personal data; the client currently derives
+  its own player index from `participants`, so removing it is not free.
+- **Anonymous sessions can claim handles** — squatting.
+- **DO cleanup alarm fires only on _finish_** — an abandoned mid-draft snapshot
+  persists (KBs, effectively free); setting it at `start()` risks deleting a live
+  draft, so treat it as a design decision, not a one-liner.
+- **Derived `public_cube_cards(cube_id, card_id)` table** for card/archetype
+  search — build it when that search becomes a primary nav path, not before.
+
+### UX list (open)
+
+- **"My drafts" index** — an async draft is currently reachable only by its URL.
+- **"My cubes" view** — `mine=1` exists, no UI.
+- **Display-name prompt at sign-up.**
+- **Pending-friend-request badge** in the nav.
+- **Card-_name_ → cube search** — resolve names via `/api/cards/search`, feed the
+  ids to `cards=`.
