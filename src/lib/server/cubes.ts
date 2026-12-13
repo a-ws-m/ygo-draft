@@ -2,6 +2,13 @@ import { and, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { cards, publicCubes, type CubeCard } from '#lib/server/db/schema.ts';
 import type { Db } from '#lib/server/db/index.ts';
 import type { PublicCubeRow } from '#lib/api/types.ts';
+import { cardsHash, cubeAggregates, type CubeRangeAggregates } from '#lib/server/cube-hash.ts';
+
+// Re-export the pure content-hash/aggregate helpers so existing importers of
+// this module keep working; the implementations live in `cube-hash.ts` (no DB
+// import) so the seed script can reuse them from plain Node.
+export { cardsHash, cubeAggregates };
+export type { CubeRangeAggregates };
 
 type PublicCubeSelect = typeof publicCubes.$inferSelect;
 
@@ -104,21 +111,6 @@ export async function listPublicCubeUrls(
 // ── Content hash, range aggregates, duplicate detection, search (F5-7) ───────
 
 /**
- * Deterministic content hash of a cube's card list: sha-256 hex over the
- * `card_id:custom_rarity` line of **every** entry, sorted. Order and `index`
- * are deliberately excluded, so two cubes with the same cards + rarities hash
- * equal (that is the point of the duplicate check). Backs `cards_hash`.
- */
-export async function cardsHash(cubeCards: CubeCard[]): Promise<string> {
-	const canonical = cubeCards
-		.map((c) => `${c.card_id}:${c.custom_rarity ?? ''}`)
-		.sort()
-		.join('\n');
-	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical));
-	return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-/**
  * Fetch each card's TCG release date for the distinct ids given, chunked to
  * D1's 100-param cap. The map's keys are exactly the ids that exist in `cards`,
  * so callers reuse it for the existence check. `tcg_date` lives at
@@ -141,48 +133,6 @@ export async function fetchCardTcgDates(
 		for (const r of rows) out.set(r.id, r.tcgDate ?? null);
 	}
 	return out;
-}
-
-export interface CubeRangeAggregates {
-	cardIdMin: number;
-	cardIdMax: number;
-	tcgDateMin: string | null;
-	tcgDateMax: string | null;
-}
-
-/**
- * Range aggregates for the indexed search filters (PLAN F5-7). `card_id_min/max`
- * span the cube's card ids. `tcg_date_min/max` span the cards' release dates, and
- * are **both `null` when any card lacks a `tcg_date`** — a cube with an
- * OCG-only/unreleased card can't prove "all cards in range", so it is excluded
- * from date-range filters. ISO `YYYY-MM-DD` strings compare chronologically.
- */
-export function cubeAggregates(
-	cubeCards: CubeCard[],
-	tcgDates: Map<number, string | null>
-): CubeRangeAggregates {
-	let cardIdMin = Infinity;
-	let cardIdMax = -Infinity;
-	let tcgDateMin: string | null = null;
-	let tcgDateMax: string | null = null;
-	let allDated = true;
-	for (const c of cubeCards) {
-		cardIdMin = Math.min(cardIdMin, c.card_id);
-		cardIdMax = Math.max(cardIdMax, c.card_id);
-		const date = tcgDates.get(c.card_id);
-		if (!date) {
-			allDated = false;
-			continue;
-		}
-		if (tcgDateMin === null || date < tcgDateMin) tcgDateMin = date;
-		if (tcgDateMax === null || date > tcgDateMax) tcgDateMax = date;
-	}
-	return {
-		cardIdMin,
-		cardIdMax,
-		tcgDateMin: allDated ? tcgDateMin : null,
-		tcgDateMax: allDated ? tcgDateMax : null
-	};
 }
 
 /** A published+public cube with the same content hash, if any. */

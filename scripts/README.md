@@ -1,4 +1,4 @@
-# Card image scripts
+# Scripts
 
 Run directly with `node` (no package/workspace needed).
 
@@ -27,3 +27,27 @@ node scripts/upload-images.mjs --dry-run                                  # plan
 node scripts/upload-images.mjs                                            # real upload
 node scripts/upload-images.mjs --selfcheck                                # SigV4 vector
 ```
+
+## `seed-public-cubes.mjs` — built-in cubes → the public library
+
+Publishes the two built-in cubes (`goat-cube`, `generic-cube-magnum-opus`) as
+**featured public** rows in `public_cubes`, so `/cubes` lists them and
+`/create?cube=<id>` can draft them. This replaced the in-form "Select Pre-made
+cube" picker, which is now a link to `/cubes`.
+
+It parses `static/*.csv` (UTF-8 BOM, CR-only line endings, no header row), computes
+the same `cards_hash` the app's duplicate check uses (shared via
+`src/lib/server/cube-hash.ts`), and reads each card's `tcg_date` from **local** D1.
+
+It writes one idempotent SQL file and prints the command to apply it:
+
+```bash
+node scripts/seed-public-cubes.mjs                                        # generate the SQL
+pnpm exec wrangler d1 execute ygo-draft --local  --file scripts/seed-public-cubes.sql
+pnpm exec wrangler d1 execute ygo-draft --remote --file scripts/seed-public-cubes.sql
+```
+
+The generated `scripts/seed-public-cubes.sql` is **gitignored** — regenerate it
+rather than committing it. Both cubes contain card `4031928`, which has no
+`tcg_date`, so their `tcg_date_min/max` are `NULL` and they are excluded from the
+date-range filters; that is the documented rule for a cube holding any undated card.
