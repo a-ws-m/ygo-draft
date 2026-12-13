@@ -426,10 +426,11 @@ A greenfield review of the community/auth/queue surface. For social sign-ins see
   draft, so treat it as a design decision, not a one-liner.
 - **Derived `public_cube_cards(cube_id, card_id)` table** for card/archetype
   search — build it when that search becomes a primary nav path, not before.
-- **~2,361 pre-existing anonymous rows now carry `Anonymous-<uuid>` names** — the
-  migration had to make `user.name` unique. Harmless (anonymous accounts cannot
-  publish, so the only exposure is a draft-room presence name) but ugly; a one-off
-  rename through the card-name generator would tidy them.
+- **Local dev D1 only: ~2,361 anonymous rows carry `Anonymous-<uuid>` names** —
+  the migration had to make `user.name` unique. Harmless (anonymous accounts
+  cannot publish, so the only exposure is a draft-room presence name) and
+  irrelevant to production, where the de-duplication matched **0 rows** (2 users
+  total); a one-off rename through the card-name generator would tidy the dev DB.
 
 ### UX list (open)
 
