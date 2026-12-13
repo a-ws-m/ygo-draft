@@ -8,6 +8,7 @@ import {
 	CUBE_SORTS,
 	CUBE_WINDOWS,
 	containsAllCardsSql,
+	findCubeByName,
 	hasArchetypeSql,
 	launchCountSql,
 	prepareCubeContent,
@@ -77,6 +78,12 @@ export const POST = async ({ request, locals }) => {
 			{ status: 409 }
 		);
 
+	// Names are unique (partial index `public_cubes_name_unique`), checked after
+	// the content-duplicate above so a verbatim republish still gets the more
+	// useful identical-cube message. A clash is a 409, not a 500.
+	const nameTaken = await findCubeByName(db, name);
+	if (nameTaken) return fail(409, 'That cube name is already taken');
+
 	// Per-account quota: total published cap, then the daily publish rate.
 	const [total] = await db
 		.select({ n: sql<number>`count(*)` })
@@ -100,16 +107,24 @@ export const POST = async ({ request, locals }) => {
 		return fail(429, `Daily publish limit reached (${MAX_PUBLISHED_PER_DAY}/day)`);
 
 	const id = crypto.randomUUID();
-	await db.insert(publicCubes).values({
-		id,
-		name,
-		description,
-		authorId: locals.user.id,
-		authorName: locals.user.name, // snapshot at publish
-		visibility,
-		status: 'published',
-		...prepared.content
-	});
+	try {
+		await db.insert(publicCubes).values({
+			id,
+			name,
+			description,
+			authorId: locals.user.id,
+			authorName: locals.user.name, // snapshot at publish
+			visibility,
+			status: 'published',
+			...prepared.content
+		});
+	} catch (e) {
+		// The name check above has no transaction on D1, so a concurrent publish of
+		// the same name can race past it and trip the unique index — surface that
+		// as the same 409, not a 500.
+		if (String(e).includes('UNIQUE')) return fail(409, 'That cube name is already taken');
+		throw e;
+	}
 
 	return Response.json({ id }, { status: 201 });
 };

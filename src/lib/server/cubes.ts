@@ -154,6 +154,32 @@ export async function findDuplicateCube(
 	return row ?? null;
 }
 
+/**
+ * A non-`removed` cube already holding this name, if any. Cube names are unique
+ * across the whole library (partial index `public_cubes_name_unique`, which
+ * excludes soft-deleted rows, so a removed cube frees its name). `excludeId`
+ * ignores the cube being edited. Exact/case-sensitive, mirroring the user
+ * display-name check.
+ */
+export async function findCubeByName(
+	db: Db,
+	name: string,
+	excludeId?: string
+): Promise<{ id: string; name: string } | null> {
+	const [row] = await db
+		.select({ id: publicCubes.id, name: publicCubes.name })
+		.from(publicCubes)
+		.where(
+			and(
+				eq(publicCubes.name, name),
+				ne(publicCubes.status, 'removed'),
+				excludeId ? ne(publicCubes.id, excludeId) : undefined
+			)
+		)
+		.limit(1);
+	return row ?? null;
+}
+
 /** Validate a raw card list exactly as publish requires (no existence check). */
 function parseCubeCards(input: unknown): { cards: CubeCard[] } | { error: string } {
 	if (!Array.isArray(input) || input.length === 0)

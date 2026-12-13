@@ -315,6 +315,65 @@ async function main() {
 	assert.equal(dupAllowed.res.status, 201, `allowDuplicate -> 201 (got ${dupAllowed.res.status})`);
 	console.log('PASS  duplicate: identical publish 409 with existingCube, allowDuplicate 201');
 
+	// ── 2b. Cube name uniqueness ────────────────────────────────────────────
+	// A different cube (different content) under an existing name is a 409, and
+	// not a content-duplicate response (no `existingCube`). Soft-deleting the
+	// holder frees the name (the unique index excludes `status = 'removed'`).
+	const nameOne = await publish(author3.cookie, {
+		name: `Name Clash ${RUN}`,
+		visibility: 'public',
+		cards: [
+			{ card_id: C1, index: 0 },
+			{ card_id: C3, index: 1 }
+		]
+	});
+	assert.equal(nameOne.res.status, 201, `publish name holder -> 201 (got ${nameOne.res.status})`);
+	const nameClash = await publish(author3.cookie, {
+		name: `Name Clash ${RUN}`,
+		visibility: 'public',
+		cards: [{ card_id: C2, index: 0 }] // different content, same name
+	});
+	assert.equal(
+		nameClash.res.status,
+		409,
+		`same name, new content -> 409 (got ${nameClash.res.status})`
+	);
+	assert.equal(
+		nameClash.body?.error,
+		'That cube name is already taken',
+		'name clash carries the name-taken message'
+	);
+	assert(!nameClash.body?.existingCube, 'name clash is not a content-duplicate response');
+
+	// Renaming another cube onto a taken name is the same 409.
+	const renameClash = await http(`/api/cubes/${cubeA.body.id}`, {
+		method: 'PATCH',
+		cookie: authorMain.cookie,
+		body: pretty({ name: `Name Clash ${RUN}` })
+	});
+	assert.equal(
+		renameClash.res.status,
+		409,
+		`rename onto a taken name -> 409 (got ${renameClash.res.status})`
+	);
+
+	const delNameHolder = await http(`/api/cubes/${nameOne.body.id}`, {
+		method: 'DELETE',
+		cookie: author3.cookie
+	});
+	assert.equal(delNameHolder.res.status, 200, 'delete the name holder -> 200');
+	const nameReuse = await publish(author3.cookie, {
+		name: `Name Clash ${RUN}`,
+		visibility: 'public',
+		cards: [{ card_id: C2, index: 0 }]
+	});
+	assert.equal(
+		nameReuse.res.status,
+		201,
+		`removed cube frees its name -> 201 (got ${nameReuse.res.status})`
+	);
+	console.log('PASS  name uniqueness: taken name 409, removed cube frees its name');
+
 	// ── 3. Card-list update ─────────────────────────────────────────────────
 	const newCards = [
 		{ card_id: C1, index: 0 },

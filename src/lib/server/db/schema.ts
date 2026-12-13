@@ -161,7 +161,13 @@ export const publicCubes = sqliteTable(
 		index('public_cubes_author_idx').on(t.authorId, t.createdAt),
 		index('public_cubes_cards_hash_idx').on(t.cardsHash),
 		index('public_cubes_card_id_range_idx').on(t.cardIdMin, t.cardIdMax),
-		index('public_cubes_tcg_date_range_idx').on(t.tcgDateMin, t.tcgDateMax)
+		index('public_cubes_tcg_date_range_idx').on(t.tcgDateMin, t.tcgDateMax),
+		// Names are unique across the whole library (public + unlisted), like user
+		// display names. `where` makes it partial: a soft-deleted (`removed`) cube
+		// frees its name, and there is no restore UI to reclaim it otherwise.
+		uniqueIndex('public_cubes_name_unique')
+			.on(t.name)
+			.where(sql`${t.status} <> 'removed'`)
 	]
 );
 

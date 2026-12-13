@@ -4,6 +4,7 @@ import { cubeFavourites, cubeUpvotes, publicCubes } from '#lib/server/db/schema.
 import { fail } from '#lib/server/api.ts';
 import { isDisplayNameAllowed } from '#lib/server/profanity.ts';
 import {
+	findCubeByName,
 	launchCountSql,
 	prepareCubeContent,
 	toPublicCube,
@@ -129,7 +130,22 @@ export const PATCH = async ({ params, request, locals }) => {
 	}
 	if (!touched) return fail(400, 'No cube fields to update');
 
-	await db.update(publicCubes).set(set).where(eq(publicCubes.id, params.id));
+	// Names are unique (partial index `public_cubes_name_unique`). Checked after
+	// the card-list block so a card-list PATCH that also duplicates content still
+	// gets the more useful identical-cube message first; a name clash is a 409.
+	if (set.name !== undefined && set.name !== cube.name) {
+		const nameTaken = await findCubeByName(db, set.name, params.id);
+		if (nameTaken) return fail(409, 'That cube name is already taken');
+	}
+
+	try {
+		await db.update(publicCubes).set(set).where(eq(publicCubes.id, params.id));
+	} catch (e) {
+		// The name check above has no transaction on D1, so a concurrent rename can
+		// race past it and trip the unique index — same 409, not a 500.
+		if (String(e).includes('UNIQUE')) return fail(409, 'That cube name is already taken');
+		throw e;
+	}
 
 	const [updated] = await db
 		.select({
