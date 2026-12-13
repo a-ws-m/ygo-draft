@@ -54,6 +54,16 @@
 
 **Not copied from the sample app.** Discord's Cloudflare sample (`discord/cloudflare-sample-app`) is a reference for the _verification pattern_, not code to vendor: it is interactions-only and completely stateless, registers commands offline, and demonstrates neither deferred responses nor components nor rate-limit handling — all of which we need.
 
+### Cost and Cloudflare plan coverage
+
+The bot adds **no new primitive**: it reuses the Worker, D1, the Durable Objects, R2 and the existing cron triggers. Nothing new to pay for, nothing new to schedule.
+
+- An interaction costs a signature verify (sub-millisecond), a JSON parse, a D1 lookup, occasionally a room RPC, and one Discord REST call — roughly **5–20 ms CPU and 2–4 subrequests**, against a Paid-plan default of 30 s CPU (5 min max) and 10,000 subrequests. Comfortable by orders of magnitude.
+- Limits that matter: 128 MB per isolate, **6 simultaneous outbound connections**, 64 MiB bundle, 1 s startup, 128 env vars (we add two secrets). The Free plan's 10 ms CPU would be tight for anything extra; the paid plan already in use has enormous headroom.
+- **No cron and no queue** are added — existing triggers and the image queue are untouched, and the per-channel binding table is tiny.
+- What _would_ strain a plan, and is therefore deliberately not built: per-interaction image compositing in the Worker (WASM rasterising against a 128 MB isolate, billed in CPU-ms on every pick) — hotlink galleries instead; fetching tens of card images inside one invocation (subrequests — the Discord client fetches gallery URLs itself); and holding many outbound connections open while waiting for headers (so batch Discord calls).
+- **Scaling:** 10 guilds and 100 guilds look the same, because there is no gateway. The bot is stateless per interaction.
+
 ---
 
 ## 4. Identity — no `/link` command, no new table
