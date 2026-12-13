@@ -25,12 +25,14 @@
 </script>
 
 <!-- Accessible segmented control: hidden radios + `bind:group`, the same house
-     recipe RarityDistribution and ThemeChanger already use. -->
+     recipe RarityDistribution and ThemeChanger already use.
+     `inline-flex` alone is not enough: a flex-col/grid parent stretches its
+     children by default, so the control needs an explicit `w-fit` width. -->
 <div
 	role="radiogroup"
 	aria-label={label}
 	class={[
-		'rounded-card border-ink bg-surface-container p-gutter-xs gap-gutter-xs inline-flex flex-wrap items-center border-2',
+		'rounded-card border-ink bg-surface-container p-gutter-xs gap-gutter-xs inline-flex w-fit flex-wrap items-center border-2',
 		className
 	]}
 	{...rest}

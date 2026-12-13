@@ -13,12 +13,21 @@
 		filteredCube = [],
 		clickable = false,
 		onCardClick = () => {},
-		selectedCardIndices = []
+		selectedCardIndices = [],
+		// Opt-in: report the active slide's card (null when empty). Absent → no
+		// reporting, so every other consumer is unchanged.
+		onActiveCardChange = undefined,
+		// Opt-in: a refresh that keeps the same card ids (e.g. a quantity edit)
+		// stays on the current slide instead of snapping back to the first. Off
+		// by default, so the identity-based reset stays the norm.
+		preserveActiveOnContentChange = false
 	}: {
 		filteredCube: any[];
 		clickable?: boolean;
 		onCardClick?: (card: any) => void;
 		selectedCardIndices?: number[];
+		onActiveCardChange?: (card: any | null) => void;
+		preserveActiveOnContentChange?: boolean;
 	} = $props();
 
 	// Reactive state
@@ -30,6 +39,9 @@
 	// change) resets the carousel to the first slide.
 	let previousFirst: any = null;
 	let previousLength = -1;
+	// Ids of the last handed-in set, used only when `preserveActiveOnContentChange`
+	// is on: same ids = a content refresh, not a new set.
+	let previousIds = '';
 
 	// Function to check if a card is selected
 	function isCardSelected(card: any, index: number) {
@@ -61,12 +73,32 @@
 		swiperInstance.virtual.cache = {};
 		swiperInstance.virtual.update(true);
 
+		// `preserveActiveOnContentChange`: a set that keeps the same card ids is a
+		// content refresh (a quantity edit), so hold the current slide. Any other
+		// change — paging, filtering, add/remove — still returns to slide 0.
+		let shouldReset: boolean;
+		if (preserveActiveOnContentChange) {
+			const ids = slides.map((card) => card?.id).join(',');
+			shouldReset = ids !== previousIds;
+			previousIds = ids;
+		} else {
+			shouldReset = setChanged;
+		}
+
 		// untrack: reading activeCardIndex reactively would re-render the slides
 		// on every swipe (slideChange writes it).
-		if (setChanged || untrack(() => activeCardIndex) >= slides.length) {
+		if (shouldReset || untrack(() => activeCardIndex) >= slides.length) {
 			activeCardIndex = slides.length > 0 ? 0 : -1;
 			swiperInstance.slideTo(0, 0);
 		}
+	});
+
+	// Opt-in: hand the active slide's card to a listener (CardList's editing
+	// panel). Reads only the reactive bits; the callback is untracked so passing
+	// it does not re-run this on unrelated renders. No-op when it is absent.
+	$effect(() => {
+		const card = filteredCube[activeCardIndex] ?? null;
+		untrack(() => onActiveCardChange?.(card));
 	});
 
 	// Initialize Swiper when component is mounted

@@ -52,9 +52,9 @@ async function guardNetwork(context: BrowserContext) {
 	});
 }
 
-/** Upload the CSV into the create page's draft form, then publish it as a new cube. */
+/** Upload the CSV into the landing page's draft form, then publish it as a new cube. */
 async function publishViaEditor(page: Page, name: string) {
-	await page.goto('/create');
+	await page.goto('/');
 	await expect(page.getByTestId('nav-my')).toBeVisible(); // hydrated + session loaded
 	await page.locator('#cube-file').setInputFiles(FIXTURE);
 	await expect(page.getByTestId('cube-publish')).toBeVisible({ timeout: 20_000 });
@@ -169,8 +169,8 @@ test('anonymous sessions may favourite; visitors without a session get the expla
 	).toBeVisible();
 	await expect(page.getByTestId('cubes-favourites')).toBeVisible();
 
-	// Create page: with a cube loaded, the publish action explains instead of offering the form.
-	await page.goto('/create');
+	// Landing page: with a cube loaded, the publish action explains instead of offering the form.
+	await page.goto('/');
 	await expect(page.getByTestId('nav-my')).toBeVisible();
 	await page.locator('#cube-file').setInputFiles(FIXTURE);
 	await expect(
@@ -230,7 +230,7 @@ test('a verified user upvotes, favourites, and launches a draft from the detail 
 	await expect(favourite).toHaveAttribute('aria-pressed', 'true');
 
 	await page.getByTestId('cube-draft-cta').click();
-	await expect(page).toHaveURL(new RegExp(`/create\\?cube=${id}$`));
+	await expect(page).toHaveURL(new RegExp(`\\?cube=${id}$`));
 	await expect(page.getByTestId('cube-source-notice')).toContainText('E2E Browser Detail');
 	await ctx.close();
 });

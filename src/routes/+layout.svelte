@@ -13,7 +13,6 @@
 	import 'tippy.js/animations/shift-away.css';
 	import ThemeChanger from '#lib/components/ThemeChanger.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
-	import ProfileEditor from '#lib/components/ProfileEditor.svelte';
 	import { initDarkMode } from '#lib/utils/theme.svelte.ts';
 	import { initChunkReloadRecovery } from '#lib/utils/chunk-reload.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
@@ -25,7 +24,6 @@
 
 	let { children } = $props();
 	let showPrivacyPolicy = $state(false);
-	let showProfileEditor = $state(false);
 	// Set when the user closes the "new version" notice; the notice also needs
 	// `updated.current` (a reactive SvelteKit value) to be true.
 	let updateDismissed = $state(false);
@@ -73,7 +71,7 @@
 		'gap-gutter-xs rounded-base text-on-surface hover:bg-surface-container focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none inline-flex h-8 shrink-0 items-center px-gutter-sm font-body text-label-sm font-semibold transition-colors duration-100 ease-state-change';
 	const ghostIconLink =
 		'rounded-base text-on-surface hover:bg-surface-container focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none inline-flex h-8 w-8 shrink-0 items-center justify-center transition-colors duration-100 ease-state-change';
-	// The profile chip: avatar + display name, opens the profile editor.
+	// The profile chip: avatar + display name, links to the account page.
 	const profileChip =
 		'gap-gutter-xs rounded-base border-ink bg-surface-lowest text-on-surface hover:bg-surface-container shadow-ink-sm focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none motion-safe:active:translate-x-px motion-safe:active:translate-y-px inline-flex h-8 max-w-44 cursor-pointer items-center border-2 pl-gutter-xs pr-gutter-sm font-body text-label-sm font-semibold transition-[color,background-color,border-color,transform] duration-100 ease-state-change';
 
@@ -118,12 +116,9 @@
 					<span class="hidden md:block">YGO Draft</span>
 				</a>
 				<div class="gap-gutter-sm flex items-center">
-					<!-- Profile chip: avatar + display name → opens the profile editor -->
-					<button
-						onclick={() => (showProfileEditor = true)}
-						class={profileChip}
-						aria-label="Edit profile"
-					>
+					<!-- Profile chip: avatar + display name → the account page
+					     (profile editing, email verification, sign out). -->
+					<a href="/my" class={profileChip} data-testid="nav-my">
 						<Avatar
 							cardId={profileUser?.pfp_card_id ?? null}
 							crop={profileUser?.pfp_crop}
@@ -131,12 +126,6 @@
 							size={22}
 						/>
 						<span class="truncate">{profileLabel}</span>
-					</button>
-
-					<!-- Friends / account hub -->
-					<a href="/my" class={ghostLink} data-testid="nav-my">
-						<span aria-hidden="true"><Icon name="users" size="16" /></span>
-						Friends
 					</a>
 
 					<!-- Privacy Policy - always visible -->
@@ -156,12 +145,6 @@
 								<a href="/cubes" class={menuItem} data-testid="nav-cubes-mobile">
 									<span aria-hidden="true"><Icon name="grid" size="16" /></span>
 									Browse cubes
-								</a>
-							</li>
-							<li role="menuitem">
-								<a href="/create" class={menuItem} data-testid="nav-create-mobile">
-									<span aria-hidden="true"><Icon name="package" size="16" /></span>
-									Create a cube
 								</a>
 							</li>
 							<li role="menuitem">
@@ -195,10 +178,6 @@
 						<a href="/cubes" class={ghostLink} data-testid="nav-cubes">
 							<span aria-hidden="true"><Icon name="grid" size="16" /></span>
 							Browse cubes
-						</a>
-						<a href="/create" class={ghostLink} data-testid="nav-create">
-							<span aria-hidden="true"><Icon name="package" size="16" /></span>
-							Create a cube
 						</a>
 						<a href="https://github.com/a-ws-m/ygo-draft/issues" target="_blank" class={ghostLink}>
 							<span aria-hidden="true"><Icon name="alert-circle" size="16" /></span>
@@ -237,17 +216,12 @@
 	</main>
 
 	<!-- Public footer: always rendered (never auth-gated) so the prerendered
-	     HTML carries crawlable internal links to the guides and /create. -->
+	     HTML carries crawlable internal links to the guides and the cube pages. -->
 	<SiteFooter />
 
 	<!-- Privacy Policy Modal -->
 	{#if showPrivacyPolicy}
 		<PrivacyPolicyModal onClose={togglePrivacyPolicy} />
-	{/if}
-
-	<!-- Profile editor Modal -->
-	{#if showProfileEditor}
-		<ProfileEditor onClose={() => (showProfileEditor = false)} />
 	{/if}
 
 	<!-- A deploy happened while this tab was open. Offer a refresh — never force

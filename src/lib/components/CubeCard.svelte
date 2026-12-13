@@ -100,7 +100,7 @@
 		<Pill variant="muted">{created}</Pill>
 	</div>
 
-	<a href="/create?cube={cube.id}" class={draftCta} data-testid="cube-draft-this">
+	<a href="/?cube={cube.id}" class={draftCta} data-testid="cube-draft-this">
 		<Icon name="play-circle" size="1em" />
 		Draft this cube
 	</a>

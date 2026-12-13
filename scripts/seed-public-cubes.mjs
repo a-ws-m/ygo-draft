@@ -1,8 +1,8 @@
 /**
  * Generate the SQL that seeds the two built-in cubes as **featured public**
- * rows in `public_cubes`, so `/cubes` lists them and `/create?cube=<id>` can
+ * rows in `public_cubes`, so `/cubes` lists them and `/?cube=<id>` can
  * draft them. The in-form "Select Pre-made cube" picker is retired — the button
- * on `/create` now links to `/cubes`, and these two rows are what it lists.
+ * on `/` now links to `/cubes`, and these two rows are what it lists.
  *
  * Plain Node ESM — imports the pure `cardsHash`/`cubeAggregates` from
  * `src/lib/server/cube-hash.ts` (no DB import there) so the stored `cards_hash`

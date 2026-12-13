@@ -21,8 +21,8 @@
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import { focusRing, stateChange } from '#lib/ui/shared.ts';
 
-	// Optional so the form can be embedded where there is nothing to preview
-	// (e.g. the public /create page); the hero page still passes its handler.
+	// Optional so the form can be embedded where there is nothing to preview;
+	// the landing page passes its handler and preview.
 	// `sourceCubeId` carries the published cube the draft launches from, if any;
 	// `initialCube` is that cube's cards, hydrated by the page that owns the URL.
 	let {

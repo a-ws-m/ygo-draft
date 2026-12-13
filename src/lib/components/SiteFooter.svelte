@@ -22,7 +22,7 @@
 			<ul class="gap-gutter-xs flex list-none flex-col">
 				<li><a href="/" class={linkClass}>Home</a></li>
 				<li><a href="/cubes" class={linkClass}>Browse cubes</a></li>
-				<li><a href="/create" class={linkClass}>Create a draft</a></li>
+				<li><a href="/" class={linkClass}>Create a draft</a></li>
 				<li><a href="/guides" class={linkClass}>Draft guides</a></li>
 			</ul>
 		</nav>

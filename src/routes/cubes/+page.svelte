@@ -360,8 +360,8 @@
 					<p class="font-body text-body-md text-on-surface-variant">
 						<a href="/builder" class="text-[var(--primary)] underline">Build a cube</a> in the
 						builder, or
-						<a href="/create" class="text-[var(--primary)] underline">upload a cube file</a> and publish
-						it to the public library.
+						<a href="/" class="text-[var(--primary)] underline">upload a cube file</a> and publish it
+						to the public library.
 					</p>
 				</Card>
 			{:else}

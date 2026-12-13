@@ -14,6 +14,7 @@
 	import Select from '#lib/ui/Select.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
+	import Pill from '#lib/ui/Pill.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
@@ -34,8 +35,8 @@
 		// keeps every placement on the lazy default.
 		eagerCount = 0,
 		onSelectionConfirm = () => {},
-		// Opt-in per-card controls in the tile view (the builder's quantity
-		// editor). Passing nothing keeps the tile grid byte-identical.
+		// Opt-in per-card controls (the builder's quantity editor). Rendered in all
+		// three views; passing nothing keeps each view exactly as before.
 		cardActions = undefined
 	}: {
 		cube: any[];
@@ -49,7 +50,7 @@
 		selectMultiple?: number;
 		eagerCount?: number;
 		onSelectionConfirm?: (selectedIndices: number[]) => void;
-		cardActions?: Snippet<[{ card: any; index: number }]>;
+		cardActions?: Snippet<[{ card: any }]>;
 	} = $props();
 
 	// Reactive state
@@ -405,6 +406,16 @@
 		void matchDescription;
 		page = 1;
 	});
+
+	// ── Carousel controls ─────────────────────────────────────────────────────
+	// Swiper renders each slide as an HTML string, so the per-card snippet cannot
+	// go inside one. The active slide's controls ride in a panel beneath the
+	// carousel instead, fed by `CardCarousel`'s own active-card callback.
+	let carouselActiveCard = $state<any>(null);
+
+	function onCarouselActiveChange(card: any | null) {
+		carouselActiveCard = card;
+	}
 </script>
 
 <div class="gap-gutter-md relative flex flex-col">
@@ -432,9 +443,20 @@
 					{/if}
 				</div>
 			{:else}
-				<p class="font-body text-title-md text-on-surface">
-					Total Cards: {totalCards}
-				</p>
+				<div class="gap-gutter-sm flex flex-wrap items-center">
+					<Pill variant="primary" data-testid={cardActions ? 'builder-count' : undefined}>
+						{totalCards}
+						{totalCards === 1 ? 'card' : 'cards'}
+					</Pill>
+					<!-- Second pill only when copies make the unique count differ, so a
+					     one-copy-per-card pool (drafts, the cube pages) shows a single number. -->
+					{#if filteredIndices.length !== totalCards}
+						<Pill variant="muted">
+							{filteredIndices.length}
+							unique
+						</Pill>
+					{/if}
+				</div>
 			{/if}
 
 			{#if showYdkDownload}
@@ -599,7 +621,16 @@
 						clickable={selectMultiple > 0 || clickable}
 						onCardClick={handleCardClick}
 						{selectedCardIndices}
+						onActiveCardChange={cardActions ? onCarouselActiveChange : undefined}
+						preserveActiveOnContentChange={!!cardActions}
 					/>
+					<!-- Swiper renders each slide as an HTML string, so the controls ride
+					     in a panel for the ACTIVE slide instead of inside it. -->
+					{#if cardActions && carouselActiveCard}
+						<div class="mt-gutter-sm flex justify-center">
+							{@render cardActions({ card: carouselActiveCard })}
+						</div>
+					{/if}
 				{/await}
 			{:else if viewMode === 'tile'}
 				<div
@@ -662,7 +693,7 @@
 							<!-- Card Name and Quantity -->
 							<p class="mt-gutter-xs font-body text-body-md text-center">{card.name}</p>
 							{#if cardActions}
-								{@render cardActions({ card, index })}
+								{@render cardActions({ card })}
 							{:else if card.quantity && card.quantity > 1}
 								<Badge variant="neutral" size="sm" class="mt-gutter-xs">x{card.quantity}</Badge>
 							{/if}
@@ -683,6 +714,7 @@
 								disableSelect={selectedCardIndices.length >= selectMultiple &&
 									!isCardSelected(card)}
 								onSelect={() => handleCardClick(card)}
+								actions={cardActions}
 							/>
 						</div>
 					{/each}

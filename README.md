@@ -113,28 +113,27 @@ The app reads card art from the public R2 domain, so without uploaded images it 
 
 - **`/cubes`** browses cubes published to the public library. Sort by **upvotes**, **uses** or **recent**, each with a **7d / 30d / all** time window (default: upvotes, 30d). Search by **name/description**, by **cards** (cubes containing all of them), and by **archetype**, plus **card-id** and **card-release-date** ranges. Sort/window/search are client-side state, so the canonical `/cubes` URL stays clean.
 - **`/cubes/[id]`** shows a cube's detail and full card list, with upvote, favourite and "draft this cube" controls.
-- **Publishing.** Build or edit a cube with the editor on **`/create`** or from the browse cards, then publish it as `public` or `unlisted` (default `unlisted`). Publishing requires a verified account and is subject to a **per-account quota** (≤ 20 published, and ≤ 3 in any 24 h).
+- **Publishing.** Build or edit a cube with the editor on **`/`** (or the `/builder`), or from the browse cards, then publish it as `public` or `unlisted` (default `unlisted`). Publishing requires a verified account and is subject to a **per-account quota** (≤ 20 published, and ≤ 3 in any 24 h).
 - **Duplicate warning.** Publishing (or saving a card list) that is byte-for-byte identical to an existing published public cube returns `409` with `existingCube`; the UI links to the existing cube and offers **"publish anyway"** (`allowDuplicate`).
 - **Upvotes** are one per verified account per cube. **Favourites** are private to the account (no public count).
 - **Uses** ("rooms launched") count a cube only on a **finished** draft, and only when it looks like a real multi-account draft: **≥ 2 distinct non-anonymous participants**, and at most **3 counted launches per user per cube per day**. Abandoned or single-account self-play drafts never count. Counting is analytics-only and never blocks the draft.
 
 ## Routes
 
-| Route            | What it is                                                                    |
-| ---------------- | ----------------------------------------------------------------------------- |
-| `/`              | Landing: hero + draft-method info, the create-a-draft form and cube preview   |
-| `/create`        | Cube creator / publisher (and draft setup)                                    |
-| `/cubes`         | Public cube library browser (sort, search, range filters)                     |
-| `/cubes/[id]`    | Public cube detail + card list                                                |
-| `/guides`        | Index of the four draft-method guides                                         |
-| `/guides/[slug]` | One guide per method: `winston`, `rochester`, `grid`, `asynchronous`          |
-| `/my`            | Account page: friends, requests and who's online                              |
-| `/draft`         | Live draft room                                                               |
-| `/async-draft`   | Asynchronous draft room                                                       |
-| `/sitemap.xml`   | Dynamic, DB-backed sitemap (static routes + published cubes, edge-cached 1 h) |
-| `/robots.txt`    | Static robots file (disallows `/api/`, points at the sitemap)                 |
+| Route            | What it is                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `/`              | Landing + cube creator/publisher: hero, draft-method info, the create-a-draft form, cube preview and publish panel |
+| `/cubes`         | Public cube library browser (sort, search, range filters)                                                          |
+| `/cubes/[id]`    | Public cube detail + card list                                                                                     |
+| `/guides`        | Index of the four draft-method guides                                                                              |
+| `/guides/[slug]` | One guide per method: `winston`, `rochester`, `grid`, `asynchronous`                                               |
+| `/my`            | Account page: friends, requests and who's online                                                                   |
+| `/draft`         | Live draft room                                                                                                    |
+| `/async-draft`   | Asynchronous draft room                                                                                            |
+| `/sitemap.xml`   | Dynamic, DB-backed sitemap (static routes + published cubes, edge-cached 1 h)                                      |
+| `/robots.txt`    | Static robots file (disallows `/api/`, points at the sitemap)                                                      |
 
-The landing, `/create`, `/guides`, `/guides/*`, `/draft` and `/async-draft` are prerendered; `/cubes`, `/cubes/[id]`, `/my` and `/sitemap.xml` are server-rendered on request (`prerender = false`) so they can read D1.
+The landing, `/guides`, `/guides/*`, `/draft` and `/async-draft` are prerendered; `/cubes`, `/cubes/[id]`, `/my` and `/sitemap.xml` are server-rendered on request (`prerender = false`) so they can read D1. `/create` is retired and 308-redirects to `/`.
 
 ## Testing
 

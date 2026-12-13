@@ -2,6 +2,7 @@
 	import CardDetails from '#lib/components/CardDetails.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
+	import type { Snippet } from 'svelte';
 
 	// Props using $props rune
 	const {
@@ -11,7 +12,10 @@
 		onSelect = () => {},
 		isSelected = false,
 		enableMultiSelect = false,
-		disableSelect = false
+		disableSelect = false,
+		// Opt-in per-card controls (the builder's quantity editor), rendered in a
+		// row under the header. Passing nothing renders exactly as before.
+		actions = undefined
 	}: {
 		card: {
 			name: string;
@@ -34,6 +38,7 @@
 		isSelected?: boolean;
 		enableMultiSelect?: boolean;
 		disableSelect?: boolean;
+		actions?: Snippet<[{ card: any }]>;
 	} = $props();
 
 	// Left-accent colour by card type (spell teal / monster amber / trap terracotta).
@@ -50,7 +55,13 @@
 
 <div
 	class={[
-		'rounded-card shadow-ink-sm bg-surface-lowest ease-surface-enter group grid grid-rows-[auto_0fr] overflow-hidden border-2 transition-[grid-template-rows] duration-200 has-[input:checked]:grid-rows-[auto_1fr]',
+		`rounded-card shadow-ink-sm bg-surface-lowest ease-surface-enter group grid ${
+			actions ? 'grid-rows-[auto_auto_0fr]' : 'grid-rows-[auto_0fr]'
+		} overflow-hidden border-2 transition-[grid-template-rows] duration-200 ${
+			actions
+				? 'has-[input:checked]:grid-rows-[auto_auto_1fr]'
+				: 'has-[input:checked]:grid-rows-[auto_1fr]'
+		}`,
 		isSelected ? 'border-[var(--primary)]' : 'border-ink',
 		isSelected ? 'border-l-[var(--primary)]' : cardTypeAccent,
 		disableSelect && clickable ? 'opacity-50' : ''
@@ -78,7 +89,12 @@
 			</span>
 		</div>
 	</label>
-	<div class="col-start-1 row-start-2 min-h-0 overflow-hidden">
+	{#if actions}
+		<div class="px-gutter-md pb-gutter-sm col-start-1 row-start-2">
+			{@render actions({ card })}
+		</div>
+	{/if}
+	<div class={`col-start-1 ${actions ? 'row-start-3' : 'row-start-2'} min-h-0 overflow-hidden`}>
 		<div class="px-gutter-md pb-gutter-md">
 			<CardDetails {card} compact={true} {clickable} {onSelect} {isSelected} />
 		</div>

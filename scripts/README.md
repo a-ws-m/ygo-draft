@@ -32,7 +32,7 @@ node scripts/upload-images.mjs --selfcheck                                # SigV
 
 Publishes the two built-in cubes (`goat-cube`, `generic-cube-magnum-opus`) as
 **featured public** rows in `public_cubes`, so `/cubes` lists them and
-`/create?cube=<id>` can draft them. This replaced the in-form "Select Pre-made
+`/?cube=<id>` can draft them. This replaced the in-form "Select Pre-made
 cube" picker, which is now a link to `/cubes`.
 
 It parses `static/*.csv` (UTF-8 BOM, CR-only line endings, no header row), computes

@@ -9,13 +9,7 @@ import { listPublicCubeUrls } from '#lib/server/cubes.ts';
 // Worker query D1 per request.
 export const prerender = false;
 
-const STATIC_ROUTES = [
-	'/',
-	'/create',
-	'/cubes',
-	'/guides',
-	...guides.map((g) => `/guides/${g.slug}`)
-];
+const STATIC_ROUTES = ['/', '/cubes', '/guides', ...guides.map((g) => `/guides/${g.slug}`)];
 
 // Hard ceiling on the URL set (static + cubes). 5,000 is far beyond today's
 // corpus, well under the 50,000-URL/50 MB sitemap limits, and bounds the D1 read

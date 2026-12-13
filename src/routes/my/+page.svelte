@@ -11,6 +11,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
+	import ProfileEditor from '#lib/components/ProfileEditor.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import Card from '#lib/ui/Card.svelte';
@@ -37,7 +38,8 @@
 		!!sessionUser && !sessionUser.isAnonymous && !!sessionUser.emailVerified
 	);
 
-	let tab = $state('friends');
+	// The nav's profile chip lands here, so the account tab is the default.
+	let tab = $state('account');
 	let data = $state<FriendsResponse | null>(null);
 	let loadError = $state<string | null>(null);
 	let actionError = $state<string | null>(null);
@@ -194,15 +196,16 @@
 	<div class="max-w-site px-page-margin py-section mx-auto flex flex-col items-center">
 		<header class="gap-gutter-sm mb-section flex w-full max-w-2xl flex-col">
 			<h1 class="font-display text-display-lg-mobile text-on-surface md:text-display-lg">
-				Friends &amp; cubes
+				Your account
 			</h1>
 			<p class="font-body text-body-lg text-on-surface-variant">
-				Add friends by their display name, accept requests, and manage the cubes you've published.
+				Edit your profile, add friends by their display name, and manage the cubes you've published.
 			</p>
 		</header>
 
 		<Tabs
 			items={[
+				{ value: 'account', label: 'Account' },
 				{ value: 'friends', label: 'Friends' },
 				{ value: 'cubes', label: 'My cubes' }
 			]}
@@ -215,6 +218,20 @@
 			<div class="py-section flex w-full justify-center">
 				<Loading label="Loading…" />
 			</div>
+		{:else if tab === 'account'}
+			{#if signedIn}
+				<ProfileEditor />
+			{:else}
+				<div class="gap-gutter-lg flex w-full max-w-2xl flex-col">
+					<Alert variant="info" title="Sign in to manage your account">
+						Sign in with a free account to get a profile picture, a display name and settings you
+						can keep.
+					</Alert>
+					<Card>
+						<LoginPrompt />
+					</Card>
+				</div>
+			{/if}
 		{:else if tab === 'cubes'}
 			{#if !signedIn}
 				<div class="gap-gutter-lg flex w-full max-w-2xl flex-col">
@@ -267,11 +284,7 @@
 											</div>
 										</div>
 										<div class="gap-gutter-sm flex shrink-0 flex-wrap">
-											<a
-												href="/create?cube={cube.id}"
-												class={draftAction}
-												data-testid="my-cube-draft"
-											>
+											<a href="/?cube={cube.id}" class={draftAction} data-testid="my-cube-draft">
 												<Icon name="play-circle" size="1em" />
 												Draft
 											</a>

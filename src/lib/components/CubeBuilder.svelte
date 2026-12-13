@@ -126,8 +126,12 @@
 		);
 	}
 
+	// Destructive and unrecoverable, so the button opens a confirm modal first.
+	let clearOpen = $state(false);
+
 	function clearAll() {
 		entries = [];
+		clearOpen = false;
 	}
 
 	/** Additive merge — see the `Entry` doc comment for the exact rule. */
@@ -444,7 +448,7 @@
 	 *
 	 * — ids only (never card bodies), one entry per copy (a card played twice
 	 * appears twice; there is no index or quantity). The receiving lane reads and
-	 * removes the key, then seeds the draft form; we `goto('/create')` right after
+	 * removes the key, then seeds the draft form; we `goto('/')` right after
 	 * writing it.
 	 */
 	function draftNow() {
@@ -459,7 +463,7 @@
 			)
 		};
 		sessionStorage.setItem('pendingCube', JSON.stringify(payload));
-		goto('/create');
+		goto('/');
 	}
 </script>
 
@@ -676,17 +680,14 @@
 					     cube pages render, with editing inline. -->
 					<Card>
 						<div class="gap-gutter-md flex flex-col">
-							<div class="gap-gutter-sm flex flex-wrap items-center justify-between">
-								<Pill variant="primary" data-testid="builder-count">
-									{totalCount}
-									{totalCount === 1 ? 'card' : 'cards'}
-								</Pill>
+							<!-- The card count now lives in CardList's header (total + unique). -->
+							<div class="gap-gutter-sm flex flex-wrap items-center justify-end">
 								{#if entries.length > 0}
 									<Button
 										variant="ghost"
 										size="sm"
 										icon="trash"
-										onclick={clearAll}
+										onclick={() => (clearOpen = true)}
 										data-testid="builder-clear"
 									>
 										Clear all
@@ -804,6 +805,22 @@
 				{/if}
 			</div>
 		{/if}
+	</Modal>
+
+	<!-- Clear-all confirmation (the button only appears with cards to clear) -->
+	<Modal open={clearOpen} onclose={() => (clearOpen = false)} title="Clear this cube?" size="sm">
+		<div data-testid="builder-clear-modal">
+			<p class="font-body text-body-md text-on-surface-variant">
+				Remove all {totalCount}
+				{totalCount === 1 ? 'card' : 'cards'} from this cube? This can't be undone.
+			</p>
+		</div>
+		{#snippet footer()}
+			<Button variant="ghost" onclick={() => (clearOpen = false)}>Cancel</Button>
+			<Button variant="danger" icon="trash" onclick={clearAll} data-testid="builder-clear-confirm">
+				Clear all
+			</Button>
+		{/snippet}
 	</Modal>
 
 	<!-- Delete confirmation (edit mode) -->

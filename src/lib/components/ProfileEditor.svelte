@@ -1,10 +1,10 @@
 <script lang="ts">
 	import Modal from '#lib/ui/Modal.svelte';
+	import Panel from '#lib/ui/Panel.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Input from '#lib/ui/Input.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
-	import Divider from '#lib/ui/Divider.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
@@ -22,12 +22,9 @@
 	} from '#lib/stores/authStore.svelte.ts';
 	import { onDestroy } from 'svelte';
 
-	// Opened from the nav; the parent mounts it only while shown (like the
-	// privacy modal), so the Modal's own escape/backdrop close just notifies up.
-	let { onClose }: { onClose: () => void } = $props();
-
-	// Mounted only while shown; the Modal's escape/backdrop close flips this.
-	let open = $state(true);
+	// The account tab's inline panel on `/my` (the nav chip links there): edit the
+	// display name and avatar, plus the account actions. Only the "create an
+	// account" upgrade opens a modal, which hosts `LoginPrompt`.
 
 	// The session user carries the profile fields at runtime; the client type
 	// doesn't know the server's `additionalFields`, so read them through a shape.
@@ -40,7 +37,7 @@
 		email?: string | null;
 	};
 	// Snapshot for the editable profile fields: their "original" values, taken
-	// once when the modal opens, for the save diff.
+	// once when the panel mounts, for the save diff.
 	const user = authStore.session?.user as ProfileUser | undefined;
 	// Live view for the account section. An in-place upgrade swaps the session
 	// user, and this section has to follow it without a remount.
@@ -52,6 +49,9 @@
 	const initialCrop = normalizeCrop(user?.pfp_crop);
 
 	let name = $state(initialName);
+	// The name the next save diffs against. It moves with each successful save
+	// because the panel stays mounted (the old modal unmounted, which reset it).
+	let baseName = $state(initialName);
 	let storedCrop = $state<ProfileCrop | null>(initialCrop);
 	let storedCardId = $state<number | null>(initialCardId);
 
@@ -87,6 +87,7 @@
 
 	let saving = $state(false);
 	let error = $state<string | null>(null);
+	let saved = $state(false);
 
 	function onCropComplete(e: OnCropCompleteEvent) {
 		liveCrop = percentToCrop(e.percent);
@@ -142,10 +143,11 @@
 			payload.pfp_card_id = selected.id;
 			payload.pfp_crop = liveCrop ?? { x: 50, y: 50, scale: 1 };
 		}
-		if (trimmedName !== initialName.trim()) payload.name = trimmedName;
+		if (trimmedName !== baseName.trim()) payload.name = trimmedName;
 
 		if (Object.keys(payload).length === 0) {
 			error = 'Nothing to save yet.';
+			saved = false;
 			return;
 		}
 
@@ -153,11 +155,19 @@
 		error = null;
 		try {
 			const updated = await patchProfile(payload);
-			// Update the shared session store in place so the header reflects the
-			// new name/avatar before this modal unmounts.
+			// Update the shared session store in place so the header chip reflects
+			// the new name/avatar.
 			if (authStore.session) Object.assign(authStore.session.user, updated);
-			if (updated.pfp_card_id !== undefined) storedCardId = updated.pfp_card_id;
-			onClose();
+			// Fold the response back into the panel's own view: it stays mounted,
+			// so the preview and the save diff must move to the saved values.
+			name = updated.name;
+			baseName = updated.name;
+			storedCardId = updated.pfp_card_id;
+			storedCrop = normalizeCrop(updated.pfp_crop);
+			picking = false;
+			removePfp = false;
+			selected = null;
+			saved = true;
 		} catch (e) {
 			error = e instanceof ApiError ? e.message : 'Something went wrong. Please try again.';
 		} finally {
@@ -169,13 +179,6 @@
 	let accountBusy = $state(false);
 	let accountError = $state<string | null>(null);
 
-	function handleSignOut() {
-		// Close first: the layout keeps this modal mounted across the sign-out
-		// redirect, so it would otherwise linger over the signed-out page.
-		onClose();
-		signOut();
-	}
-
 	async function confirmDelete() {
 		if (!confirm('Are you sure you want to delete your account? This action cannot be undone.')) {
 			return;
@@ -184,9 +187,8 @@
 		accountBusy = true;
 		try {
 			const res = await deleteAccount();
-			if (res.success) {
-				onClose(); // deleteAccount signs out and redirects to /
-			} else {
+			// deleteAccount signs out and redirects to / on success.
+			if (!res.success) {
 				accountError =
 					res.error instanceof Error
 						? res.error.message
@@ -198,13 +200,13 @@
 	}
 
 	// ── Upgrade / verification ────────────────────────────────────────────────
-	// The nested modal hosts `LoginPrompt`, so the guest creates the account
-	// here rather than being bounced to /my.
+	// The modal hosts `LoginPrompt`, so the guest creates the account here rather
+	// than being bounced away from the page.
 	let upgrading = $state(false);
 
 	// `LoginPrompt` fires this once the guest has signed in or signed up; the
-	// session store now holds the permanent account, so closing the nested modal
-	// reveals the verify state in this one.
+	// session store now holds the permanent account, so closing the modal reveals
+	// the verify state in this panel.
 	function handleUpgraded() {
 		upgrading = false;
 	}
@@ -229,125 +231,141 @@
 	}
 </script>
 
-<Modal bind:open onclose={onClose} title="Edit profile" size="lg">
-	<div class="gap-gutter-md flex flex-col" data-testid="profile-editor">
-		{#if error}
-			<Alert variant="error">{error}</Alert>
-		{/if}
+<div class="gap-gutter-lg flex w-full max-w-2xl flex-col" data-testid="profile-editor">
+	<Panel title="Profile">
+		<div class="gap-gutter-md flex flex-col">
+			{#if error}
+				<Alert variant="error">{error}</Alert>
+			{/if}
+			{#if saved}
+				<Alert variant="success">Profile saved.</Alert>
+			{/if}
 
-		<div class="gap-gutter-md flex items-center">
-			<Avatar cardId={previewCardId} crop={previewCrop} name={trimmedName} size={72} />
-			<div class="gap-gutter-xs flex flex-col">
-				<span class="text-label-lg text-on-surface font-semibold">Picture</span>
-				<span class="text-label-sm text-on-surface-variant">
-					Pick a card, then pan and zoom to frame it. Only the crop is saved.
-				</span>
-				<div class="gap-gutter-xs flex">
-					<Button size="sm" variant="secondary" icon="search" onclick={startPicking}
-						>Choose card</Button
-					>
-					{#if (storedCardId || removePfp) && !removePfp}
-						<Button
-							size="sm"
-							variant="ghost"
-							onclick={() => {
-								removePfp = true;
-								picking = false;
-							}}>Remove</Button
+			<div class="gap-gutter-md flex items-center">
+				<Avatar cardId={previewCardId} crop={previewCrop} name={trimmedName} size={72} />
+				<div class="gap-gutter-xs flex flex-col">
+					<span class="text-label-lg text-on-surface font-semibold">Picture</span>
+					<span class="text-label-sm text-on-surface-variant">
+						Pick a card, then pan and zoom to frame it. Only the crop is saved.
+					</span>
+					<div class="gap-gutter-xs flex">
+						<Button size="sm" variant="secondary" icon="search" onclick={startPicking}
+							>Choose card</Button
 						>
-					{/if}
+						{#if (storedCardId || removePfp) && !removePfp}
+							<Button
+								size="sm"
+								variant="ghost"
+								onclick={() => {
+									removePfp = true;
+									picking = false;
+								}}>Remove</Button
+							>
+						{/if}
+					</div>
 				</div>
 			</div>
-		</div>
 
-		{#if picking}
-			<div
-				class="rounded-base border-ink bg-surface-low p-gutter-md gap-gutter-sm flex flex-col border-2"
-			>
-				<Field label="Search cards" id="pfp-search" hint="Start typing a card name.">
-					<Input
-						id="pfp-search"
-						bind:value={q}
-						oninput={onSearchInput}
-						placeholder="e.g. Blue-Eyes"
-						data-testid="pfp-search"
-					/>
-				</Field>
-
-				{#if searching}
-					<div class="gap-gutter-xs flex flex-col" aria-busy="true">
-						{#each [0, 1, 2] as i (i)}<Skeleton class="h-8 w-full" />{/each}
-					</div>
-				{:else if searchError}
-					<Alert variant="error">{searchError}</Alert>
-				{:else if results.length}
-					<ul
-						class="gap-gutter-xs flex max-h-48 flex-col overflow-y-auto"
-						data-testid="card-search-results"
-					>
-						{#each results as card (card.id)}
-							<li>
-								<button
-									type="button"
-									onclick={() => selectCard(card)}
-									aria-pressed={selected?.id === card.id}
-									class={[
-										'rounded-base border-ink gap-gutter-sm px-gutter-sm py-gutter-xs font-body text-label-lg ease-state-change flex w-full cursor-pointer items-center justify-between border-2 transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none',
-										selected?.id === card.id
-											? 'bg-primary-container text-on-primary-container'
-											: 'bg-surface-lowest text-on-surface hover:bg-surface-container'
-									]}
-								>
-									<span class="truncate">{card.name}</span>
-									<span class="text-label-sm text-on-surface-variant shrink-0">{card.type}</span>
-								</button>
-							</li>
-						{/each}
-					</ul>
-				{:else if q.trim()}
-					<p class="text-label-sm text-on-surface-variant font-body">No cards matched.</p>
-				{/if}
-
-				{#if selected}
-					<div
-						class="rounded-base border-ink mt-gutter-xs bg-ink relative mx-auto h-64 w-full overflow-hidden border-2"
-					>
-						<Cropper
-							image={cardImageUrl(selected.id, false)}
-							bind:crop={cropperCrop}
-							bind:zoom
-							aspect={1}
-							cropShape="round"
-							minZoom={1}
-							maxZoom={ZOOM_MAX}
-							oncropcomplete={onCropComplete}
+			{#if picking}
+				<div
+					class="rounded-base border-ink bg-surface-low p-gutter-md gap-gutter-sm flex flex-col border-2"
+				>
+					<Field label="Search cards" id="pfp-search" hint="Start typing a card name.">
+						<Input
+							id="pfp-search"
+							bind:value={q}
+							oninput={onSearchInput}
+							placeholder="e.g. Blue-Eyes"
+							data-testid="pfp-search"
 						/>
-					</div>
-					<label
-						class="gap-gutter-sm text-label-sm text-on-surface-variant font-body flex items-center"
-					>
-						Zoom
-						<input
-							type="range"
-							min="1"
-							max={ZOOM_MAX}
-							step="0.01"
-							bind:value={zoom}
-							class="h-1 w-32 cursor-pointer accent-[var(--primary)]"
-						/>
-					</label>
-				{/if}
+					</Field>
+
+					{#if searching}
+						<div class="gap-gutter-xs flex flex-col" aria-busy="true">
+							{#each [0, 1, 2] as i (i)}<Skeleton class="h-8 w-full" />{/each}
+						</div>
+					{:else if searchError}
+						<Alert variant="error">{searchError}</Alert>
+					{:else if results.length}
+						<ul
+							class="gap-gutter-xs flex max-h-48 flex-col overflow-y-auto"
+							data-testid="card-search-results"
+						>
+							{#each results as card (card.id)}
+								<li>
+									<button
+										type="button"
+										onclick={() => selectCard(card)}
+										aria-pressed={selected?.id === card.id}
+										class={[
+											'rounded-base border-ink gap-gutter-sm px-gutter-sm py-gutter-xs font-body text-label-lg ease-state-change flex w-full cursor-pointer items-center justify-between border-2 transition-colors duration-100 focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none',
+											selected?.id === card.id
+												? 'bg-primary-container text-on-primary-container'
+												: 'bg-surface-lowest text-on-surface hover:bg-surface-container'
+										]}
+									>
+										<span class="truncate">{card.name}</span>
+										<span class="text-label-sm text-on-surface-variant shrink-0">{card.type}</span>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{:else if q.trim()}
+						<p class="text-label-sm text-on-surface-variant font-body">No cards matched.</p>
+					{/if}
+
+					{#if selected}
+						<div
+							class="rounded-base border-ink mt-gutter-xs bg-ink relative mx-auto h-64 w-full overflow-hidden border-2"
+						>
+							<Cropper
+								image={cardImageUrl(selected.id, false)}
+								bind:crop={cropperCrop}
+								bind:zoom
+								aspect={1}
+								cropShape="round"
+								minZoom={1}
+								maxZoom={ZOOM_MAX}
+								oncropcomplete={onCropComplete}
+							/>
+						</div>
+						<label
+							class="gap-gutter-sm text-label-sm text-on-surface-variant font-body flex items-center"
+						>
+							Zoom
+							<input
+								type="range"
+								min="1"
+								max={ZOOM_MAX}
+								step="0.01"
+								bind:value={zoom}
+								class="h-1 w-32 cursor-pointer accent-[var(--primary)]"
+							/>
+						</label>
+					{/if}
+				</div>
+			{/if}
+
+			<Field label="Display name" id="profile-name" error={nameErr} hint="1–40 characters.">
+				<Input
+					id="profile-name"
+					bind:value={name}
+					maxlength={40}
+					invalid={!!nameErr}
+					oninput={() => (saved = false)}
+				/>
+			</Field>
+
+			<div class="flex justify-end">
+				<Button variant="primary" loading={saving} onclick={save} data-testid="profile-save"
+					>Save</Button
+				>
 			</div>
-		{/if}
+		</div>
+	</Panel>
 
-		<Field label="Display name" id="profile-name" error={nameErr} hint="1–40 characters.">
-			<Input id="profile-name" bind:value={name} maxlength={40} invalid={!!nameErr} />
-		</Field>
-
-		<Divider />
-
-		<section class="gap-gutter-sm flex flex-col" data-testid="profile-account">
-			<h3 class="text-label-lg text-on-surface font-semibold">Account</h3>
+	<Panel title="Account" data-testid="profile-account">
+		<div class="gap-gutter-sm flex flex-col">
 			{#if isAnonymous}
 				<p class="text-body-md text-on-surface-variant">
 					You're drafting anonymously. Create a free account to keep your drafts, cubes and
@@ -403,7 +421,7 @@
 					variant="secondary"
 					icon="log-out"
 					loading={accountBusy}
-					onclick={handleSignOut}
+					onclick={() => signOut()}
 					data-testid="profile-signout"
 				>
 					Sign out
@@ -418,19 +436,12 @@
 					Delete account
 				</Button>
 			</div>
-		</section>
-	</div>
-
-	{#snippet footer()}
-		<Button variant="ghost" onclick={onClose}>Cancel</Button>
-		<Button variant="primary" loading={saving} onclick={save} data-testid="profile-save"
-			>Save</Button
-		>
-	{/snippet}
-</Modal>
+		</div>
+	</Panel>
+</div>
 
 <!-- Upgrade: the same sign-in / create-account prompt the rest of the app uses,
-     opened over this modal so an anonymous guest can turn their session into a
+     opened over the page so an anonymous guest can turn their session into a
      real account without leaving the page. -->
 <Modal bind:open={upgrading} labelledby="login-prompt-heading">
 	<div data-testid="profile-upgrade">
