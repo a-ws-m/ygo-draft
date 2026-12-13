@@ -67,8 +67,8 @@
 				'Effect Monster': '#ff8b53',
 				'Fusion Monster': '#a086b7',
 				'Synchro Monster': '#eeeeee',
-				'Xyz Monster': '#000000',
-				'Link Monster': '#00008b',
+				'Xyz Monster': '#6b6b6b', // was #000000 — invisible on the dark chart surface
+				'Link Monster': '#5858d6', // was #00008b — invisible on the dark chart surface
 				'Ritual Monster': '#9db5cc',
 				'Pendulum Monster': '#7fbce6',
 				// Default colors for other types
@@ -76,9 +76,9 @@
 			};
 		} else if (selectedProperty === 'attribute') {
 			return {
-				DARK: '#6a329f', // Purple for DARK
+				DARK: '#8a55c0', // was #6a329f — invisible on the dark chart surface
 				LIGHT: '#fff44f', // Yellow for LIGHT
-				EARTH: '#8b4513', // Brown for EARTH
+				EARTH: '#b06a3a', // was #8b4513 — invisible on the dark chart surface
 				WATER: '#1e90ff', // Blue for WATER
 				FIRE: '#ff4500', // Red-orange for FIRE
 				WIND: '#7cfc00', // Bright green for WIND
@@ -562,7 +562,7 @@
 </script>
 
 <div
-	class="group rounded-card border-outline-variant bg-surface-low ease-surface-enter grid grid-rows-[auto_0fr] overflow-hidden border transition-[grid-template-rows] duration-200 has-[input:checked]:grid-rows-[auto_1fr]"
+	class="group rounded-card border-outline bg-surface-low ease-surface-enter grid grid-rows-[auto_0fr] overflow-hidden border transition-[grid-template-rows] duration-200 has-[input:checked]:grid-rows-[auto_1fr]"
 >
 	<label class="relative col-start-1 row-start-1 block cursor-pointer">
 		<input type="checkbox" class="sr-only" />

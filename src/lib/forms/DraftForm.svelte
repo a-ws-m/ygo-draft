@@ -9,6 +9,8 @@
 	import DraftMethodsModal from '#lib/components/DraftMethodsModal.svelte';
 	import RarityDistribution from '#lib/components/RarityDistribution.svelte';
 	import CardList from '#lib/components/CardList.svelte';
+	import RaritySelect from '#lib/components/RaritySelect.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Checkbox from '#lib/ui/Checkbox.svelte';
@@ -93,11 +95,35 @@
 	let cube = $state<any[]>([]);
 	let isAuthenticated = $derived(!!authStore.session);
 	let showRarityWarning = $state(false);
-	let cardsWithoutRarity = $state<any[]>([]);
 	let showUnevenPoolWarning = $state(false); // New state for uneven pool warning
 	let hasCustomRarities = $state(false); // Track if the cube has custom rarities
-	let cardsWithoutCustomRarity = $state<any[]>([]);
-	let cardsMissingBothRarities = $state<any[]>([]); // Track cards missing both custom and Master Duel rarities
+
+	// The affected lists derive from the in-memory `cube`, so setting a card's
+	// rarity in the warning modal immediately drops it here (and the warning
+	// disappears once none are missing). `setCardRarity` mutates that same `cube`,
+	// which is what `createDraft` reads.
+	let cardsWithoutCustomRarity = $derived(
+		hasCustomRarities ? cube.filter((card) => !card?.custom_rarity) : []
+	);
+	let cardsMissingBothRarities = $derived(
+		cube.filter((card) => !card?.custom_rarity && !card?.apiData?.rarity)
+	);
+	// A custom rarity wins over the Master Duel one (`getRarityFromCard`), so a
+	// card that only lacks an MD rarity but has custom is not "missing".
+	let cardsWithoutRarity = $derived(
+		hasCustomRarities
+			? cardsWithoutCustomRarity
+			: cube.filter((card) => !card?.custom_rarity && !card?.apiData?.rarity)
+	);
+
+	// The modal renders a FROZEN snapshot taken when it opens, so fixing a card
+	// never makes its row jump or vanish mid-edit. A queued row keeps the rarity it
+	// had at snapshot time; the picker and the done-tick read the live `cube`.
+	let raritySnapshot = $state<any[]>([]);
+	// How many of the frozen rows now have a rarity (live), for the progress cue.
+	let raritySnapshotDone = $derived(
+		raritySnapshot.filter((card) => cube.find((c) => c.id === card.id)?.custom_rarity).length
+	);
 
 	// New state for custom rarity rates
 	let useRarityRates = $state(false);
@@ -171,11 +197,9 @@
 		if (!draftName.trim() && initialCubeName) draftName = initialCubeName;
 
 		// `processCubeFile` attaches rarity metadata to the array; a library cube
-		// carries `custom_rarity` per card instead.
+		// carries `custom_rarity` per card instead. The affected lists are derived
+		// from `cube` above.
 		hasCustomRarities = !!cards.hasCustomRarities || cards.some((card) => card.custom_rarity);
-		cardsWithoutCustomRarity =
-			cards.cardsWithoutCustomRarity ??
-			(hasCustomRarities ? cards.filter((card) => !card.custom_rarity) : []);
 
 		// Call the callback prop instead of dispatching an event
 		onCubeUploaded(cube);
@@ -220,33 +244,30 @@
 		}
 	}
 
+	/** Opens the warning with a fresh snapshot of the cards still missing a rarity. */
+	function openRarityWarning() {
+		raritySnapshot = cardsWithoutRarity.map((card) => ({ ...card }));
+		showRarityWarning = true;
+	}
+
+	/** Live summary only: opens the warning when switching the option on leaves
+	 *  cards unset, otherwise closes it. */
 	function checkForCardsWithoutRarity() {
-		if (useRarityDistribution && ['rochester', 'asynchronous'].includes(draftMethod)) {
-			// Check for cards without rarities based on whether we have custom rarities or not
-			if (hasCustomRarities) {
-				// When using custom rarities, check for cards without custom rarity
-				cardsWithoutCustomRarity = cube.filter((card) => !card?.custom_rarity);
-
-				// Find cards that are missing both custom rarity and Master Duel rarity
-				cardsMissingBothRarities = cube.filter(
-					(card) => !card?.custom_rarity && !card?.apiData?.rarity
-				);
-
-				// Cards that will appear in the warning modal
-				cardsWithoutRarity = cardsWithoutCustomRarity;
-			} else {
-				// When using Master Duel rarities, check for cards without MD rarity
-				cardsWithoutRarity = cube.filter((card) => !card?.apiData?.rarity);
-			}
-
-			if (cardsWithoutRarity.length > 0) {
-				showRarityWarning = true;
-			} else {
-				showRarityWarning = false;
-			}
+		if (
+			useRarityDistribution &&
+			['rochester', 'asynchronous'].includes(draftMethod) &&
+			cardsWithoutRarity.length > 0
+		) {
+			openRarityWarning();
 		} else {
 			showRarityWarning = false;
 		}
+	}
+
+	/** Sets a card's custom rarity in the in-memory cube the draft is created from. */
+	function setCardRarity(cardId: number, rarity: string | null) {
+		const card = cube.find((c) => c.id === cardId);
+		if (card) card.custom_rarity = rarity;
 	}
 
 	// Modified validateOptions function to handle all draft methods and the new rarity rate option
@@ -649,6 +670,24 @@
 	});
 </script>
 
+{#snippet rarityActions({ card }: { card: any })}
+	{@const live = cube.find((c) => c.id === card.id)}
+	<div class="mt-gutter-xs gap-gutter-xs flex items-center justify-center">
+		<RaritySelect
+			value={live?.custom_rarity}
+			name={card.name}
+			onchange={(rarity) => setCardRarity(card.id, rarity)}
+		/>
+		<span class="flex w-5 shrink-0 justify-center" aria-hidden="true">
+			{#if live?.custom_rarity}
+				<span class="text-tertiary" data-testid="rarity-edit-done">
+					<Icon name="check" size="1.25rem" />
+				</span>
+			{/if}
+		</span>
+	</div>
+{/snippet}
+
 {#snippet helpTrigger(label: string, onclick: (() => void) | undefined = undefined)}
 	<button
 		type="button"
@@ -1050,12 +1089,10 @@
 						variant="link"
 						size="sm"
 						class="ml-gutter-xs"
-						onclick={() => {
-							showRarityWarning = true;
-							cardsWithoutRarity = cardsWithoutCustomRarity;
-						}}
+						onclick={openRarityWarning}
+						data-testid="rarity-edit"
 					>
-						View affected cards.
+						Set missing rarities.
 					</Button>
 				</p>
 			</Alert>
@@ -1088,8 +1125,9 @@
 <!-- Draft Methods Modal -->
 <DraftMethodsModal bind:isOpen={showDraftMethodsModal} />
 
-<!-- Warning Modal for Cards Without Rarity -->
-{#if showRarityWarning && cardsWithoutRarity.length > 0}
+<!-- Warning Modal for Cards Without Rarity — the list is frozen at open, so
+     each row stays put as it is fixed; the summary above stays live. -->
+{#if showRarityWarning && raritySnapshot.length > 0}
 	<Modal bind:open={showRarityWarning} title="Warning: Cards Without Rarity Information" size="lg">
 		{#if hasCustomRarities}
 			<p class="font-body text-body-md text-on-surface-variant">
@@ -1108,8 +1146,14 @@
 				draft if you use rarity distribution:
 			</p>
 		{/if}
+		<p class="font-body text-label-sm text-on-surface-variant mt-gutter-sm">
+			<span class="text-tertiary font-semibold" data-testid="rarity-edit-progress">
+				{raritySnapshotDone} of {raritySnapshot.length} set
+			</span>
+			· Rarities set here apply to this draft only.
+		</p>
 		<div class="my-gutter-md">
-			<CardList cube={cardsWithoutRarity} />
+			<CardList cube={raritySnapshot} cardActions={rarityActions} />
 		</div>
 
 		{#snippet footer()}

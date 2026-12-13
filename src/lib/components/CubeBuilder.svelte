@@ -21,6 +21,7 @@
 	import { formatCardsFromDatabase } from '#lib/services/cardService.ts';
 	import CardChart from '#lib/components/CardChart.svelte';
 	import CardList from '#lib/components/CardList.svelte';
+	import RaritySelect from '#lib/components/RaritySelect.svelte';
 	import CubePublishForm from '#lib/components/CubePublishForm.svelte';
 	import UnsavedChangesModal from '#lib/components/UnsavedChangesModal.svelte';
 	import { processedToCubeInput } from '#lib/components/CubeForm.svelte';
@@ -32,7 +33,6 @@
 	import Field from '#lib/ui/Field.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
-	import Pill from '#lib/ui/Pill.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import { focusRing } from '#lib/ui/shared.ts';
@@ -125,6 +125,13 @@
 	function changeQuantity(cardId: number, delta: number) {
 		entries = entries.map((entry) =>
 			entry.card_id === cardId ? { ...entry, quantity: Math.max(1, entry.quantity + delta) } : entry
+		);
+	}
+
+	/** Set (or clear, for null) one card's `custom_rarity` — the CSV's fifth column. */
+	function setRarity(cardId: number, rarity: string | null) {
+		entries = entries.map((entry) =>
+			entry.card_id === cardId ? { ...entry, custom_rarity: rarity } : entry
 		);
 	}
 
@@ -682,9 +689,14 @@
 					     pages render, with quantity editing slotted in under each card. -->
 					{#snippet cardActions({ card }: { card: any })}
 						<div class="mt-gutter-xs gap-gutter-xs flex flex-wrap items-center justify-center">
-							{#if card.custom_rarity}
-								<Pill variant="muted">{card.custom_rarity}</Pill>
-							{/if}
+							<div class="w-44">
+								<RaritySelect
+									value={card.custom_rarity}
+									name={card.name}
+									onchange={(rarity) => setRarity(card.id, rarity)}
+									data-testid="builder-rarity"
+								/>
+							</div>
 							<div
 								class="gap-gutter-xs flex items-center"
 								role="group"

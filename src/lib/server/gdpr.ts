@@ -28,6 +28,39 @@
 const IDLE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const ID_CHUNK = 100; // D1 per-statement bound-parameter cap
 
+/**
+ * Account-deletion erasure for published cubes: a cube keeps its place in the
+ * library, but the author name it snapshotted at publish is removed. Must run
+ * **before** the `user` row is deleted: once it goes, the FK nulls
+ * `public_cubes.author_id`, and the rows can no longer be attributed. The FK's
+ * `SET NULL` (not `CASCADE`) is what keeps the cubes published.
+ */
+export async function clearPublishedCubeAuthors(d1: D1Database, userId: string): Promise<void> {
+	await d1
+		.prepare(`UPDATE public_cubes SET author_name = NULL WHERE author_id = ?`)
+		.bind(userId)
+		.run();
+}
+
+/**
+ * Deletes the departing user's `verification` rows (better-auth never prunes
+ * them on account deletion). The account-derived key is `value`: password-reset
+ * rows store the user id there (`reset-password:<token>` -> `value = userId`).
+ * The `identifier = email` clause is a safety net for a plain-address row;
+ * better-auth 1.7.30 does not write one (email-verification and change-email
+ * tokens are signed JWTs, never rows), so it matches nothing today.
+ */
+export async function clearUserVerificationTokens(
+	d1: D1Database,
+	userId: string,
+	email: string
+): Promise<void> {
+	await d1
+		.prepare(`DELETE FROM verification WHERE value = ?1 OR identifier = ?2`)
+		.bind(userId, email)
+		.run();
+}
+
 export async function sweepAnonymousUsers(env: Env): Promise<number> {
 	const db = env.DB;
 	const cutoff = Date.now() - IDLE_MS;

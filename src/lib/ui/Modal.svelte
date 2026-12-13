@@ -102,7 +102,7 @@
 		tabindex="-1"
 		onclick={onBackdrop}
 		onkeydown={onKeydown}
-		class="bg-ink/40 p-gutter-md fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm focus:outline-none"
+		class="p-gutter-md fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm focus:outline-none"
 	>
 		<div
 			transition:scale={{

@@ -619,6 +619,54 @@ async function main() {
 	assert(!ids(afterDelete.body).includes(cubeB.body.id), 'deleted cube is gone from the list');
 	console.log('PASS  soft delete: author 200, detail 404, dropped from the list');
 
+	// ── 9. Account deletion anonymises published cubes ──────────────────────
+	// Deleting the account must strip the author-name snapshot from cubes the
+	// user published (a publish-time snapshot, so a regression leaves the deleted
+	// user's display name on a live cube), while the cubes themselves stay
+	// published and the FK nulls `author_id`.
+	const deleter = await signUpPermanent(`deleter-${RUN}@e2e.test`);
+	// `allowDuplicate` because duplicate detection is a global content hash and this
+	// section tests anonymisation, not dedupe — any card set here can collide with
+	// a cube an earlier section published.
+	const delCube = await publish(deleter.cookie, {
+		name: `Delete Cube ${RUN}`,
+		visibility: 'public',
+		cards: [{ card_id: C1, index: 0 }],
+		allowDuplicate: true
+	});
+	assert.equal(delCube.res.status, 201, `deleter publish -> 201 (got ${delCube.res.status})`);
+	const delCubeId = delCube.body.id;
+	const delBefore = await http(`/api/cubes/${delCubeId}`);
+	assert.equal(
+		delBefore.body?.cube?.author_name,
+		`deleter-${RUN}@e2e.test`,
+		'cube carries the author name before deletion'
+	);
+
+	const delAccount = await http('/api/account/delete', {
+		method: 'POST',
+		cookie: deleter.cookie
+	});
+	assert.equal(delAccount.res.status, 200, `account delete -> 200 (got ${delAccount.res.status})`);
+
+	const delAfter = await http(`/api/cubes/${delCubeId}`);
+	assert.equal(
+		delAfter.res.status,
+		200,
+		`cube still exists after account delete (got ${delAfter.res.status})`
+	);
+	assert.equal(delAfter.body?.cube?.author_name, null, 'author_name removed after account delete');
+	assert.equal(delAfter.body?.cube?.author_id, null, 'author_id nulled by the FK');
+
+	const delListed = await list({ q: `Delete Cube ${RUN}` });
+	assert(ids(delListed.body).includes(delCubeId), 'anonymised cube still lists');
+	assert.equal(
+		delListed.body.cubes.find((c) => c.id === delCubeId)?.author_name,
+		null,
+		'listed cube has no author_name'
+	);
+	console.log('PASS  account delete: cube stays published, author_name removed, author_id nulled');
+
 	console.log('\nALL PASS');
 }
 

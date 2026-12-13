@@ -471,20 +471,18 @@
 			<ol>
 				<li>
 					<strong>Build the card list.</strong> The easiest way is our
-					<a href="/builder">cube builder</a>: search for cards, add them to your cube, and save it.
-				</li>
-				<li><strong>Download the cube as a CSV file.</strong></li>
-				<li>
-					<strong>Optional — add rarities.</strong> Add a fifth column to the CSV with
-					<em>Common</em>, <em>Rare</em>, <em>Super Rare</em> or <em>Ultra Rare</em> (or the short
-					forms <em>c</em>, <em>r</em>, <em>sr</em>, <em>ur</em>) to set each card's rarity for
-					rarity-based drafting.
+					<a href="/builder">cube builder</a>: search for cards, add them to your cube, and set each
+					card's rarity there. Publish the cube to the library, or just save your changes.
 				</li>
 				<li>
-					<strong>Upload the CSV above</strong> — or browse the
-					<a href={resolve('/cubes')}>public cube library</a> and start from one of those cubes — then
-					choose a draft method and settings. Starting the draft gives you a shareable room link for
-					your players.
+					<strong>Choose a draft method.</strong> From your cube, pick Rochester, Winston, Grid or asynchronous
+					drafting and set the options. Starting the draft gives you a shareable room link for your players.
+				</li>
+				<li>
+					<strong>Coming from another tool?</strong> Building in the builder is the quick path, but
+					you can also upload a cube as a CSV. Download any cube — including one you built here — as
+					a CSV from its page in the <a href={resolve('/cubes')}>public library</a>, edit it
+					elsewhere, and upload it above.
 				</li>
 			</ol>
 		</div>

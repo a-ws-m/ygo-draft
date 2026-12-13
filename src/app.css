@@ -176,6 +176,9 @@
 	--surface-container: #20201d;
 	--surface-high: #2a2a27;
 	--surface-highest: #353532;
+	/* ink draws every card/button/input border + the offset shadow, so it must be
+	   re-themed in dark or each boundary vanishes into the dark surface. */
+	--color-ink: #e5e2dd;
 	--on-surface: #e5e2dd;
 	--on-surface-variant: #dfc0b9;
 	--outline: #a68a84;

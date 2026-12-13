@@ -82,8 +82,8 @@
 			<li>Confirming the deletion when prompted</li>
 		</ol>
 		<p>
-			We delete your account, email, name and session data. Cubes you published keep showing the
-			author name they had.
+			We delete your account, email, name and session data. Anything you published stays visible but
+			anonymously: we remove your name from those cubes, so no author name is shown.
 		</p>
 
 		<h3>Retention</h3>
