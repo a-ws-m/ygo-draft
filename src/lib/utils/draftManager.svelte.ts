@@ -126,6 +126,11 @@ export function applyPresence(users: PresenceUser[]) {
 	draftStore.store.draftReady = users.length === draftStore.store.numberOfPlayers;
 }
 
+/** Names for the draft's stored participants, so disconnected seats still render a name. */
+export function applyNames(users: PresenceUser[]) {
+	draftStore.store.participantNames = Object.fromEntries(users.map((u) => [u.id, u.name]));
+}
+
 /** Events are informational only; `state` is authoritative. */
 export function applyEvent(event: string, _payload: Record<string, unknown>) {
 	if (event === 'draft-started') draftStore.store.draftStarted = true;

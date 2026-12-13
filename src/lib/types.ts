@@ -71,6 +71,7 @@ export type PresenceUser = { id: string; name: string };
 /** Messages the DO sends to a socket. */
 export type DraftRealtimeMessage =
 	| { type: 'presence'; users: PresenceUser[] }
+	| { type: 'names'; users: PresenceUser[] }
 	| { type: 'state'; state: DraftState | null }
 	| { type: 'event'; event: string; payload: Record<string, unknown> }
 	| { type: 'error'; message: string };

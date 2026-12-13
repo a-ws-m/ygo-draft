@@ -439,6 +439,7 @@ class Room {
 		this.events = [];
 		this.errors = [];
 		this.presence = [];
+		this.namesById = {};
 		this.waiters = [];
 	}
 	async open(id, ticket) {
@@ -469,6 +470,8 @@ class Room {
 		} else if (msg.type === 'event') this.events.push(msg);
 		else if (msg.type === 'error') this.errors.push(msg);
 		else if (msg.type === 'presence') this.presence = msg.users;
+		else if (msg.type === 'names')
+			this.namesById = Object.fromEntries(msg.users.map((u) => [u.id, u.name]));
 		this.#flush();
 	}
 	#flush() {
@@ -554,6 +557,19 @@ function assertPresenceHasNames(room, label) {
 		);
 }
 
+/**
+ * The `names` frame must carry a real name for **every stored participant** —
+ * including a participant who is not currently connected. That is what stops a
+ * live account rendering as an id fragment when you revisit a finished draft.
+ */
+function assertNamesCoverParticipants(room, participants, label) {
+	for (const id of participants)
+		assert(
+			typeof room.namesById[id] === 'string' && room.namesById[id].length > 0,
+			`${label}: names frame has a name for ${id} (got ${pretty(room.namesById[id])})`
+		);
+}
+
 async function runDraft(method) {
 	const u1 = await signIn();
 	const u2 = await signIn();
@@ -580,6 +596,11 @@ async function runDraft(method) {
 		B.waitFor((r) => r.state?.started, 'started B')
 	]);
 	assertConverged(A, B, `${method} after start`);
+	await A.waitFor(
+		(r) => r.state?.participants?.every((pid) => r.namesById[pid]),
+		`${method} names cover participants A`
+	);
+	assertNamesCoverParticipants(A, A.state.participants, `${method} names A`);
 
 	let actions = 0;
 	let illegalChecked = false;
@@ -686,6 +707,10 @@ async function runReconnect() {
 		A.waitFor((r) => r.state?.started, 'reconnect started A'),
 		B.waitFor((r) => r.state?.started, 'reconnect started B')
 	]);
+	await A.waitFor(
+		(r) => r.state?.participants?.every((pid) => r.namesById[pid]),
+		'reconnect names cover participants'
+	);
 
 	// Advance a couple of actions with both connected.
 	for (let i = 0; i < 2 && !A.state.finished; i++) {
@@ -705,6 +730,9 @@ async function runReconnect() {
 	const snapshotBefore = pretty(A.state);
 	B.close();
 	await A.waitFor((r) => r.presence.length === 1, 'presence down to 1');
+	// The dropped seat is still a stored participant: the names frame (not presence)
+	// must keep naming it — the whole point of the fix.
+	assertNamesCoverParticipants(A, A.state.participants, 'reconnect names while B disconnected');
 	B = new Room('B2:reconnect');
 	await B.open(id, await getTicket(id, c2));
 	await B.waitFor((r) => r.state?.started, 'reconnect resynced state');

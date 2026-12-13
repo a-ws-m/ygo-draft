@@ -37,7 +37,8 @@ const STATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
  *   client -> DO  { type: 'action', action: 'pick' | 'decline' | 'grid-select',
  *                   cardIndex?, selectionType?, index? }
  *                 { type: 'snapshot-request' }
- *   DO -> client  { type: 'presence', users: { id, name }[] }
+ *   DO -> client  { type: 'presence', users: { id, name }[] }               (connected sockets)
+ *                 { type: 'names', users: { id, name }[] }                   (every stored participant)
  *                 { type: 'state', state: WireState | null }   (cards are { id, index }, hydrated client-side)
  *                 { type: 'event', event, payload }
  *                 { type: 'error', message }        (acting socket only)
@@ -94,6 +95,20 @@ export class DraftRoom extends DurableObject {
 			.all<{ id: string; name: string }>();
 		const byId = new Map(results.map((r) => [r.id, r.name]));
 		return ids.map((id) => ({ id, name: byId.get(id) ?? id }));
+	}
+
+	/**
+	 * Names for the draft's **stored participants** (not just live sockets), so a
+	 * seat that is not connected — e.g. anyone revisiting a finished draft — still
+	 * renders a real name instead of an id fragment. `namesFor` substitutes the id
+	 * for a participant with no `user` row (a deleted account); those entries are
+	 * dropped so the client's short-id fallback (pseudonymisation) applies instead.
+	 */
+	private async broadcastNames(): Promise<void> {
+		const state = await this.currentState();
+		if (!state) return; // waiting room: the lobby renders live presence
+		const users = (await this.namesFor(state.participants)).filter((u) => u.name !== u.id);
+		this.sendToAll({ type: 'names', users });
 	}
 
 	/** Current authoritative state, reloading from storage after hibernation. */
@@ -159,6 +174,7 @@ export class DraftRoom extends DurableObject {
 		await this.ctx.storage.put(STATE_KEY, toWireState(this.state));
 		this.sendToAll({ type: 'state', state: toWireState(this.state) });
 		this.sendToAll({ type: 'event', event: 'draft-started', payload: { draftId } });
+		await this.broadcastNames();
 	}
 
 	/**
@@ -212,6 +228,7 @@ export class DraftRoom extends DurableObject {
 			const { 0: client, 1: server } = new WebSocketPair();
 			this.ctx.acceptWebSocket(server, [userId]);
 			await this.broadcastPresence();
+			await this.broadcastNames();
 			const state = await this.currentState();
 			server.send(JSON.stringify({ type: 'state', state: state ? toWireState(state) : null }));
 			return new Response(null, { status: 101, webSocket: client });

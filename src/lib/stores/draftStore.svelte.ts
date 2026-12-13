@@ -6,6 +6,7 @@ export const store = $state({
 	draftId: '',
 	connectedUsers: 0,
 	presenceUsers: [] as PresenceUser[], // Connected players + names, for seats/turns
+	participantNames: {} as Record<string, string>, // Stored-participant names (incl. disconnected seats)
 	currentPileIndex: 0,
 	draftReady: false,
 	participants: [] as string[],
@@ -72,6 +73,7 @@ export function resetDraftStore() {
 	store.draftId = '';
 	store.connectedUsers = 0;
 	store.presenceUsers = [];
+	store.participantNames = {};
 	store.currentPileIndex = 0;
 	store.draftReady = false;
 	store.participants = [];
@@ -114,7 +116,11 @@ export function getCurrentPack(playerIndex: number) {
 	return store.rounds[store.currentRound][packIndex];
 }
 
-/** A player's display name from live presence, falling back to a short id. */
+/** A player's display name from stored participants, live presence, then a short id. */
 export function playerName(id: string): string {
-	return store.presenceUsers.find((u) => u.id === id)?.name || id.slice(0, 8);
+	return (
+		store.participantNames[id] ||
+		store.presenceUsers.find((u) => u.id === id)?.name ||
+		id.slice(0, 8)
+	);
 }

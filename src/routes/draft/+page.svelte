@@ -4,6 +4,7 @@
 	import {
 		applyState,
 		applyPresence,
+		applyNames,
 		applyEvent,
 		hydrateCards,
 		setActionSender
@@ -211,6 +212,7 @@
 				}
 				if (msg.type === 'state') applyState(msg.state);
 				else if (msg.type === 'presence') applyPresence(msg.users);
+				else if (msg.type === 'names') applyNames(msg.users);
 				else if (msg.type === 'event') applyEvent(msg.event, msg.payload);
 				else if (msg.type === 'error') console.error('Draft error:', msg.message);
 			});
