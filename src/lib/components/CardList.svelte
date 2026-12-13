@@ -373,7 +373,7 @@
 	// Handler for YDK download
 	function handleYdkDownload() {
 		const ydkContent = convertToYdk(cube);
-		downloadYdkFile(ydkContent, 'ygo_draft_deck.ydk');
+		downloadYdkFile(ydkContent);
 	}
 
 	// Clear all selections

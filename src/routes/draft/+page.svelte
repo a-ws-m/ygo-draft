@@ -32,6 +32,11 @@
 	let loadError = $state<string | null>(null);
 	let isCreator = $state(false);
 	let creatorId = $state('');
+	// The draft's "show every participant's deck" option (off by default).
+	let showAllDecks = $state(false);
+	// Creator-supplied label; falls back to "Draft" when blank.
+	let draftName = $state<string | null>(null);
+	const displayName = $derived(draftName?.trim() || 'Draft');
 	let showRulesModal = $state(false);
 	let linkCopied = $state(false);
 	let shareableUrl = $state('');
@@ -113,6 +118,8 @@
 			const userId = authStore.session?.user?.id;
 			isCreator = !!userId && draft.created_by === userId;
 			creatorId = draft.created_by ?? '';
+			showAllDecks = draft.show_all_decks;
+			draftName = draft.name;
 
 			draftStore.initializeDraft({
 				id: draftId,
@@ -382,6 +389,12 @@
 	{:else if !draftStore.store.draftStarted}
 		<div class="px-page-margin py-section mx-auto flex max-w-3xl flex-col items-center text-center">
 			<h1 class="font-display text-headline-lg text-on-surface mb-gutter-sm">Draft Waiting Room</h1>
+			<p
+				class="font-display text-title-lg text-on-surface mb-gutter-sm"
+				data-testid="draft-name-display"
+			>
+				{displayName}
+			</p>
 			<span hidden data-testid="draft-ready"
 				>{draftStore.store.draftReady ? 'ready' : 'waiting'}</span
 			>
@@ -500,7 +513,10 @@
 		<header
 			class="border-ink bg-surface gap-gutter-md px-gutter-md py-gutter-sm flex items-center justify-between border-b-2"
 		>
-			<p class="font-body text-body-md text-on-surface">Draft ID: {draftId}</p>
+			<p class="font-body text-body-md text-on-surface">
+				{displayName}
+				<span class="text-on-surface-variant">· Draft ID: {draftId}</span>
+			</p>
 			<div class="gap-gutter-sm flex items-center">
 				{#if isSpectator}
 					<Badge variant="warning" size="lg" data-testid="spectating">
@@ -585,36 +601,45 @@
 				class="gap-gutter-lg p-gutter-lg flex w-full flex-col items-center"
 				data-testid="results"
 			>
+				<h2 class="font-display text-title-lg text-on-surface" data-testid="draft-name-display">
+					{displayName}
+				</h2>
 				<Alert variant="success" class="w-full max-w-2xl">
-					Draft finished — here are everyone's decks.
+					{#if showAllDecks || myIndex === -1}
+						Draft finished — here are everyone's decks.
+					{:else}
+						Draft finished — here's your deck.
+					{/if}
 				</Alert>
 
 				{#each draftStore.store.participants as playerId, index (playerId)}
-					<Card class="w-full md:w-2/3" data-testid="result-deck-{index}">
-						<div class="gap-gutter-md flex flex-col">
-							<div class="flex items-center justify-between">
-								<span
-									class="gap-gutter-sm font-display text-title-lg text-on-surface flex items-center"
-								>
-									{draftStore.playerName(playerId)}
-									{#if playerId === draftStore.store.userId}
-										<Badge variant="primary" size="sm">You</Badge>
-									{/if}
-									{#if playerId === creatorId}
-										<Badge variant="neutral" size="sm">Host</Badge>
-									{/if}
-								</span>
-								<Badge variant="neutral">
-									{draftStore.store.draftedDecks[index]?.length ?? 0} cards
-								</Badge>
+					{#if showAllDecks || myIndex === -1 || playerId === draftStore.store.userId}
+						<Card class="w-full md:w-2/3" data-testid="result-deck-{index}">
+							<div class="gap-gutter-md flex flex-col">
+								<div class="flex items-center justify-between">
+									<span
+										class="gap-gutter-sm font-display text-title-lg text-on-surface flex items-center"
+									>
+										{draftStore.playerName(playerId)}
+										{#if playerId === draftStore.store.userId}
+											<Badge variant="primary" size="sm">You</Badge>
+										{/if}
+										{#if playerId === creatorId}
+											<Badge variant="neutral" size="sm">Host</Badge>
+										{/if}
+									</span>
+									<Badge variant="neutral">
+										{draftStore.store.draftedDecks[index]?.length ?? 0} cards
+									</Badge>
+								</div>
+								<CardList
+									cube={draftStore.store.draftedDecks[index] ?? []}
+									showYdkDownload={true}
+									showChart={true}
+								/>
 							</div>
-							<CardList
-								cube={draftStore.store.draftedDecks[index] ?? []}
-								showYdkDownload={true}
-								showChart={true}
-							/>
-						</div>
-					</Card>
+						</Card>
+					{/if}
 				{/each}
 			</div>
 		{:else if draftStore.store.draftMethod === 'winston'}

@@ -22,7 +22,10 @@ export const toDraft = (d: DraftSelect): DraftRow => ({
 	number_of_piles: d.numberOfPiles,
 	pack_size: d.packSize,
 	drafted_deck_size: d.draftedDeckSize,
-	picks_per_pack: d.picksPerPack
+	picks_per_pack: d.picksPerPack,
+	show_all_decks: d.showAllDecks,
+	name: d.name,
+	source_cube_id: d.sourceCubeId
 });
 
 export const toCube = (c: CubeSelect): CubeRow => ({

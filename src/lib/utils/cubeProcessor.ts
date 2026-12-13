@@ -1,5 +1,6 @@
 import Papa from 'papaparse';
 import { fetchCardData, formatCardsFromDatabase } from '#lib/services/cardService.ts';
+import { localTimestamp } from './ydkExporter.ts';
 
 /** A processed cube, plus the rarity metadata the form reads off the array. */
 export interface ProcessedCube extends Array<any> {
@@ -109,4 +110,64 @@ export async function processCubeFile(file: File): Promise<ProcessedCube> {
 	}
 
 	return cube;
+}
+
+/** The minimum card shape the CSV exporter reads. */
+export interface CsvRow {
+	id: number;
+	name: string;
+	type: string;
+	quantity?: number;
+	custom_rarity?: string | null;
+}
+
+/** RFC 4180: quote a field holding a comma, quote, CR/LF, or edge whitespace. */
+function csvField(value: string | number): string {
+	const text = String(value);
+	return /[",\r\n]/.test(text) || text !== text.trim() ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/**
+ * Serialises a cube to the exact CSV shape `processCubeFile` reads back:
+ * `id,name,type,quantity`, plus a `customRarity` column only when a card carries
+ * one. No header row — the importer rejects one. A leading UTF-8 BOM is included
+ * because Excel needs it and PapaParse strips it on re-import.
+ */
+export function cubeToCsv(cards: CsvRow[]): string {
+	const withRarity = cards.some((card) => card.custom_rarity);
+	return (
+		'\uFEFF' +
+		cards
+			.map((card) => {
+				const fields: Array<string | number> = [card.id, card.name, card.type, card.quantity ?? 1];
+				if (withRarity) fields.push(card.custom_rarity ?? '');
+				return fields.map(csvField).join(',');
+			})
+			.map((row) => `${row}\r\n`)
+			.join('')
+	);
+}
+
+/** Downloads the cube as `<slug>-<timestamp>.csv`, stamped by the shared helper. */
+export function downloadCubeCsv(cards: CsvRow[], cubeName: string): void {
+	const slug =
+		cubeName
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, '-')
+			.replace(/^-+|-+$/g, '') || 'cube';
+
+	const blob = new Blob([cubeToCsv(cards)], { type: 'text/csv;charset=utf-8' });
+	const url = URL.createObjectURL(blob);
+
+	const a = document.createElement('a');
+	a.href = url;
+	a.download = `${slug}-${localTimestamp()}.csv`;
+	document.body.appendChild(a);
+	a.click();
+
+	// Clean up
+	setTimeout(() => {
+		document.body.removeChild(a);
+		URL.revokeObjectURL(url);
+	}, 0);
 }

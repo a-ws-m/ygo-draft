@@ -60,6 +60,17 @@ export const drafts = sqliteTable(
 		packSize: integer('pack_size'),
 		draftedDeckSize: integer('drafted_deck_size'),
 		picksPerPack: integer('picks_per_pack').default(1),
+		// Creator-set option: show every participant's deck on the results screen.
+		// Off by default (owner decision) — the results screen then shows only the
+		// viewer's own deck.
+		showAllDecks: integer('show_all_decks', { mode: 'boolean' }).default(false).notNull(),
+		// Optional creator-supplied label (trimmed, ≤60 chars server-side), shown in
+		// the waiting room and on the results screen. NULL when the creator left it
+		// blank; the UI then falls back to the source cube's name or "Draft".
+		name: text('name'),
+		// When the draft finished. Written by the `DraftRoom` Durable Object's finish
+		// path, never by `POST /api/drafts`; NULL while the draft is running.
+		finishedAt: integer('finished_at', { mode: 'timestamp' }),
 		// The public cube this draft was launched from, if any. A launch row is
 		// written on finish (see `cube_launches`), never here.
 		sourceCubeId: text('source_cube_id').references(() => publicCubes.id, { onDelete: 'set null' })

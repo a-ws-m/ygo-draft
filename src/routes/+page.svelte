@@ -3,7 +3,7 @@
 	import CubeForm, { processedToCubeInput } from '#lib/components/CubeForm.svelte';
 	import CardList from '#lib/components/CardList.svelte';
 	import UnsavedChangesModal from '#lib/components/UnsavedChangesModal.svelte';
-	import { ApiError, getCards, getCube } from '#lib/api/index.ts';
+	import { ApiError, getCards, getCube, getDraft } from '#lib/api/index.ts';
 	import type { CubeVisibility } from '#lib/api/types.ts';
 	import { createUnsavedGuard } from '#lib/utils/unsaved-guard.svelte.ts';
 	import { formatCardsFromDatabase } from '#lib/services/cardService.ts';
@@ -27,6 +27,12 @@
 		browser ? (page.url.searchParams.get('cube') ?? undefined) : undefined
 	);
 
+	// Set when arriving from a "My drafts" row's settings link: reopen that
+	// draft's setup, pre-configured from what it was created with.
+	const fromDraftId = $derived(
+		browser ? (page.url.searchParams.get('fromDraft') ?? undefined) : undefined
+	);
+
 	// The cube loaded into the draft form: shown in the preview and, once
 	// published, carried into the publish panel below.
 	let cube = $state<any[]>([]);
@@ -43,7 +49,7 @@
 	// the public library (`?cube=<id>`) is also exempt — it still exists in the
 	// library, so leaving costs nothing and warning would be noise.
 	const guard = createUnsavedGuard({
-		isDirty: () => cube.length > 0 && !publishedId && !sourceCubeId,
+		isDirty: () => cube.length > 0 && !publishedId && !sourceCubeId && !fromDraftId,
 		allow: (to) => to.url.pathname.endsWith('/draft') || to.url.pathname.endsWith('/async-draft')
 	});
 
@@ -97,6 +103,87 @@
 				if (!cancelled) cubeError = e instanceof ApiError ? e.message : 'Could not load this cube.';
 			} finally {
 				if (!cancelled) cubeLoading = false;
+			}
+		})();
+
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	// `?fromDraft=<id>`: reopen a past draft's setup with its settings applied.
+	// Same shape as the `?cube=` reader — client-only, and any failure leaves the
+	// ordinary form on screen rather than a broken one.
+	let draftSettings = $state<Record<string, unknown> | null>(null);
+	let draftError = $state<string | null>(null);
+	let draftLoading = $state(false);
+	let fromDraftCubeId = $state<string | null>(null);
+
+	$effect(() => {
+		const id = fromDraftId;
+		// Ownership can't be judged until the session is known.
+		if (!id || authStore.loading) return;
+		let cancelled = false;
+		draftLoading = true;
+		draftSettings = null;
+		draftError = null;
+
+		(async () => {
+			try {
+				const { draft } = await getDraft(id);
+				if (cancelled) return;
+				// The draft read is public, so ownership is checked here: only the
+				// draft's creator may seed a setup from it.
+				const userId = authStore.session?.user?.id;
+				if (!userId) {
+					draftError = 'Sign in to load a draft’s settings.';
+					return;
+				}
+				if (draft.created_by !== userId) {
+					draftError = 'That draft isn’t yours, so its settings can’t be loaded.';
+					return;
+				}
+				draftSettings = {
+					draftMethod: draft.draft_method,
+					poolSize: draft.pool_size,
+					draftedDeckSize: draft.drafted_deck_size,
+					numberOfPlayers: draft.number_of_players,
+					// A grid draft stores its grid size in `number_of_piles`.
+					numberOfPiles: draft.draft_method === 'grid' ? undefined : draft.number_of_piles,
+					gridSize: draft.draft_method === 'grid' ? draft.number_of_piles : undefined,
+					packSize: draft.pack_size,
+					picksPerPack: draft.picks_per_pack,
+					showAllDecks: draft.show_all_decks,
+					// Round-trips the draft's label back into the form.
+					name: draft.name ?? undefined
+				};
+
+				// The cube a draft launched from isn't one of its settings, but
+				// loading it makes the link reopen the whole setup.
+				const cubeId = draft.source_cube_id;
+				if (!cubeId) return;
+				fromDraftCubeId = cubeId;
+				const loaded = await getCube(cubeId);
+				if (cancelled) return;
+				// Same hydration the cube detail page uses: ids → card bodies.
+				const rows = await getCards([...new Set(loaded.cards.map((c) => c.card_id))]);
+				if (cancelled) return;
+				const byId = new Map(rows.map((row) => [row.id, row]));
+				const merged = [...loaded.cards]
+					.sort((a, b) => a.index - b.index)
+					.flatMap((c) => {
+						const row = byId.get(c.card_id);
+						return row ? [{ ...row, custom_rarity: c.custom_rarity ?? null }] : [];
+					});
+				cubeCards = formatCardsFromDatabase(merged);
+				cubeName = loaded.name;
+				cubeDescription = loaded.description;
+				cubeVisibility = loaded.visibility === 'public' ? 'public' : 'unlisted';
+			} catch (e) {
+				if (!cancelled)
+					draftError = e instanceof ApiError ? e.message : 'Could not load that draft.';
+			} finally {
+				if (!cancelled) draftLoading = false;
 			}
 		})();
 
@@ -233,7 +320,7 @@
 		</div>
 
 		<!-- Cube source: a public cube opened by link, or one handed over from the builder. -->
-		{#if sourceCubeId || fromBuilder}
+		{#if sourceCubeId || fromBuilder || fromDraftId}
 			{#if cubeError}
 				<Alert variant="error" title="Couldn't load that cube" class="w-full max-w-xl">
 					{cubeError} You can still upload your own cube below.
@@ -250,6 +337,30 @@
 						Drafting from the cube you just built.
 					{/if}
 				</p>
+			{:else if fromDraftId}
+				{#if draftLoading}
+					<div class="flex w-full max-w-xl justify-center">
+						<Loading label="Loading your draft's settings…" />
+					</div>
+				{:else if draftError}
+					<Alert
+						variant="error"
+						title="Couldn't load that draft"
+						class="w-full max-w-xl"
+						data-testid="from-draft-error"
+					>
+						{draftError} You can still set up a new draft below.
+					</Alert>
+				{:else}
+					<p class="font-body text-body-md text-on-surface-variant" data-testid="from-draft-notice">
+						Loaded the settings from your draft
+						{#if cubeName}
+							and its cube <strong class="text-on-surface">{cubeName}</strong>.
+						{:else}
+							.
+						{/if}
+					</p>
+				{/if}
 			{:else if cubeName}
 				<p class="font-body text-body-md text-on-surface-variant" data-testid="cube-source-notice">
 					Drafting from the public cube <strong class="text-on-surface">{cubeName}</strong>.
@@ -261,8 +372,10 @@
 			<!-- Draft Form - using callback prop instead of event -->
 			<Card class="w-full max-w-lg">
 				<DraftForm
-					{sourceCubeId}
+					sourceCubeId={sourceCubeId ?? fromDraftCubeId ?? undefined}
 					initialCube={cubeCards ?? undefined}
+					initialCubeName={cubeName ?? undefined}
+					initialSettings={draftSettings ?? undefined}
 					onCubeUploaded={(uploadedCube) => (cube = uploadedCube)}
 				/>
 			</Card>
@@ -357,10 +470,8 @@
 			<h2>How to build and upload a cube</h2>
 			<ol>
 				<li>
-					<strong>Build the card list.</strong> The easiest way is the
-					<a href="https://ygoprodeck.com/cube/" target="_blank" rel="noopener noreferrer">
-						YGOProdeck cube builder</a
-					>: search for cards, add them to your cube, and save it.
+					<strong>Build the card list.</strong> The easiest way is our
+					<a href="/builder">cube builder</a>: search for cards, add them to your cube, and save it.
 				</li>
 				<li><strong>Download the cube as a CSV file.</strong></li>
 				<li>

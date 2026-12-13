@@ -153,6 +153,12 @@
 						<li role="menuitem"><ThemeChanger /></li>
 
 						<li role="menuitem">
+							<a href="/builder" class={menuItem} data-testid="nav-builder-mobile">
+								<span aria-hidden="true"><Icon name="package" size="16" /></span>
+								Build a cube
+							</a>
+						</li>
+						<li role="menuitem">
 							<a href="/cubes" class={menuItem} data-testid="nav-cubes-mobile">
 								<span aria-hidden="true"><Icon name="grid" size="16" /></span>
 								Browse cubes
@@ -182,6 +188,10 @@
 				<!-- Desktop navigation options -->
 				<div class="gap-gutter-xs hidden items-center md:flex">
 					<ThemeChanger />
+					<a href="/builder" class={ghostLink} data-testid="nav-builder">
+						<span aria-hidden="true"><Icon name="package" size="16" /></span>
+						Build a cube
+					</a>
 					<a href="/cubes" class={ghostLink} data-testid="nav-cubes">
 						<span aria-hidden="true"><Icon name="grid" size="16" /></span>
 						Browse cubes

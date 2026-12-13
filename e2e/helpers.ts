@@ -106,7 +106,8 @@ export async function signUpPermanent(
 export async function createDraft(
 	context: BrowserContext,
 	method: 'winston' | 'rochester' | 'grid',
-	players = 2
+	players = 2,
+	showAllDecks = true
 ): Promise<string> {
 	const res = await context.request.post('/api/drafts', {
 		headers: { origin: BASE },
@@ -117,7 +118,10 @@ export async function createDraft(
 				number_of_players: players,
 				number_of_piles: 3,
 				pack_size: 3,
-				drafted_deck_size: 8
+				drafted_deck_size: 8,
+				// The results screen lists every deck only for drafts that opted in
+				// (the default is off), and the multiplayer/screenshot suites assert both.
+				show_all_decks: showAllDecks
 			},
 			cubes: CARDS.map((c, index) => ({ card_id: c.id, index }))
 		}

@@ -60,9 +60,24 @@ function isExtraDeckCard(card: any): boolean {
 }
 
 /**
+ * Local filesystem-safe timestamp: YYYY-MM-DD-HHmm (no colons — illegal on Windows).
+ * Shared with the CSV export so both downloads stamp the same way.
+ */
+export function localTimestamp(date: Date = new Date()): string {
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return (
+		`${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+		`-${pad(date.getHours())}${pad(date.getMinutes())}`
+	);
+}
+
+/**
  * Triggers a download of the YDK file
  */
-export function downloadYdkFile(ydkContent: string, filename: string = 'yugioh_deck.ydk'): void {
+export function downloadYdkFile(
+	ydkContent: string,
+	filename: string = `ygo-draft-deck-${localTimestamp()}.ydk`
+): void {
 	const blob = new Blob([ydkContent], { type: 'text/plain' });
 	const url = URL.createObjectURL(blob);
 

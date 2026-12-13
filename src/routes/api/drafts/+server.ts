@@ -1,6 +1,6 @@
-import { and, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import { getDb, type Db } from '#lib/server/db/index.ts';
-import { cards, cubes, drafts, publicCubes } from '#lib/server/db/schema.ts';
+import { cards, cubes, drafts, publicCubes, user } from '#lib/server/db/schema.ts';
 import { fail } from '#lib/server/api.ts';
 import type { CreateDraftRequest } from '#lib/api/types.ts';
 
@@ -13,6 +13,7 @@ const MAX_PLAYERS = 10; // was `max_players_limit` CHECK
 // App-wide minimums (owner decision): an undersized cube isn't a real draft.
 const MIN_POOL_SIZE = 24;
 const MIN_DRAFTED_DECK_SIZE = 8;
+const MAX_NAME_LENGTH = 60; // draft label cap, enforced server-side
 const DRAFT_METHODS = new Set(['winston', 'rochester', 'grid', 'asynchronous']);
 // D1 caps a statement at 100 bound params. Drizzle binds 5 per cube row
 // (draft_id, card_id, index, picked, custom_rarity) → 20 rows per insert.
@@ -64,6 +65,12 @@ export const POST = async ({ request, locals }) => {
 	// flow, but a non-async draft below 2 players isn't a real multiplayer draft.
 	if (d.draft_method !== 'asynchronous' && d.number_of_players < 2)
 		return fail(400, 'number_of_players must be at least 2 for non-asynchronous drafts');
+	if (d.show_all_decks !== undefined && typeof d.show_all_decks !== 'boolean')
+		return fail(400, 'show_all_decks must be a boolean');
+	// Optional label: a non-string is rejected; otherwise trimmed and capped at 60.
+	if (d.name !== undefined && d.name !== null && typeof d.name !== 'string')
+		return fail(400, 'name must be a string');
+	const draftName = typeof d.name === 'string' ? d.name.trim().slice(0, MAX_NAME_LENGTH) : null;
 	for (const [name, value] of [
 		['pack_size', d.pack_size],
 		['number_of_piles', d.number_of_piles],
@@ -179,6 +186,8 @@ export const POST = async ({ request, locals }) => {
 		packSize: d.pack_size ?? null,
 		draftedDeckSize: d.drafted_deck_size ?? null,
 		picksPerPack: d.picks_per_pack ?? 1,
+		showAllDecks: d.show_all_decks ?? false,
+		name: draftName || null,
 		sourceCubeId: d.source_cube_id ?? null
 	});
 
@@ -202,4 +211,64 @@ export const POST = async ({ request, locals }) => {
 	}
 
 	return Response.json({ id }, { status: 201 });
+};
+
+/**
+ * `GET /api/drafts?mine=1` — the caller's own drafts, newest first (≤50). Each
+ * row carries resolved participant names (`participants`, ≤10 ids per draft,
+ * chunked `IN` at D1's 100-param cap) and the source cube's name. Session-gated;
+ * nothing beyond this DTO is returned.
+ */
+export const GET = async ({ url, locals }) => {
+	if (!locals.user) return fail(401, 'Unauthorized');
+	if (url.searchParams.get('mine') !== '1') return fail(400, 'Expected ?mine=1');
+
+	const db = getDb();
+	const rows = await db
+		.select()
+		.from(drafts)
+		.where(eq(drafts.createdBy, locals.user.id))
+		.orderBy(desc(drafts.createdAt))
+		.limit(50);
+
+	const userIds = [...new Set(rows.flatMap((r) => r.participants ?? []))];
+	const names = new Map<string, string>();
+	for (const part of chunk(userIds, ID_CHUNK)) {
+		const users = await db
+			.select({ id: user.id, name: user.name })
+			.from(user)
+			.where(inArray(user.id, part));
+		for (const u of users) names.set(u.id, u.name);
+	}
+
+	const cubeIds = [...new Set(rows.map((r) => r.sourceCubeId).filter((v): v is string => !!v))];
+	const cubeNames = new Map<string, string>();
+	for (const part of chunk(cubeIds, ID_CHUNK)) {
+		const found = await db
+			.select({ id: publicCubes.id, name: publicCubes.name })
+			.from(publicCubes)
+			.where(inArray(publicCubes.id, part));
+		for (const c of found) cubeNames.set(c.id, c.name);
+	}
+
+	const list = rows.map((r) => {
+		const participants = (r.participants ?? []).map((id) => ({
+			id,
+			name: names.get(id) ?? 'Unknown'
+		}));
+		return {
+			id: r.id,
+			name: r.name,
+			status: r.status,
+			draft_method: r.draftMethod,
+			created_at: Math.floor(r.createdAt.getTime() / 1000),
+			finished_at: r.finishedAt ? Math.floor(r.finishedAt.getTime() / 1000) : null,
+			source_cube_id: r.sourceCubeId,
+			source_cube_name: r.sourceCubeId ? (cubeNames.get(r.sourceCubeId) ?? null) : null,
+			participant_count: participants.length,
+			participants
+		};
+	});
+
+	return Response.json({ drafts: list });
 };

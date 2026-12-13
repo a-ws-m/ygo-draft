@@ -106,6 +106,7 @@ The app reads card art from the public R2 domain, so without uploaded images it 
 
 - **Anonymous by default.** A first visit mints an anonymous better-auth `user` row (`isAnonymous: true`) and a session, so anyone can draft immediately with no sign-up.
 - **Permanent accounts** are email + password. A permanent account must **verify its email** before it can publish a cube, upvote, favourite or add friends; verification mail is sent through the `send_email` binding. A verified account can also set a unique display name (obscenity-checked) and a profile picture: pick a card and choose a circular crop (`pfp_card_id` + `pfp_crop`, rendered with CSS over the card image — no extra image hosting).
+- **Social sign-in.** You can also sign in — and link an anonymous session — with **GitHub** or **Discord**. **Google** is wired the same way but stays disabled until its credentials are provided. The six keys are `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET`, `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET` and `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (the Google pair is unused until supplied), read from the Worker env. Each provider console needs the callback URL `https://ygo.moriarty-media.uk/api/auth/callback/<provider>` (e.g. `…/callback/github`), or `http://localhost:4173/api/auth/callback/<provider>` for local dev. The provider shares your email (and display name and avatar) on link; the account keeps its own generated display name.
 - **Anon → permanent migration.** Linking an anonymous session to a permanent account fires better-auth's `onLinkAccount` callback, which re-points the guest's `drafts.created_by`, `cubes.owner` and `drafts.participants` at the new user id _before_ better-auth deletes the anonymous row (`src/lib/server/auth.ts`).
 - **Friends** (verified accounts only): send a request by display name, accept/decline, and see who is **online**. Presence is a lightweight heartbeat — non-anonymous signed-in clients `POST /api/presence` once a minute, and a friend counts as online when their `presence.last_seen_at` is within **120 s**. The GDPR sweep skips users that still hold a friendship or presence row.
 
@@ -165,6 +166,13 @@ pnpm db:migrate:remote
 pnpm exec wrangler secret put BETTER_AUTH_SECRET
 pnpm exec wrangler secret put TURNSTILE_SECRET_KEY
 pnpm exec wrangler secret put LIVE_TICKET_SECRET
+# Social sign-in (GitHub and Discord), plus Google once its credentials exist:
+pnpm exec wrangler secret put GITHUB_CLIENT_ID
+pnpm exec wrangler secret put GITHUB_CLIENT_SECRET
+pnpm exec wrangler secret put DISCORD_CLIENT_ID
+pnpm exec wrangler secret put DISCORD_CLIENT_SECRET
+pnpm exec wrangler secret put GOOGLE_CLIENT_ID      # unused until provided
+pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET  # unused until provided
 
 # 3. Deploy the Worker.
 pnpm exec wrangler deploy

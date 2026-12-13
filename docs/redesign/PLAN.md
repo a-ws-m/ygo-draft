@@ -282,16 +282,20 @@ Implementation note: the `cards` **JSON blob stays the source of truth** for a c
 
 Implementation: compute per-cube aggregates at publish/update and store them on `public_cubes` — `card_id_min`, `card_id_max`, `tcg_date_min`, `tcg_date_max` — so range filters are indexed comparisons and never scan the blob. Cards with no `tcg_date` (OCG-only/unreleased) need an explicit, documented rule. The derived `public_cube_cards(cube_id, card_id)` table (if built) also answers membership; the blob stays the source of truth.
 
-## F8 — Social sign-ins (Google, GitHub, Discord) — planned (owner, 2026-12-13)
+## F8 — Social sign-ins (GitHub, Discord; Google pending credentials) — implemented (owner, 2026-12-13)
 
 **Owner ask:** add social sign-ins (Google, GitHub, Discord, …), noting that some
 may need extra verification work ("expected DNS").
 
-**Status: not implemented.** `src/lib/server/auth.ts` configures no
-`socialProviders`, and `LoginPrompt` renders only email/password + anonymous. The
-Stitch auth screen shows Discord/Google buttons — **do not render them until the
-providers are configured** (`DESIGN-SPEC.md` §7 already warns about buttons that
-404).
+**Status: implemented.** `src/lib/server/auth.ts` wires `socialProviders` for
+**GitHub** and **Discord** plus `accountLinking` for those two, and `LoginPrompt`
+renders "Continue with GitHub / Discord" buttons. **Google is pending
+credentials** — its `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are empty, so the
+provider is configured but not enabled; the buttons do not render for it. All six
+credential keys are set per environment with `wrangler secret put` (see README),
+and each provider console registers the callback URL
+`https://ygo.moriarty-media.uk/api/auth/callback/<provider>` (plus its localhost
+equivalent).
 
 **Why it matters here:** social sign-in is the cheapest route to a _verified_
 account, and every community action (publish, upvote, favourite, friends) is
@@ -318,9 +322,13 @@ registered redirect URI and its own `BETTER_AUTH_URL`**.
 - **`requireEmailVerification`** is per-provider and opt-in — set it for
   `google`, **never** for discord/github/facebook (the official warning: a
   provider that always reports unverified would block every sign-in).
-- **Turnstile does not cover the social flow by default** — the captcha plugin
-  protects the email/password endpoints; covering `/sign-in/social` means adding
-  it to the plugin's `endpoints`.
+- **Turnstile deliberately does NOT cover the social flow.** The OAuth callback
+  is a provider redirect, so no client token can ride it; gating only the
+  initiation would require a fresh single-use token per click (breaking real
+  sign-ins when it is stale) to stop bots that cannot complete the flow anyway
+  (they would need a real provider account). The captcha plugin therefore stays
+  scoped to the email/password endpoints (`/sign-in/anonymous`,
+  `/sign-up/email`).
 - **`emailVerified` per provider** — Google yes; GitHub usually; Discord when
   their email is verified; Microsoft no; Facebook no; Apple yes but only on the
   first authorization. This is what decides whether a social user passes our
@@ -367,11 +375,12 @@ the UI (prompt for an email) rather than letting the sign-in fail silently.
    `cubes.owner` / `participants` must be migrated inside the callback (already
    done for the email flow). A permanent email/password user linking a provider
    needs `accountLinking` configured deliberately.
-3. **Which providers to ship.** Recommendation: **Discord + Google first** — the
-   only two where both the setup effort and the `emailVerified` gate line up;
-   **GitHub optional** (low audience fit); **skip Apple and Meta** (Apple's
-   rotation/return-URL constraints and Meta's always-false `emailVerified` do not
-   pay off).
+3. **Which providers to ship.** The recommended set was **Discord + Google** —
+   the only two where both the setup effort and the `emailVerified` gate line up.
+   **GitHub shipped as the free/low-effort one** (a console app + redirect URI, no
+   verification), and **Google is pending credentials**. **Apple and Meta were
+   skipped** (Apple's rotation/return-URL constraints and Meta's always-false
+   `emailVerified` do not pay off).
 4. **Privacy.** better-auth stores **OAuth access/refresh tokens in the `account`
    table unencrypted by default** (it documents an encryption hook), alongside
    the provider subject id, email, name and avatar. Google's **Limited Use**
@@ -381,9 +390,9 @@ the UI (prompt for an email) rather than letting the sign-in fail silently.
    privacy policy should name the providers.
 
 **Estimated effort:** config + secrets + `LoginPrompt` buttons + the
-`emailVerified`/linking decisions + tests ≈ **1 day for Discord + Google**
-(GitHub is a near-copy if added later), the Google share gated on domain
-verification.
+`emailVerified`/linking decisions + tests ≈ **1 day for Discord + Google**;
+GitHub shipped alongside as a near-copy of Discord, while the Google share stays
+gated on domain verification.
 
 ## F9 — Review follow-ups (greenfield review, 2026-12-13)
 

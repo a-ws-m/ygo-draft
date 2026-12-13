@@ -56,11 +56,11 @@ async function expectProgress(pages: Page[], before: string) {
 }
 
 /** Create a fresh 2-player draft and connect both browser contexts to it. */
-async function setupDraft(browser: Browser, method: Method): Promise<Session> {
+async function setupDraft(browser: Browser, method: Method, showAllDecks = true): Promise<Session> {
 	const ctxA = await browser.newContext();
 	const ctxB = await browser.newContext();
 	const aId = await signIn(ctxA);
-	const draftId = await createDraft(ctxA, method);
+	const draftId = await createDraft(ctxA, method, 2, showAllDecks);
 	const bId = await signIn(ctxB);
 	const A = await openDraft(ctxA, draftId);
 	await expect(A.getByTestId('presence-count')).toContainText('1/2');
@@ -107,7 +107,7 @@ async function doAction(s: Session, method: Method, w: any) {
 }
 
 /** Drive the draft to completion, asserting convergence after every action. */
-async function playToCompletion(s: Session, method: Method) {
+async function finishDraft(s: Session, method: Method) {
 	const pages = [s.A, s.B];
 	let guard = 0;
 	while (guard++ < 60) {
@@ -121,10 +121,15 @@ async function playToCompletion(s: Session, method: Method) {
 	for (const p of pages) {
 		expect((await wire(p)).allFinished, 'both contexts reached finished').toBe(true);
 	}
+}
+
+/** Play to the results screen of a draft that opted into showing every deck. */
+async function playToCompletion(s: Session, method: Method) {
+	await finishDraft(s, method);
 	// Results screen: every player's deck is listed, labelled with their name.
-	await expect(pages[0].getByTestId('results')).toBeVisible();
-	await expect(pages[0].getByTestId('result-deck-0')).toBeVisible();
-	await expect(pages[0].getByTestId('result-deck-1')).toBeVisible();
+	await expect(s.A.getByTestId('results')).toBeVisible();
+	await expect(s.A.getByTestId('result-deck-0')).toBeVisible();
+	await expect(s.A.getByTestId('result-deck-1')).toBeVisible();
 }
 
 const dispose = async (s: Session) => {
@@ -243,8 +248,21 @@ for (const method of METHODS) {
 	});
 }
 
-// ── Presence / capacity ─────────────────────────────────────────────────────
+// ── Results: the "everyone's decks" option is off unless the draft opted in ──
 
+test('results: only your own deck unless the draft opted in', async ({ browser }) => {
+	const s = await setupDraft(browser, 'winston', false);
+	await startDraft(s);
+	await finishDraft(s, 'winston');
+
+	// Off by default, so each viewer sees only their own deck.
+	await expect(s.A.getByTestId('results')).toBeVisible();
+	await expect(s.A.locator('[data-testid^="result-deck-"]')).toHaveCount(1);
+	await expect(s.B.locator('[data-testid^="result-deck-"]')).toHaveCount(1);
+	await dispose(s);
+});
+
+// ── Presence / capacity ─────────────────────────────────────────────────────
 test('waiting room: ready only at full roster; third user refused', async ({ browser }) => {
 	const ctxA = await browser.newContext();
 	const ctxB = await browser.newContext();

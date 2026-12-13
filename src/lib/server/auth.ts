@@ -1,4 +1,12 @@
-import { BETTER_AUTH_URL, BETTER_AUTH_SECRET, TURNSTILE_SECRET_KEY } from '$app/env/private';
+import {
+	BETTER_AUTH_URL,
+	BETTER_AUTH_SECRET,
+	TURNSTILE_SECRET_KEY,
+	GITHUB_CLIENT_ID,
+	GITHUB_CLIENT_SECRET,
+	DISCORD_CLIENT_ID,
+	DISCORD_CLIENT_SECRET
+} from '$app/env/private';
 import { building } from '$app/env';
 import { waitUntil } from 'cloudflare:workers';
 import { betterAuth } from 'better-auth/minimal';
@@ -18,6 +26,21 @@ import { generateUniqueDisplayName } from '#lib/server/display-name.ts';
  * `npx wrangler secret put TURNSTILE_SECRET_KEY`.
  */
 const TURNSTILE_TEST_SECRET = '1x0000000000000000000000000000000AA';
+
+/**
+ * A social-provider config, or `undefined` when either credential is missing or
+ * empty — better-auth drops an `undefined` provider, so a blank/partial pair
+ * (Google is deliberately not configured) is omitted rather than breaking
+ * sign-in. `mapProfileToUser` always returns an empty `name`: `user.name` is
+ * UNIQUE and broadcast publicly, so a provider's real profile name must never be
+ * adopted. The empty name makes OAuth sign-ups fall through the
+ * `databaseHooks.user.create.before` hook below, which assigns the same
+ * generated, card-derived display name as email/anonymous sign-up.
+ */
+const socialProvider = (clientId: string | undefined, clientSecret: string | undefined) =>
+	clientId && clientSecret
+		? { clientId, clientSecret, mapProfileToUser: () => ({ name: '' }) }
+		: undefined;
 
 /**
  * Server-side better-auth instance. The app is anonymous-only for now: the
@@ -45,6 +68,23 @@ export const auth = betterAuth({
 		// drafting as soon as they upgrade to a permanent account. Verification
 		// gates *publishing* (see `cubes-guard.ts`), not signing in.
 	},
+	// Social sign-in. Only a provider with a complete, non-empty credential pair
+	// is registered (`socialProvider` returns `undefined` otherwise).
+	socialProviders: {
+		github: socialProvider(GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET),
+		discord: socialProvider(DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET)
+	},
+	// GitHub/Discord are trusted, so a social sign-in may link to an existing
+	// account with the same email. A different email never auto-links
+	// (`allowDifferentEmails: false`), which would otherwise hand one person's
+	// provider identity to another person's account.
+	account: {
+		accountLinking: {
+			enabled: true,
+			trustedProviders: ['github', 'discord'],
+			allowDifferentEmails: false
+		}
+	},
 	// Display names are assigned server-side, never chosen by the client: an
 	// address must never become a name (it is broadcast publicly), and `user.name`
 	// is now UNIQUE. A name is drawn from the card table and de-duplicated here.
@@ -52,9 +92,11 @@ export const auth = betterAuth({
 		user: {
 			create: {
 				// Email/password sign-up sends an empty `name` (better-auth requires
-				// the field but accepts ""); anonymous sign-ups already carry a
-				// card-derived name from the plugin's `generateName`, so this is a
-				// no-op for them.
+				// the field but accepts ""); social sign-ups also arrive empty, via
+				// `mapProfileToUser` above, so their real profile name is never
+				// adopted; anonymous sign-ups already carry a card-derived name from
+				// the plugin's `generateName`, so this is a no-op for them. Anything
+				// else that lands here with a name keeps it.
 				before: async (newUser) =>
 					newUser.name
 						? undefined
@@ -85,7 +127,7 @@ export const auth = betterAuth({
 				void sendEmail({
 					to: user.email,
 					subject: 'Confirm your new email',
-					text: `Hi ${user.name},\n\nSomeone asked to change your DraftTable email to ${newEmail}. If that was you, confirm it here:\n\n${url}\n\nIf you didn't ask for this, ignore this email — your address stays unchanged.`
+					text: `Hi ${user.name},\n\nSomeone asked to change your YGO Draft email to ${newEmail}. If that was you, confirm it here:\n\n${url}\n\nIf you didn't ask for this, ignore this email — your address stays unchanged.`
 				});
 			}
 		}
@@ -102,8 +144,8 @@ export const auth = betterAuth({
 			// deferred work through the request's `waitUntil`.
 			void sendEmail({
 				to: user.email,
-				subject: 'Verify your email for DraftTable',
-				text: `Hi ${user.name},\n\nConfirm this address to publish cubes and upvote with your DraftTable account:\n\n${url}\n\nThe link expires in 24 hours. If you didn't create this account, you can ignore this email.`
+				subject: 'Verify your email for YGO Draft',
+				text: `Hi ${user.name},\n\nConfirm this address to publish cubes and upvote with your YGO Draft account:\n\n${url}\n\nThe link expires in 24 hours. If you didn't create this account, you can ignore this email.`
 			});
 		}
 	},

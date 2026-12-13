@@ -3,6 +3,7 @@
 	import {
 		signInAnonymous,
 		signInWithEmail,
+		signInWithProvider,
 		signUpWithEmail,
 		resendVerificationEmail
 	} from '#lib/stores/authStore.svelte.ts';
@@ -157,6 +158,22 @@
 		return handleEmailLogin();
 	}
 
+	// GitHub/Discord sign-in. The provider redirects the browser away, so there
+	// is no Turnstile token to send — the server's captcha `endpoints` omit
+	// `/sign-in/social`. `onLogin` isn't needed: the redirect leaves the page.
+	async function handleSocialLogin(provider: 'github' | 'discord') {
+		errorMessage = '';
+		isProcessing = true;
+		try {
+			const result = await signInWithProvider(provider);
+			if (!result.success) {
+				errorMessage = 'Could not continue with that provider. Please try again.';
+			}
+		} finally {
+			isProcessing = false;
+		}
+	}
+
 	async function handleEmailLogin() {
 		errorMessage = '';
 		if (!email || !password) {
@@ -290,6 +307,30 @@
 						{mode === 'signup' ? 'Create account' : 'Sign in'}
 					</Button>
 				</form>
+
+				<Divider label="OR" />
+
+				<div class="gap-gutter-sm flex w-full flex-col">
+					<Button
+						variant="secondary"
+						icon="github"
+						class="w-full"
+						disabled={isProcessing}
+						onclick={() => handleSocialLogin('github')}
+						data-testid="social-github"
+					>
+						Continue with GitHub
+					</Button>
+					<Button
+						variant="secondary"
+						class="w-full"
+						disabled={isProcessing}
+						onclick={() => handleSocialLogin('discord')}
+						data-testid="social-discord"
+					>
+						Continue with Discord
+					</Button>
+				</div>
 
 				<!-- Turnstile container with loading/error states -->
 				<div class="my-gutter-md w-full">

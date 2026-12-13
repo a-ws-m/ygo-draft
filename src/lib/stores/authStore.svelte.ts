@@ -71,6 +71,15 @@ export async function signInWithEmail(email: string, password: string) {
 	return { success: true, data };
 }
 
+// Start a social sign-in. The provider redirects the browser away, so there is
+// nothing to POST a Turnstile token to (the server's captcha `endpoints`
+// deliberately omit `/sign-in/social`) and no session to refresh here.
+export async function signInWithProvider(provider: 'github' | 'discord') {
+	const { data, error } = await authClient.signIn.social({ provider });
+	if (error) return { success: false, error };
+	return { success: true, data };
+}
+
 // Create a permanent account. This links the current anonymous session (the
 // server migrates its drafts before the anon row is deleted) and triggers the
 // verification email. The Turnstile token rides the `x-captcha-response` header

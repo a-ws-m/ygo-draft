@@ -16,6 +16,8 @@ import type {
 	FavouriteResponse,
 	GetDraftResponse,
 	ListCubesParams,
+	ListMyDraftsResponse,
+	MyDraftRow,
 	ProfilePatch,
 	ProfileResponse,
 	PublicCubeDetail,
@@ -98,6 +100,12 @@ export async function createDraft(draft: DraftInput, cubes: CubeInput[]): Promis
 
 export async function getDraft(id: string): Promise<GetDraftResponse> {
 	return request<GetDraftResponse>(`/api/drafts/${id}`);
+}
+
+/** The caller's own drafts (`GET /api/drafts?mine=1`), newest first. Session required. */
+export async function listMyDrafts(): Promise<MyDraftRow[]> {
+	const { drafts } = await request<ListMyDraftsResponse>('/api/drafts?mine=1');
+	return drafts;
 }
 
 export async function startDraft(id: string): Promise<DraftRow> {

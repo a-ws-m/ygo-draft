@@ -25,14 +25,21 @@
 	// the landing page passes its handler and preview.
 	// `sourceCubeId` carries the published cube the draft launches from, if any;
 	// `initialCube` is that cube's cards, hydrated by the page that owns the URL.
+	// `initialSettings` is a draft's stored settings, applied by `?fromDraft=<id>`;
+	// it wins over whatever is still in `sessionStorage`.
+	// `initialCubeName` is the loaded cube's name, used to default the draft label.
 	let {
 		onCubeUploaded = () => {},
 		sourceCubeId,
-		initialCube
+		initialCube,
+		initialCubeName,
+		initialSettings
 	}: {
 		onCubeUploaded?: (cube: any[]) => void;
 		sourceCubeId?: string;
 		initialCube?: any[];
+		initialCubeName?: string;
+		initialSettings?: Record<string, unknown>;
 	} = $props();
 
 	const labelClass = 'font-body text-label-sm text-on-surface mb-gutter-xs block font-semibold';
@@ -70,6 +77,8 @@
 	let picksPerPack = $state(5); // Changed default from 1 to 5
 	let extraDeckAtEnd = $state(false); // Changed default to false
 	let allowOverlap = $state(false); // New state for allowing overlap in player packs
+	let showAllDecks = $state(false); // Show every participant's deck on the results screen (off by default)
+	let draftName = $state(''); // Optional label shown in the waiting room / results
 	let useRarityDistribution = $state(false); // New state for rarity distribution option
 	let commonPerPack = $derived(draftMethod == 'asynchronous' ? 10 : 7);
 	let rarePerPack = $derived(draftMethod == 'asynchronous' ? 7 : 5);
@@ -156,6 +165,10 @@
 		errorMessage = '';
 		cube = cards;
 		totalCards = cards.reduce((sum, card) => sum + card.quantity, 0);
+
+		// Default the label to the loaded cube's name, but never overwrite an
+		// existing one (a `?fromDraft` restore or something the user typed).
+		if (!draftName.trim() && initialCubeName) draftName = initialCubeName;
 
 		// `processCubeFile` attaches rarity metadata to the array; a library cube
 		// carries `custom_rarity` per card instead.
@@ -461,7 +474,11 @@
 				// Add the new allowOverlap parameter
 				draftMethod === 'asynchronous' ? allowOverlap : undefined,
 				// Public cube this draft launches from, when the form was opened with one
-				sourceCubeId
+				sourceCubeId,
+				// Show every participant's deck on the results screen
+				showAllDecks,
+				// Optional draft label
+				draftName.trim() || undefined
 			);
 
 			// Store draft settings in sessionStorage for additional backup
@@ -515,6 +532,8 @@
 		extraDeckAtEnd: boolean;
 		useRarityDistribution: boolean;
 		allowOverlap?: boolean;
+		showAllDecks: boolean;
+		name?: string;
 		raritySettings?: {
 			commonPerPack: number;
 			rarePerPack: number;
@@ -548,6 +567,8 @@
 			extraDeckAtEnd,
 			useRarityDistribution,
 			allowOverlap: draftMethod === 'asynchronous' ? allowOverlap : undefined,
+			showAllDecks,
+			name: draftName || undefined,
 			raritySettings: useRarityDistribution
 				? {
 						commonPerPack,
@@ -576,8 +597,11 @@
 			return;
 		}
 		if (!saved || typeof saved !== 'object') return;
-		const s = saved as Record<string, unknown>;
+		applyDraftSettings(saved as Record<string, unknown>);
+	}
 
+	/** Sets the form's fields from a settings object, field by field and defensively. */
+	function applyDraftSettings(s: Record<string, unknown>) {
 		// Method first: it re-derives pack size / common / rare, which are then
 		// overridden below by the saved values.
 		if (typeof s.draftMethod === 'string' && DRAFT_METHODS.includes(s.draftMethod))
@@ -593,6 +617,8 @@
 		if (isBool(s.extraDeckAtEnd)) extraDeckAtEnd = s.extraDeckAtEnd;
 		if (isBool(s.useRarityDistribution)) useRarityDistribution = s.useRarityDistribution;
 		if (isBool(s.allowOverlap)) allowOverlap = s.allowOverlap;
+		if (isBool(s.showAllDecks)) showAllDecks = s.showAllDecks;
+		if (typeof s.name === 'string') draftName = s.name;
 
 		const rarity = s.raritySettings;
 		if (rarity && typeof rarity === 'object') {
@@ -610,6 +636,17 @@
 	}
 
 	onMount(restoreDraftSettings);
+
+	// A `?fromDraft=<id>` open hands the draft's settings in after mount. Run it
+	// as an effect rather than at mount so it also covers the async arrival; the
+	// explicit request wins over whatever `sessionStorage` still held.
+	let appliedInitialSettings: Record<string, unknown> | null = null;
+	$effect(() => {
+		const s = initialSettings;
+		if (!s || s === appliedInitialSettings) return;
+		appliedInitialSettings = s;
+		untrack(() => applyDraftSettings(s));
+	});
 </script>
 
 {#snippet helpTrigger(label: string, onclick: (() => void) | undefined = undefined)}
@@ -671,13 +708,12 @@
 								<div class="gap-gutter-sm flex flex-col">
 									<h4 class="font-body text-title-md text-on-surface">Cube File Format</h4>
 									<p class={mutedClass}>
-										Visit <a
-											href="https://ygoprodeck.com/cube/"
-											target="_blank"
-											rel="noopener noreferrer"
-											class="text-[var(--primary)] underline">YGOProdeck Cube Builder</a
+										Find one in the <a href="/cubes" class="text-[var(--primary)] underline"
+											>public library</a
 										>
-										to find or build a cube, then click the button to download it as a CSV file.
+										or build one in the
+										<a href="/builder" class="text-[var(--primary)] underline">cube builder</a>. You
+										can download any cube as a CSV file from its cube page.
 									</p>
 									<p class={mutedClass}>
 										<strong>Custom Rarities:</strong> To add custom rarities, include a fifth column
@@ -718,6 +754,21 @@
 				{errorMessage}
 			</p>
 		{/if}
+	</div>
+
+	<!-- Optional label shown in the waiting room and on the results screen. -->
+	<div>
+		<label for="draft-name" class={labelClass}>
+			Draft name <span class="text-on-surface-variant font-normal">(optional)</span>
+		</label>
+		<Input
+			id="draft-name"
+			data-testid="draft-name"
+			bind:value={draftName}
+			maxlength={60}
+			placeholder="e.g. Friday night Rochester"
+			autocomplete="off"
+		/>
 	</div>
 
 	<!-- Draft Method Selection -->
@@ -948,6 +999,15 @@
 		}}
 		disabled={useRarityDistribution}
 		label="Move extra deck cards to end of the pool"
+	/>
+
+	<!-- Results-screen option: off by default, so the results screen shows only the
+	     viewer's own deck. -->
+	<Checkbox
+		id="show-all-decks"
+		data-testid="show-all-decks"
+		bind:checked={showAllDecks}
+		label="Show all players' decks when the draft ends"
 	/>
 
 	<!-- Option Validation Error -->

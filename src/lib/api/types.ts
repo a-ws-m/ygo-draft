@@ -16,6 +16,12 @@ export interface DraftRow {
 	pack_size: number | null;
 	drafted_deck_size: number | null;
 	picks_per_pack: number | null;
+	/** Creator option: show every participant's deck on the results screen. */
+	show_all_decks: boolean;
+	/** Optional creator-supplied label, ≤60 chars. NULL when left blank. */
+	name: string | null;
+	/** Public cube this draft was launched from, if any. */
+	source_cube_id: string | null;
 }
 
 export interface CubeRow {
@@ -48,6 +54,10 @@ export interface DraftInput {
 	picks_per_pack?: number | null;
 	participants?: string[];
 	status?: string;
+	/** Show every participant's deck on the results screen. Defaults to false. */
+	show_all_decks?: boolean;
+	/** Optional label (trimmed, ≤60 chars server-side); empty/absent → NULL. */
+	name?: string;
 	/** Public cube this draft launches from, if any. Validated on create. */
 	source_cube_id?: string;
 }
@@ -66,6 +76,24 @@ export interface CreateDraftRequest {
 export interface GetDraftResponse {
 	draft: DraftRow;
 	cubes: CubeRow[];
+}
+
+/** One row of `GET /api/drafts?mine=1` — the caller's own drafts, newest first. */
+export interface MyDraftRow {
+	id: string;
+	name: string | null;
+	status: string | null;
+	draft_method: string | null;
+	created_at: number; // unix seconds
+	finished_at: number | null; // unix seconds, NULL while running
+	source_cube_id: string | null;
+	source_cube_name: string | null;
+	participant_count: number;
+	participants: { id: string; name: string }[];
+}
+
+export interface ListMyDraftsResponse {
+	drafts: MyDraftRow[];
 }
 
 export interface GetCardsResponse {

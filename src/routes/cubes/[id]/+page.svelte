@@ -2,6 +2,7 @@
 	import type { PageProps } from './$types';
 	import { ApiError, favouriteCube, getCards, upvoteCube } from '#lib/api/index.ts';
 	import { formatCardsFromDatabase } from '#lib/services/cardService.ts';
+	import { downloadCubeCsv } from '#lib/utils/cubeProcessor.ts';
 	import { cardImageUrl } from '#lib/card-image.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import CardList from '#lib/components/CardList.svelte';
@@ -201,7 +202,9 @@
 		<header class="mt-gutter-lg">
 			<div class="gap-gutter-lg flex flex-col lg:flex-row lg:items-start lg:justify-between">
 				<div class="gap-gutter-sm flex min-w-0 flex-col">
-					<Pill variant="muted">Unlisted cube</Pill>
+					{#if cube.visibility !== 'public'}
+						<Pill variant="muted">Unlisted cube</Pill>
+					{/if}
 					<h1
 						class="font-display text-display-lg-mobile text-on-surface md:text-display-lg"
 						data-testid="cube-name"
@@ -291,6 +294,17 @@
 							data-testid="cube-share"
 						>
 							{copied ? 'Copied!' : 'Copy link'}
+						</Button>
+
+						<Button
+							variant="ghost"
+							size="sm"
+							icon="download"
+							disabled={!cards?.length}
+							onclick={() => cards && downloadCubeCsv(cards, cube.name)}
+							data-testid="cube-download-csv"
+						>
+							Download CSV
 						</Button>
 
 						<Button

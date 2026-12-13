@@ -17,6 +17,14 @@
 			<p class="font-body text-body-md text-on-surface-variant">
 				A free tool for drafting your own Yu-Gi-Oh! cube with friends.
 			</p>
+			<p class="font-body text-body-md text-on-surface-variant">
+				YGO Draft is an unofficial, non-commercial fan project. It is not produced by, endorsed by,
+				supported by, or affiliated with Konami, Shueisha, Studio Dice, TV Tokyo or YGOProDeck.
+				Yu-Gi-Oh! card names, text and artwork are the property of their respective owners (©
+				Kazuki Takahashi / Studio Dice, Shueisha, TV Tokyo, Konami) and are shown only to identify
+				the cards used in your drafts. Card data and card images come from the YGOProDeck API; we
+				claim no ownership of them and will remove any material on request.
+			</p>
 		</div>
 
 		<nav aria-label="Site">

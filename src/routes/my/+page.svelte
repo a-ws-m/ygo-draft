@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { ApiError, listCubes } from '#lib/api/index.ts';
-	import type { PublicCubeRow } from '#lib/api/types.ts';
+	import { ApiError, listCubes, listMyDrafts } from '#lib/api/index.ts';
+	import type { MyDraftRow, PublicCubeRow } from '#lib/api/types.ts';
 	import {
 		getFriends,
 		sendFriendRequest,
@@ -89,6 +89,44 @@
 			cubesError = e instanceof ApiError ? e.message : 'Could not load your cubes right now.';
 		}
 	}
+
+	// ── My drafts ────────────────────────────────────────────────────────────
+	// Same session-only gate as My cubes — the list route requires a session.
+	let drafts = $state<MyDraftRow[] | null>(null);
+	let draftsError = $state<string | null>(null);
+
+	$effect(() => {
+		if (!signedIn) {
+			drafts = null;
+			draftsError = null;
+			return;
+		}
+		loadDrafts();
+	});
+
+	async function loadDrafts() {
+		draftsError = null;
+		try {
+			drafts = await listMyDrafts();
+		} catch (e) {
+			draftsError = e instanceof ApiError ? e.message : 'Could not load your drafts right now.';
+		}
+	}
+
+	const myUserId = $derived(authStore.session?.user?.id);
+	// Label fallback: draft name → source cube name → "Draft".
+	const draftTitle = (d: MyDraftRow) => d.name?.trim() || d.source_cube_name || 'Draft';
+	const statusVariant = (status: string | null): 'success' | 'secondary' | 'outline' =>
+		status === 'finished' ? 'success' : status === 'active' ? 'secondary' : 'outline';
+	const formatCreated = (d: MyDraftRow) => {
+		const when = new Date(d.created_at * 1000).toLocaleDateString();
+		return d.finished_at ? `Created ${when} · finished` : `Created ${when} · in progress`;
+	};
+	const participantLabel = (d: MyDraftRow) =>
+		d.participants.map((p) => (p.id === myUserId ? 'You' : p.name)).join(', ');
+	// Async drafts live in their own room; every other method uses the draft room.
+	const openHref = (d: MyDraftRow) =>
+		d.draft_method === 'asynchronous' ? `/async-draft?id=${d.id}` : `/draft?id=${d.id}`;
 
 	// Row actions are links (navigation, not commands) using the same recipe as
 	// `CubeCard`'s draft CTA, so Draft/Edit match the library's buttons.
@@ -207,7 +245,8 @@
 			items={[
 				{ value: 'account', label: 'Account' },
 				{ value: 'friends', label: 'Friends' },
-				{ value: 'cubes', label: 'My cubes' }
+				{ value: 'cubes', label: 'My cubes' },
+				{ value: 'drafts', label: 'My drafts' }
 			]}
 			bind:value={tab}
 			label="Account sections"
@@ -314,6 +353,91 @@
 			{:else}
 				<div class="py-section flex w-full justify-center">
 					<Loading label="Loading your cubes…" />
+				</div>
+			{/if}
+		{:else if tab === 'drafts'}
+			{#if !signedIn}
+				<div class="gap-gutter-lg flex w-full max-w-2xl flex-col">
+					<Alert variant="info" title="Sign in to see your drafts">
+						Sign in to start drafts and find them here again.
+					</Alert>
+					<Card>
+						<LoginPrompt />
+					</Card>
+				</div>
+			{:else if draftsError}
+				<Alert variant="error" title="Couldn't load your drafts" class="w-full max-w-2xl"
+					>{draftsError}</Alert
+				>
+			{:else if drafts}
+				<div data-testid="my-drafts" class="w-full max-w-2xl">
+					{#if drafts.length}
+						<Panel title="Your drafts">
+							<ul class="gap-gutter-sm flex list-none flex-col">
+								{#each drafts as d (d.id)}
+									<li
+										data-testid="my-draft-row"
+										class="rounded-base border-outline-variant bg-surface-lowest gap-gutter-md p-gutter-md flex flex-col border sm:flex-row sm:items-center sm:justify-between"
+									>
+										<div class="min-w-0 flex-1">
+											<div class="gap-gutter-sm flex flex-wrap items-center">
+												<h3 class="font-display text-title-md text-on-surface min-w-0">
+													{draftTitle(d)}
+												</h3>
+												<Badge variant={statusVariant(d.status)} size="sm">
+													{d.status ?? 'unknown'}
+												</Badge>
+											</div>
+											<div class="gap-gutter-xs mt-gutter-xs flex flex-wrap">
+												<Pill variant="muted">{formatCreated(d)}</Pill>
+												{#if d.source_cube_id}
+													<Pill variant="muted">
+														<a
+															href="/cubes/{d.source_cube_id}"
+															class="rounded-sm hover:text-[var(--primary)] {focusRing}"
+														>
+															{d.source_cube_name ?? 'Cube'}
+														</a>
+													</Pill>
+												{/if}
+											</div>
+											<p class="font-body text-label-sm text-on-surface-variant mt-gutter-xs">
+												{d.participant_count}
+												{d.participant_count === 1 ? 'participant' : 'participants'}: {participantLabel(
+													d
+												)}
+											</p>
+										</div>
+										<div class="gap-gutter-sm flex shrink-0 flex-wrap">
+											<a href={openHref(d)} class={draftAction} data-testid="my-draft-open">
+												<Icon name="play-circle" size="1em" />
+												Open
+											</a>
+											<a
+												href="/?fromDraft={d.id}"
+												class={editAction}
+												data-testid="my-draft-settings"
+											>
+												Load settings
+											</a>
+										</div>
+									</li>
+								{/each}
+							</ul>
+						</Panel>
+					{:else}
+						<Card variant="tonal" class="gap-gutter-sm flex flex-col items-center text-center">
+							<p class="font-body text-body-lg text-on-surface">You haven't started a draft yet.</p>
+							<p class="font-body text-body-md text-on-surface-variant">
+								Set one up on the home page, then find it here to reopen or reuse its settings.
+							</p>
+							<a href="/" class={draftAction}>Start a draft</a>
+						</Card>
+					{/if}
+				</div>
+			{:else}
+				<div class="py-section flex w-full justify-center">
+					<Loading label="Loading your drafts…" />
 				</div>
 			{/if}
 		{:else if !verified}

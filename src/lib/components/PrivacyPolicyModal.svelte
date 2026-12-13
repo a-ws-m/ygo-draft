@@ -25,15 +25,31 @@
 			use it.
 		</p>
 
+		<p>The service is not directed at children under 13.</p>
+
 		<h3>Information We Collect</h3>
 		<p>
-			When you sign in to YGO Draft, we store your email address in our database. This is used
-			solely for authentication purposes and to associate your drafts with your account.
+			For a permanent account we store your email address (used for sign-in and verification), a
+			display name you choose, and optionally a card image and crop used as your avatar. Every visit
+			gets a session record containing the IP address and browser user-agent used to create that
+			session, for security. Drafts you create or join link to your account by a random id.
+		</p>
+		<p>
+			If you sign in with GitHub or Discord, that provider shares your email address (and your
+			display name and avatar) with us, and we store the OAuth connection — including a token for it
+			— on your account so the sign-in link persists. We keep our own generated display name rather
+			than the provider's; you can change it in the profile editor.
+		</p>
+		<p>
+			We set one essential session cookie to keep you signed in. Your theme preference is stored in
+			your browser, and in-progress draft settings are kept in your browser tab.
 		</p>
 
 		<h3>How We Use Your Information</h3>
 		<p>
-			We only use your email address for account identification. We do <strong>not:</strong>
+			We use this information only to run the service: signing you in, verifying your account,
+			sending account email, keeping sessions secure, and showing your drafts, cubes and friends. We
+			do <strong>not:</strong>
 		</p>
 		<ul class="list-none space-y-2 pl-0">
 			<li class="flex items-center text-[var(--error)]">
@@ -46,28 +62,49 @@
 				<span class="mr-2 flex-shrink-0 text-[var(--error)]" aria-hidden="true">
 					<Icon name="x" size="16" />
 				</span>
-				<span>Share your information with third parties</span>
-			</li>
-			<li class="flex items-center text-[var(--error)]">
-				<span class="mr-2 flex-shrink-0 text-[var(--error)]" aria-hidden="true">
-					<Icon name="x" size="16" />
-				</span>
 				<span>Use your data for analytics beyond basic usage metrics</span>
 			</li>
 		</ul>
+		<p>
+			We do not sell your data, run advertising or tracking, or share it beyond the providers that
+			run this site: Cloudflare hosts the application, provides the Turnstile bot-check, stores the
+			card images and sends our emails. If you sign in with GitHub or Discord, you share limited
+			account data with them — your email address, display name and avatar — to complete the
+			sign-in. Other players can see your display name, whether you are online, and any cube you
+			publish.
+		</p>
 
 		<h3>Data Deletion</h3>
-		<p>You can delete your account and all associated data at any time by:</p>
+		<p>You can delete your account at any time by:</p>
 		<ol>
 			<li>Signing into the website</li>
-			<li>Clicking the "Delete Account" button in the navigation bar</li>
+			<li>Clicking "Delete account" on your profile page (/my)</li>
 			<li>Confirming the deletion when prompted</li>
 		</ol>
+		<p>
+			We delete your account, email, name and session data. Cubes you published keep showing the
+			author name they had.
+		</p>
+
+		<h3>Retention</h3>
+		<p>
+			Drafts and their card lists are deleted 90 days after they are created. A finished draft's
+			live room keeps a snapshot for about a week. Anonymous accounts that have been idle for more
+			than 30 days and are not part of any draft are removed in a weekly sweep. Accounts with an
+			email address are kept until you delete them.
+		</p>
+
+		<h3>Your content</h3>
+		<p>
+			Cubes you publish are public and stay visible under the author name you published them with.
+			You keep the rights to what you write; report anything abusive or infringing via the project's
+			GitHub issues and we will remove it.
+		</p>
 
 		<h3>Third-Party Services</h3>
 		<p>
-			We use Cloudflare Turnstile for verification during anonymous login. Their privacy policy
-			applies to their service and can be found
+			We use Cloudflare Turnstile for verification during anonymous sign-in and account sign-up.
+			Their privacy policy applies to their service and can be found
 			<a
 				href="https://www.cloudflare.com/privacypolicy/"
 				target="_blank"
@@ -76,6 +113,11 @@
 			>
 				here
 			</a>.
+		</p>
+
+		<p>
+			Card data and card images are provided by YGOProDeck. This project is an unofficial fan tool
+			and is not affiliated with Konami or Shueisha.
 		</p>
 
 		<h3>Changes to This Policy</h3>
