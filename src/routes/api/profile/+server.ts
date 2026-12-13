@@ -99,6 +99,16 @@ export const PATCH = async ({ request, locals }) => {
 		if (!card) return fail(400, `card_id ${set.pfp_card_id} does not exist`);
 	}
 
+	// Display names are unique too (a unique index backs `user.name`). Claim it
+	// only if no other user holds it (409, not 500), mirroring the handle check.
+	if (set.name != null) {
+		const [taken] = await db
+			.select({ id: user.id })
+			.from(user)
+			.where(and(eq(user.name, set.name), ne(user.id, locals.user.id)));
+		if (taken) return fail(409, 'That display name is already taken');
+	}
+
 	// Claim the handle only if no other user holds it (409, not 500). The unique
 	// index is the real guard; this just makes the normal clash a clean error.
 	if (set.handle != null) {
@@ -112,8 +122,17 @@ export const PATCH = async ({ request, locals }) => {
 	try {
 		await db.update(user).set(set).where(eq(user.id, locals.user.id));
 	} catch (e) {
-		// Unique-index violation on the handle raced past the check above.
-		if (String(e).includes('UNIQUE')) return fail(409, 'That handle is already taken');
+		// Unique-index violation raced past the checks above. Tell the two unique
+		// columns apart by the constraint the DB names in the error.
+		const message = String(e);
+		if (message.includes('UNIQUE')) {
+			return fail(
+				409,
+				message.includes('user.name')
+					? 'That display name is already taken'
+					: 'That handle is already taken'
+			);
+		}
 		console.error('Failed to update profile', e);
 		return fail(500, 'Failed to update profile');
 	}

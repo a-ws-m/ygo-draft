@@ -80,7 +80,7 @@ export async function signUpPermanent(
 ): Promise<string> {
 	const res = await context.request.post('/api/auth/sign-up/email', {
 		headers: { origin: BASE, 'x-captcha-response': CAPTCHA },
-		data: { email, password, name: email }
+		data: { email, password, name: '' }
 	});
 	expect(res.status(), 'permanent sign-up').toBe(200);
 	const body = (await res.json()) as { user?: { id?: string } };

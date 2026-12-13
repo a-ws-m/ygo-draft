@@ -179,10 +179,10 @@ pnpm exec wrangler deploy
 
 ### Ops notes
 
-- **Display names are never emails.** Sign-up assigns a neutral `Player-<suffix>` name (see `signUpWithEmail` in `src/lib/stores/authStore.svelte.ts`); the user sets a real name/handle later in the profile editor. `name` is broadcast publicly (draft-room presence frames, the cube `author_name` snapshot), so it must never hold an address. If any `user` row ever has its `name` equal to its `email` (production has none — email sign-up isn't deployed yet), run this one-off, idempotent cleanup:
+- **Display names are never emails.** Sign-up assigns a unique, card-derived name server-side (`databaseHooks.user.create` in `src/lib/server/auth.ts` calls `generateUniqueDisplayName`); the user sets a real name/handle later in the profile editor. `name` is broadcast publicly (draft-room presence frames, the cube `author_name` snapshot), so it must never hold an address. If any `user` row ever has its `name` equal to its `email` (production has none — email sign-up isn't deployed yet), run this one-off, idempotent cleanup. `user.name` now has a UNIQUE index, so suffix each row with its unique `id` rather than a fixed string:
 
   ```sql
-  UPDATE user SET name = 'Player' WHERE name = email AND is_anonymous = 0;
+  UPDATE user SET name = 'Player-' || id WHERE name = email AND is_anonymous = 0;
   ```
 
 ## Repository skills

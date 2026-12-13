@@ -10,6 +10,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import { sendEmail } from '#lib/server/email.ts';
+import { generateUniqueDisplayName } from '#lib/server/display-name.ts';
 
 /**
  * Cloudflare's always-passing Turnstile *test* secret. Used only when no real
@@ -44,6 +45,23 @@ export const auth = betterAuth({
 		// drafting as soon as they upgrade to a permanent account. Verification
 		// gates *publishing* (see `cubes-guard.ts`), not signing in.
 	},
+	// Display names are assigned server-side, never chosen by the client: an
+	// address must never become a name (it is broadcast publicly), and `user.name`
+	// is now UNIQUE. A name is drawn from the card table and de-duplicated here.
+	databaseHooks: {
+		user: {
+			create: {
+				// Email/password sign-up sends an empty `name` (better-auth requires
+				// the field but accepts ""); anonymous sign-ups already carry a
+				// card-derived name from the plugin's `generateName`, so this is a
+				// no-op for them.
+				before: async (newUser) =>
+					newUser.name
+						? undefined
+						: { data: { ...newUser, name: await generateUniqueDisplayName(db) } }
+			}
+		}
+	},
 	user: {
 		// Profile fields we own. `input: false` on every one is the whole point:
 		// better-auth then rejects them on `/api/auth/update-user`, so the only
@@ -76,7 +94,9 @@ export const auth = betterAuth({
 	emailVerification: {
 		sendOnSignUp: true,
 		autoSignInAfterVerification: true,
-		expiresIn: 3600,
+		// 24 h: a user who signs up at lunch and clicks the link at home must not
+		// get a "resend" instead of success.
+		expiresIn: 86400,
 		sendVerificationEmail: async ({ user, url }) => {
 			// `void`, not `await`: better-auth documents awaiting the send as a
 			// timing side-channel, and `advanced.backgroundTasks` already routes
@@ -84,7 +104,7 @@ export const auth = betterAuth({
 			void sendEmail({
 				to: user.email,
 				subject: 'Verify your email for DraftTable',
-				text: `Hi ${user.name},\n\nConfirm this address to publish cubes and upvote with your DraftTable account:\n\n${url}\n\nThe link expires in one hour. If you didn't create this account, you can ignore this email.`
+				text: `Hi ${user.name},\n\nConfirm this address to publish cubes and upvote with your DraftTable account:\n\n${url}\n\nThe link expires in 24 hours. If you didn't create this account, you can ignore this email.`
 			});
 		}
 	},
@@ -104,15 +124,26 @@ export const auth = betterAuth({
 	},
 	plugins: [
 		anonymous({
+			// Every anonymous account also gets a card-derived, unique display
+			// name. The plugin awaits `generateName`, so it may do DB work.
+			generateName: () => generateUniqueDisplayName(db),
 			// better-auth deletes the anonymous `user` row immediately after this
 			// callback returns (its post-link cleanup). Every row keyed on that id
 			// must be re-pointed at the permanent account first, or the guest's
-			// drafts, cubes and participants silently lose their owner.
+			// drafts, cubes, favourites and participants silently lose their owner.
 			onLinkAccount: async ({ anonymousUser, newUser }) => {
 				const from = anonymousUser.user.id;
 				const to = newUser.user.id;
 				await db.run(sql`UPDATE drafts SET created_by = ${to} WHERE created_by = ${from}`);
 				await db.run(sql`UPDATE cubes SET owner = ${to} WHERE owner = ${from}`);
+				// Favourites are private rows keyed on user_id (PK `(cube_id, user_id)`).
+				// `OR REPLACE` keeps the favourite when the destination account
+				// already holds the same cube (linking happens on sign-in to an
+				// existing account too, not only on sign-up), instead of failing the
+				// link on a PK clash.
+				await db.run(
+					sql`UPDATE OR REPLACE cube_favourites SET user_id = ${to} WHERE user_id = ${from}`
+				);
 				// `participants` is a JSON text array; uuids are unambiguous
 				// substrings, so a plain `replace()` is safe. `LIKE` keeps the scan
 				// to rows that actually mention the id.
