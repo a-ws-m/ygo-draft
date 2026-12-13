@@ -119,7 +119,6 @@ async function buildRow(cube) {
 			sqlStr(cube.description),
 			'NULL', // author_id — built-in, no user
 			sqlStr(cube.credits),
-			'NULL', // author_handle
 			sqlStr('public'),
 			sqlStr('published'),
 			sqlNum(cards.length),
@@ -146,7 +145,7 @@ async function main() {
 	for (const cube of CUBES) rows.push(await buildRow(cube));
 
 	const cols =
-		'id, name, description, author_id, author_name, author_handle, visibility, status, ' +
+		'id, name, description, author_id, author_name, visibility, status, ' +
 		'card_count, cards, cards_hash, card_id_min, card_id_max, tcg_date_min, tcg_date_max, is_featured';
 	const updates = cols
 		.split(', ')

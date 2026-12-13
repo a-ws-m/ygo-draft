@@ -1,16 +1,12 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
-	import { ApiError, deleteCube, favouriteCube, getCube, listCubes } from '#lib/api/index.ts';
-	import type {
-		CubeSort,
-		CubeWindow,
-		ListCubesParams,
-		PublicCubeDetail,
-		PublicCubeRow
-	} from '#lib/api/types.ts';
+	import { ApiError, favouriteCube, listCubes } from '#lib/api/index.ts';
+	import type { CubeSort, CubeWindow, ListCubesParams, PublicCubeRow } from '#lib/api/types.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import CubeCard from '#lib/components/CubeCard.svelte';
-	import CubeForm from '#lib/components/CubeForm.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -19,8 +15,6 @@
 	import Switch from '#lib/ui/Switch.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
-	import Pill from '#lib/ui/Pill.svelte';
-	import Modal from '#lib/ui/Modal.svelte';
 
 	// Fixed canonical origin — the site is also served on workers.dev, so crawlers
 	// must be pointed at the custom domain (never `window.location`).
@@ -50,10 +44,15 @@
 	const favouritedIds = $derived(favouritesOverride ?? data.favouritedIds);
 
 	// Controls are client-side state only — never encoded in the URL, so the
-	// canonical `/cubes` stays clean.
+	// canonical `/cubes` stays clean. `mine` is the one exception: `?mine=1`
+	// deep-links from the draft screen, so it seeds the switch once (the house
+	// `$state(untrack(...))` seed pattern — the switch owns the state after that).
+	// The load reads the same param to SSR the scoped list; this page is
+	// `prerender = false`, so `page.url` is available here.
 	let sort = $state('upvotes');
 	let timeWindow = $state('30d');
 	let q = $state('');
+	let mineOnly = $state(untrack(() => page.url.searchParams.get('mine') === '1'));
 	let favouritesOnly = $state(false);
 	let showFilters = $state(false);
 	let archetype = $state('');
@@ -62,6 +61,20 @@
 	let cardIdMax = $state('');
 	let tcgDateMin = $state('');
 	let tcgDateMax = $state('');
+
+	// A search/filter is what makes an empty list "no matches" rather than "none
+	// published", so the mine empty state only claims the latter when nothing
+	// else is narrowing the list.
+	const filtersActive = $derived(
+		!!q.trim() ||
+			!!archetype.trim() ||
+			!!cardsInput.trim() ||
+			cardIdMin.trim() !== '' ||
+			cardIdMax.trim() !== '' ||
+			DATE_RE.test(tcgDateMin) ||
+			DATE_RE.test(tcgDateMax) ||
+			favouritesOnly
+	);
 
 	const sessionUser = $derived(authStore.session?.user as SessionUser | undefined);
 	// Favourites are a private bookmark: any signed-in session (anonymous
@@ -76,6 +89,7 @@
 	function currentParams(): ListCubesParams {
 		const params: ListCubesParams = { sort: sort as CubeSort, window: timeWindow as CubeWindow };
 		if (q.trim()) params.q = q.trim();
+		if (mineOnly) params.mine = true;
 		if (favouritesOnly) params.favourites = true;
 		if (archetype.trim()) params.archetype = archetype.trim();
 		const cards = cardsInput
@@ -138,64 +152,15 @@
 		}
 	}
 
-	// ── Author-only edit / delete (F5-6) ─────────────────────────────────────
+	// ── Author-only edit (F5-6) ──────────────────────────────────────────────
+	// Edit opens the full cube builder (`/builder?edit=<id>`) — the same surface
+	// the library's cube detail page links into. Delete lives there too, behind
+	// the builder's own confirmation.
 	const userId = $derived((authStore.session?.user as { id?: string } | undefined)?.id);
 	const isMine = (cube: PublicCubeRow) => !!userId && cube.author_id === userId;
 
-	let editingId = $state<string | null>(null);
-	let editCube = $state<PublicCubeDetail | null>(null);
-	let editLoading = $state(false);
-	let editError = $state<string | null>(null);
-	let deleteTarget = $state<{ id: string; name: string } | null>(null);
-	let deleting = $state(false);
-	let deleteError = $state<string | null>(null);
-
-	async function openEdit(id: string) {
-		editingId = id;
-		editCube = null;
-		editError = null;
-		editLoading = true;
-		try {
-			editCube = await getCube(id);
-		} catch (e) {
-			editError = e instanceof ApiError ? e.message : 'Could not load this cube.';
-		} finally {
-			editLoading = false;
-		}
-	}
-
-	function closeEdit() {
-		editingId = null;
-		editCube = null;
-		editError = null;
-	}
-
-	// Delete lives in the edit form; opening the confirm closes the form so only
-	// one dialog is ever open (the Modal traps focus).
-	function requestDelete() {
-		if (!editCube) return;
-		deleteTarget = { id: editCube.id, name: editCube.name };
-		closeEdit();
-	}
-
-	async function confirmDelete() {
-		if (!deleteTarget) return;
-		deleting = true;
-		deleteError = null;
-		try {
-			await deleteCube(deleteTarget.id);
-			deleteTarget = null;
-			reload();
-		} catch (e) {
-			deleteError = e instanceof ApiError ? e.message : 'Could not delete this cube.';
-		} finally {
-			deleting = false;
-		}
-	}
-
-	function onEditSaved() {
-		closeEdit();
-		reload();
+	function openBuilder(id: string) {
+		goto(`/builder?edit=${id}`);
 	}
 </script>
 
@@ -212,7 +177,6 @@
 <div class="bg-surface">
 	<div class="max-w-site px-page-margin py-section mx-auto flex flex-col">
 		<header class="gap-gutter-sm mb-section flex max-w-2xl flex-col">
-			<Pill variant="primary">Public Library</Pill>
 			<h1 class="font-display text-display-lg-mobile text-on-surface md:text-display-lg">
 				Browse Yu-Gi-Oh! cube drafts
 			</h1>
@@ -273,7 +237,15 @@
 			</div>
 
 			{#if !authStore.loading && signedIn}
-				<div class="border-outline-variant mt-gutter-md pt-gutter-md border-t">
+				<div
+					class="border-outline-variant mt-gutter-md gap-gutter-lg pt-gutter-md flex flex-wrap items-center border-t"
+				>
+					<Switch
+						bind:checked={mineOnly}
+						onchange={reload}
+						label="My cubes only"
+						data-testid="cubes-mine"
+					/>
 					<Switch
 						bind:checked={favouritesOnly}
 						onchange={reload}
@@ -382,6 +354,16 @@
 				<div class="py-section flex justify-center">
 					<Loading label="Loading cubes…" />
 				</div>
+			{:else if mineOnly && !filtersActive}
+				<Card variant="tonal" class="gap-gutter-xs flex flex-col items-center text-center">
+					<p class="font-body text-body-lg text-on-surface">You haven't published any cubes yet.</p>
+					<p class="font-body text-body-md text-on-surface-variant">
+						<a href="/builder" class="text-[var(--primary)] underline">Build a cube</a> in the
+						builder, or
+						<a href="/create" class="text-[var(--primary)] underline">upload a cube file</a> and publish
+						it to the public library.
+					</p>
+				</Card>
 			{:else}
 				<Card variant="tonal" class="gap-gutter-xs flex flex-col items-center text-center">
 					<p class="font-body text-body-lg text-on-surface">No cubes match your search yet.</p>
@@ -405,60 +387,11 @@
 							{cube}
 							favourited={favouritedIds.includes(cube.id)}
 							onToggleFavourite={signedIn ? toggleFavourite : undefined}
-							onEdit={isMine(cube) ? openEdit : undefined}
+							onEdit={isMine(cube) ? openBuilder : undefined}
 						/>
 					</li>
 				{/each}
 			</ul>
 		{/if}
-
-		<!-- Author-only edit: prefilled via getCube, saved through CubeForm (PATCH). -->
-		<Modal open={editingId !== null} onclose={closeEdit} title="Edit cube" size="lg">
-			{#if editLoading}
-				<div class="py-gutter-lg flex justify-center"><Loading label="Loading cube…" /></div>
-			{:else if editError}
-				<Alert variant="error" title="Couldn't load this cube">{editError}</Alert>
-			{:else if editCube}
-				<CubeForm
-					cubeId={editCube.id}
-					name={editCube.name}
-					description={editCube.description}
-					visibility={editCube.visibility === 'unlisted' ? 'unlisted' : 'public'}
-					cards={editCube.cards}
-					onSaved={onEditSaved}
-					onCancel={closeEdit}
-					onDelete={requestDelete}
-				/>
-			{/if}
-		</Modal>
-
-		<!-- Soft-delete confirmation. -->
-		<Modal
-			open={deleteTarget !== null}
-			onclose={() => (deleteTarget = null)}
-			title="Delete this cube?"
-			size="sm"
-		>
-			<p class="font-body text-body-md text-on-surface-variant">
-				“{deleteTarget?.name}” will be removed from the library. You can publish it again later.
-			</p>
-			{#if deleteError}
-				<Alert variant="error" class="mt-gutter-md">{deleteError}</Alert>
-			{/if}
-			{#snippet footer()}
-				<Button variant="ghost" onclick={() => (deleteTarget = null)} disabled={deleting}>
-					Cancel
-				</Button>
-				<Button
-					variant="danger"
-					icon="trash"
-					loading={deleting}
-					onclick={confirmDelete}
-					data-testid="cube-delete-confirm"
-				>
-					Delete cube
-				</Button>
-			{/snippet}
-		</Modal>
 	</div>
 </div>

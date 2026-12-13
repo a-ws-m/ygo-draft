@@ -7,9 +7,6 @@ import { isDisplayNameAllowed } from '#lib/server/profanity.ts';
 export const prerender = false;
 
 const NAME_MAX = 40;
-const HANDLE_MIN = 3;
-const HANDLE_MAX = 24;
-const HANDLE_RE = /^[a-z0-9-]+$/;
 // svelte-easy-crop gives pixel offsets and a zoom factor. These bounds are a
 // sanity guard, not a crop engine: finite, non-absurd numbers only.
 const CROP_COORD_MAX = 10_000;
@@ -51,21 +48,6 @@ export const PATCH = async ({ request, locals }) => {
 		touched = true;
 	}
 
-	if ('handle' in body) {
-		if (body.handle === null) {
-			set.handle = null;
-			touched = true;
-		} else {
-			const handle = typeof body.handle === 'string' ? body.handle.toLowerCase() : '';
-			if (handle.length < HANDLE_MIN || handle.length > HANDLE_MAX)
-				return fail(400, `handle must be ${HANDLE_MIN}..${HANDLE_MAX} characters`);
-			if (!HANDLE_RE.test(handle)) return fail(400, 'handle may only contain a-z, 0-9 and -');
-			if (!isDisplayNameAllowed(handle)) return fail(400, 'handle contains disallowed language');
-			set.handle = handle;
-			touched = true;
-		}
-	}
-
 	if ('pfp_card_id' in body) {
 		if (body.pfp_card_id === null) {
 			set.pfp_card_id = null;
@@ -99,8 +81,9 @@ export const PATCH = async ({ request, locals }) => {
 		if (!card) return fail(400, `card_id ${set.pfp_card_id} does not exist`);
 	}
 
-	// Display names are unique too (a unique index backs `user.name`). Claim it
-	// only if no other user holds it (409, not 500), mirroring the handle check.
+	// Display names are unique (a unique index backs `user.name`). Claim it only
+	// if no other user holds it (409, not 500). The unique index is the real
+	// guard; this just makes the normal clash a clean error.
 	if (set.name != null) {
 		const [taken] = await db
 			.select({ id: user.id })
@@ -109,30 +92,12 @@ export const PATCH = async ({ request, locals }) => {
 		if (taken) return fail(409, 'That display name is already taken');
 	}
 
-	// Claim the handle only if no other user holds it (409, not 500). The unique
-	// index is the real guard; this just makes the normal clash a clean error.
-	if (set.handle != null) {
-		const [taken] = await db
-			.select({ id: user.id })
-			.from(user)
-			.where(and(eq(user.handle, set.handle), ne(user.id, locals.user.id)));
-		if (taken) return fail(409, 'That handle is already taken');
-	}
-
 	try {
 		await db.update(user).set(set).where(eq(user.id, locals.user.id));
 	} catch (e) {
-		// Unique-index violation raced past the checks above. Tell the two unique
-		// columns apart by the constraint the DB names in the error.
-		const message = String(e);
-		if (message.includes('UNIQUE')) {
-			return fail(
-				409,
-				message.includes('user.name')
-					? 'That display name is already taken'
-					: 'That handle is already taken'
-			);
-		}
+		// `user.name` is the only unique column we write; a violation raced past
+		// the check above. Surface the normal clash as 409, not 500.
+		if (String(e).includes('UNIQUE')) return fail(409, 'That display name is already taken');
 		console.error('Failed to update profile', e);
 		return fail(500, 'Failed to update profile');
 	}
@@ -142,7 +107,6 @@ export const PATCH = async ({ request, locals }) => {
 			id: user.id,
 			name: user.name,
 			email: user.email,
-			handle: user.handle,
 			pfp_card_id: user.pfp_card_id,
 			pfp_crop: user.pfp_crop
 		})

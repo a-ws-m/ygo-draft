@@ -7,36 +7,39 @@
 		subscribeToAuthChanges
 	} from '#lib/stores/authStore.svelte.ts';
 	import { resolve } from '$app/paths';
+	import { updated } from '$app/state';
 	import PrivacyPolicyModal from '#lib/components/PrivacyPolicyModal.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import 'tippy.js/animations/shift-away.css';
 	import ThemeChanger from '#lib/components/ThemeChanger.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import ProfileEditor from '#lib/components/ProfileEditor.svelte';
-	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
-	import { setContentColors } from '#lib/utils/setContentColor.svelte.ts';
+	import { initDarkMode } from '#lib/utils/theme.svelte.ts';
+	import { initChunkReloadRecovery } from '#lib/utils/chunk-reload.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
+	import Toast from '#lib/ui/Toast.svelte';
+	import ToastContainer from '#lib/ui/ToastContainer.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
 	import { heartbeat } from '#lib/api/friends.ts';
 
 	let { children } = $props();
 	let showPrivacyPolicy = $state(false);
 	let showProfileEditor = $state(false);
+	// Set when the user closes the "new version" notice; the notice also needs
+	// `updated.current` (a reactive SvelteKit value) to be true.
+	let updateDismissed = $state(false);
 
 	// The session user carries the profile fields at runtime; the client type
 	// doesn't know the server's `additionalFields`, so read them through a shape.
 	type ProfileUser = {
 		name?: string | null;
-		handle?: string | null;
 		pfp_card_id?: number | null;
 		pfp_crop?: unknown;
 		isAnonymous?: boolean;
 	};
 	const profileUser = $derived(authStore.session?.user as ProfileUser | undefined);
-	const profileLabel = $derived(
-		profileUser?.handle ? `@${profileUser.handle}` : profileUser?.name || 'Account'
-	);
+	const profileLabel = $derived(profileUser?.name || 'Account');
 
 	// Presence heartbeat. Pings once when a non-anonymous session exists, then
 	// every 60 s. Signed-out visitors never write, and neither do anonymous
@@ -70,7 +73,7 @@
 		'gap-gutter-xs rounded-base text-on-surface hover:bg-surface-container focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none inline-flex h-8 shrink-0 items-center px-gutter-sm font-body text-label-sm font-semibold transition-colors duration-100 ease-state-change';
 	const ghostIconLink =
 		'rounded-base text-on-surface hover:bg-surface-container focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none inline-flex h-8 w-8 shrink-0 items-center justify-center transition-colors duration-100 ease-state-change';
-	// The profile chip: avatar + handle/name, opens the profile editor.
+	// The profile chip: avatar + display name, opens the profile editor.
 	const profileChip =
 		'gap-gutter-xs rounded-base border-ink bg-surface-lowest text-on-surface hover:bg-surface-container shadow-ink-sm focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none motion-safe:active:translate-x-px motion-safe:active:translate-y-px inline-flex h-8 max-w-44 cursor-pointer items-center border-2 pl-gutter-xs pr-gutter-sm font-body text-label-sm font-semibold transition-[color,background-color,border-color,transform] duration-100 ease-state-change';
 
@@ -80,14 +83,11 @@
 		const unsubscribe = subscribeToAuthChanges();
 
 		if (typeof window !== 'undefined') {
-			const storedUseDark = window.localStorage.getItem('storedUseDark');
-			if (storedUseDark) {
-				themeStore.useDarkMode = storedUseDark === 'true';
-			} else {
-				themeStore.useDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
-			}
-			setContentColors();
+			initDarkMode();
 		}
+
+		// Stale-tab recovery: reload once if a lazy chunk from an old build 404s.
+		initChunkReloadRecovery();
 
 		return () => {
 			unsubscribe();
@@ -118,7 +118,7 @@
 					<span class="hidden md:block">YGO Draft</span>
 				</a>
 				<div class="gap-gutter-sm flex items-center">
-					<!-- Profile chip: avatar + handle/name → opens the profile editor -->
+					<!-- Profile chip: avatar + display name → opens the profile editor -->
 					<button
 						onclick={() => (showProfileEditor = true)}
 						class={profileChip}
@@ -127,7 +127,7 @@
 						<Avatar
 							cardId={profileUser?.pfp_card_id ?? null}
 							crop={profileUser?.pfp_crop}
-							name={profileUser?.handle ?? profileUser?.name}
+							name={profileUser?.name}
 							size={22}
 						/>
 						<span class="truncate">{profileLabel}</span>
@@ -248,5 +248,24 @@
 	<!-- Profile editor Modal -->
 	{#if showProfileEditor}
 		<ProfileEditor onClose={() => (showProfileEditor = false)} />
+	{/if}
+
+	<!-- A deploy happened while this tab was open. Offer a refresh — never force
+	     one: someone mid-draft must not have the page pulled out from under them.
+	     `updated.current` is SvelteKit's own "new version detected" signal. -->
+	{#if updated.current && !updateDismissed}
+		<ToastContainer position="bottom-center">
+			<Toast
+				variant="info"
+				title="A new version is available"
+				class="pointer-events-auto"
+				ondismiss={() => (updateDismissed = true)}
+			>
+				<div class="gap-gutter-sm flex flex-wrap items-center justify-between">
+					<span>Refresh to get the latest.</span>
+					<Button size="sm" onclick={() => location.reload()}>Refresh</Button>
+				</div>
+			</Toast>
+		</ToastContainer>
 	{/if}
 </div>

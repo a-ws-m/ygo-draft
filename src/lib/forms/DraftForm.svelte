@@ -40,11 +40,20 @@
 	const labelInlineClass = 'font-body text-label-sm text-on-surface font-semibold';
 	const mutedClass = 'font-body text-label-sm text-on-surface-variant';
 
-	// An anchor styled as the secondary Button: the public library is a
-	// navigation, so a real link — crawlable and it works without JS. It also
-	// saves the current settings, so coming back with a cube is lossless.
+	// Anchors styled as Buttons: both are navigations, so real links — crawlable
+	// and they work without JS. Each also saves the current settings, so coming
+	// back with a cube is lossless.
+	const anchorButtonBase =
+		'rounded-base border-ink font-body inline-flex h-10 shrink-0 items-center justify-center border-2 px-gutter-md text-label-lg font-semibold whitespace-nowrap select-none shadow-ink-sm';
+	const primaryButtonClass = [
+		anchorButtonBase,
+		'bg-[var(--primary)] text-on-primary hover:bg-primary-container',
+		stateChange,
+		focusRing
+	].join(' ');
 	const browseButtonClass = [
-		'rounded-base border-ink bg-surface-lowest text-on-surface hover:bg-surface-low font-body inline-flex h-10 w-full shrink-0 items-center justify-center border-2 px-gutter-md text-label-lg font-semibold whitespace-nowrap select-none shadow-ink-sm',
+		anchorButtonBase,
+		'bg-surface-lowest text-on-surface hover:bg-surface-low',
 		stateChange,
 		focusRing
 	].join(' ');
@@ -619,50 +628,76 @@
 {/snippet}
 
 <div class="space-y-6">
-	<!-- Cube File Upload or Public Library -->
+	<!-- Cube source: build one in the builder, start from a public cube or your
+	     own published cubes, or upload your own CSV — upload last. -->
 	<div class="relative">
-		<div class="mb-gutter-xs flex items-center">
-			<label for="cube-file" class={labelInlineClass}> Upload Cube File (.csv) </label>
-			<div class="ml-gutter-sm relative">
-				<Tooltip interactive>
-					{@render helpTrigger('Cube file information')}
-					<div class="tooltip-content hidden">
-						<div class="gap-gutter-sm flex flex-col">
-							<h4 class="font-body text-title-md text-on-surface">Cube File Format</h4>
-							<p class={mutedClass}>
-								Visit <a
-									href="https://ygoprodeck.com/cube/"
-									target="_blank"
-									rel="noopener noreferrer"
-									class="text-[var(--primary)] underline">YGOProdeck Cube Builder</a
-								>
-								to find or build a cube, then click the button to download it as a CSV file.
-							</p>
-							<p class={mutedClass}>
-								<strong>Custom Rarities:</strong> To add custom rarities, include a fifth column in your
-								CSV with one of the following values: "Common", "Rare", "Super Rare", "Ultra Rare". To
-								do this, add a comma to each row, followed by the custom rarity. You can also just use
-								the acronyms ("c", "r", "sr", "ur"). Master Duel rarities are used if not specified.
-							</p>
-						</div>
-					</div>
-				</Tooltip>
-			</div>
-		</div>
-
 		<div class="gap-gutter-md flex flex-col">
-			<FileInput id="cube-file" accept=".csv" onchange={handleFileUpload} disabled={isProcessing} />
+			<div class="gap-gutter-sm flex flex-wrap">
+				<a
+					href="/builder"
+					class={[primaryButtonClass, 'flex-1']}
+					data-testid="build-cube"
+					onclick={saveDraftSettings}
+				>
+					Build a cube
+				</a>
+				<a
+					href={resolve('/cubes')}
+					class={[browseButtonClass, 'flex-1']}
+					data-testid="browse-cubes"
+					onclick={saveDraftSettings}
+				>
+					Browse public cubes
+				</a>
+				<a
+					href={resolve('/cubes?mine=1')}
+					class={[browseButtonClass, 'flex-1']}
+					data-testid="my-cubes"
+					onclick={saveDraftSettings}
+				>
+					My cubes
+				</a>
+			</div>
 
 			<Divider label="OR" />
 
-			<a
-				href={resolve('/cubes')}
-				class={browseButtonClass}
-				data-testid="browse-cubes"
-				onclick={saveDraftSettings}
-			>
-				Browse public cubes
-			</a>
+			<div>
+				<div class="mb-gutter-xs flex items-center">
+					<label for="cube-file" class={labelInlineClass}> Upload Cube File (.csv) </label>
+					<div class="ml-gutter-sm relative">
+						<Tooltip interactive>
+							{@render helpTrigger('Cube file information')}
+							<div class="tooltip-content hidden">
+								<div class="gap-gutter-sm flex flex-col">
+									<h4 class="font-body text-title-md text-on-surface">Cube File Format</h4>
+									<p class={mutedClass}>
+										Visit <a
+											href="https://ygoprodeck.com/cube/"
+											target="_blank"
+											rel="noopener noreferrer"
+											class="text-[var(--primary)] underline">YGOProdeck Cube Builder</a
+										>
+										to find or build a cube, then click the button to download it as a CSV file.
+									</p>
+									<p class={mutedClass}>
+										<strong>Custom Rarities:</strong> To add custom rarities, include a fifth column
+										in your CSV with one of the following values: "Common", "Rare", "Super Rare", "Ultra
+										Rare". To do this, add a comma to each row, followed by the custom rarity. You can
+										also just use the acronyms ("c", "r", "sr", "ur"). Master Duel rarities are used
+										if not specified.
+									</p>
+								</div>
+							</div>
+						</Tooltip>
+					</div>
+				</div>
+				<FileInput
+					id="cube-file"
+					accept=".csv"
+					onchange={handleFileUpload}
+					disabled={isProcessing}
+				/>
+			</div>
 		</div>
 
 		{#if isProcessing}

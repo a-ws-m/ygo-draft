@@ -122,15 +122,13 @@
 											</div>`
 												: ''
 										}
-										<picture>
-											<source media="(max-width: 296px)" srcset="${card.smallImageUrl || ''}" />
-											<source media="(min-width: 297px)" srcset="${card.imageUrl || ''}" />
-											<img
-												src="${card.smallImageUrl || ''}"
-												alt="${card.name || ''}"
-												class="h-full w-full rounded-sm object-contain"
-											/>
-										</picture>
+										<img
+											src="${card.smallImageUrl || ''}"
+											srcset="${card.smallImageUrl || ''} 268w, ${card.imageUrl || ''} 813w"
+											sizes="30vw"
+											alt="${card.name || ''}"
+											class="h-full w-full rounded-sm object-contain"
+										/>
 									</div>
 								</div>
 							</div>

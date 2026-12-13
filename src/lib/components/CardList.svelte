@@ -4,6 +4,7 @@
 	import { convertToYdk, downloadYdkFile } from '#lib/utils/ydkExporter.ts';
 	import { classifyCard, type CardCategory } from '#lib/utils/card-types.ts';
 	import { onMount, untrack } from 'svelte';
+	import type { Snippet } from 'svelte';
 	import FuzzySearch from 'fuzzy-search';
 	import Icon from '#lib/components/Icon.svelte';
 	import { delegate } from 'tippy.js';
@@ -12,7 +13,6 @@
 	import Input from '#lib/ui/Input.svelte';
 	import Select from '#lib/ui/Select.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
-	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
@@ -33,7 +33,10 @@
 		// candidate, e.g. the landing's cube preview); the rest stay lazy. 0
 		// keeps every placement on the lazy default.
 		eagerCount = 0,
-		onSelectionConfirm = () => {}
+		onSelectionConfirm = () => {},
+		// Opt-in per-card controls in the tile view (the builder's quantity
+		// editor). Passing nothing keeps the tile grid byte-identical.
+		cardActions = undefined
 	}: {
 		cube: any[];
 		border?: boolean;
@@ -46,6 +49,7 @@
 		selectMultiple?: number;
 		eagerCount?: number;
 		onSelectionConfirm?: (selectedIndices: number[]) => void;
+		cardActions?: Snippet<[{ card: any; index: number }]>;
 	} = $props();
 
 	// Reactive state
@@ -630,34 +634,18 @@
 							>
 								<!-- Card Image -->
 								<div class="relative aspect-[813/1185] w-full max-w-[271px]">
-									{#await getCardImage(card, true)}
-										<Skeleton class="absolute inset-0" />
-									{:then smallImageUrl}
-										<picture>
-											<source media="(max-width: 296px)" srcset={smallImageUrl} />
-											{#await getCardImage(card) then imageUrl}
-												<source media="(min-width: 297px)" srcset={imageUrl} />
-											{/await}
-											<img
-												loading={eager ? 'eager' : 'lazy'}
-												fetchpriority={eager ? 'high' : undefined}
-												src={smallImageUrl}
-												alt={card.name}
-												class="h-full w-full rounded-sm object-cover"
-											/>
-										</picture>
-										<div class="card-details-content hidden">
-											<CardDetails {card} />
-										</div>
-									{:catch}
-										<div
-											class="bg-surface-container absolute inset-0 flex items-center justify-center rounded-sm"
-										>
-											<span>
-												<Icon name="image-off" size="1rem" />
-											</span>
-										</div>
-									{/await}
+									<img
+										loading={eager ? 'eager' : 'lazy'}
+										fetchpriority={eager ? 'high' : undefined}
+										src={card.smallImageUrl}
+										srcset="{card.smallImageUrl} 268w, {card.imageUrl} 813w"
+										sizes="271px"
+										alt={card.name}
+										class="h-full w-full rounded-sm object-cover"
+									/>
+									<div class="card-details-content hidden">
+										<CardDetails {card} />
+									</div>
 								</div>
 
 								<!-- Selection indicator for multi-select mode -->
@@ -673,7 +661,9 @@
 							</button>
 							<!-- Card Name and Quantity -->
 							<p class="mt-gutter-xs font-body text-body-md text-center">{card.name}</p>
-							{#if card.quantity && card.quantity > 1}
+							{#if cardActions}
+								{@render cardActions({ card, index })}
+							{:else if card.quantity && card.quantity > 1}
 								<Badge variant="neutral" size="sm" class="mt-gutter-xs">x{card.quantity}</Badge>
 							{/if}
 						</div>
@@ -766,7 +756,7 @@
 			<div class="gap-gutter-md mb-gutter-md flex justify-center">
 				<div class="relative w-40">
 					{#if selectedCard}
-						{#await getCardImage(selectedCard)}
+						{#await getCardImage(selectedCard, true)}
 							<div
 								class="bg-surface-container flex aspect-[813/1185] items-center justify-center rounded-sm"
 							>

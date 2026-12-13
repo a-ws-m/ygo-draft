@@ -2,11 +2,11 @@
  * Browser-level tests for the friends / presence surface (F5-5).
  *
  * Two verified (permanent, email-verified) contexts drive the `/my` friends UI:
- * add by handle, see the incoming request, accept, and confirm the mutual
- * online dot. Also asserts the distinct unknown-handle error and the
+ * add by display name, see the incoming request, accept, and confirm the mutual
+ * online dot. Also asserts the distinct unknown-name error and the
  * anonymous sign-in prompt.
  *
- * Handles and emails carry a per-run suffix because the `user` rows persist in
+ * Names and emails carry a per-run suffix because the `user` rows persist in
  * local D1 between runs. Non-localhost requests are aborted (the sign-in prompt
  * loads Turnstile from Cloudflare), so no test touches the network.
  */
@@ -24,60 +24,56 @@ async function guardNetwork(context: BrowserContext) {
 	});
 }
 
-/** Claim a handle for this context's account (handles are globally unique). */
-async function setHandle(context: BrowserContext, handle: string) {
+/** Set a display name for this context's account (names are globally unique). */
+async function setName(context: BrowserContext, name: string) {
 	const res = await context.request.patch('/api/profile', {
 		headers: { origin: BASE },
-		data: { handle }
+		data: { name }
 	});
-	expect(res.status(), 'set handle').toBe(200);
+	expect(res.status(), 'set name').toBe(200);
 }
 
-test('two verified users: request, accept, mutual online, unknown handle', async ({ browser }) => {
+test('two verified users: request, accept, mutual online, unknown name', async ({ browser }) => {
 	const ctxA = await browser.newContext();
 	const ctxB = await browser.newContext();
 	await guardNetwork(ctxA);
 	await guardNetwork(ctxB);
 
-	const aHandle = `alice-${RUN}`;
-	const bHandle = `bob-${RUN}`;
+	const aName = `Alice-${RUN}`;
+	const bName = `Bob-${RUN}`;
 	await signUpPermanent(ctxA, `alice-${RUN}@e2e.test`, 'password1234');
 	await signUpPermanent(ctxB, `bob-${RUN}@e2e.test`, 'password1234');
-	await setHandle(ctxA, aHandle);
-	await setHandle(ctxB, bHandle);
+	await setName(ctxA, aName);
+	await setName(ctxB, bName);
 
 	const A = await ctxA.newPage();
 	await A.goto('/my');
 	await expect(A.getByTestId('friend-add')).toBeVisible();
 
-	// A adds B by handle → B lands in A's outgoing list.
-	await A.getByTestId('friend-add-input').fill(bHandle);
+	// A adds B by name → B lands in A's outgoing list.
+	await A.getByTestId('friend-add-input').fill(bName);
 	await A.getByTestId('friend-add-submit').click();
-	await expect(A.getByTestId('friend-outgoing')).toContainText(`@${bHandle}`);
+	await expect(A.getByTestId('friend-outgoing')).toContainText(bName);
 
 	// B sees the incoming request and accepts it.
 	const B = await ctxB.newPage();
 	await B.goto('/my');
-	await expect(B.getByTestId('friend-incoming')).toContainText(`@${aHandle}`);
+	await expect(B.getByTestId('friend-incoming')).toContainText(aName);
 	await B.getByTestId('friend-accept').click();
 
 	// Both reload: each sees the other as a friend, online (fresh heartbeat).
 	await A.reload();
 	await B.reload();
-	await expect(A.getByTestId('friends-list').getByTestId('friend-row')).toContainText(
-		`@${bHandle}`
-	);
-	await expect(B.getByTestId('friends-list').getByTestId('friend-row')).toContainText(
-		`@${aHandle}`
-	);
+	await expect(A.getByTestId('friends-list').getByTestId('friend-row')).toContainText(bName);
+	await expect(B.getByTestId('friends-list').getByTestId('friend-row')).toContainText(aName);
 	await expect(A.getByTestId('friend-row').getByTestId('friend-online')).toBeVisible();
 	await expect(B.getByTestId('friend-row').getByTestId('friend-online')).toBeVisible();
 
-	// Unknown handle: the API's distinct 404 message, not a generic failure.
-	const unknown = `nobody-${RUN}`;
+	// Unknown name: the API's distinct 404 message, not a generic failure.
+	const unknown = `Nobody-${RUN}`;
 	await A.getByTestId('friend-add-input').fill(unknown);
 	await A.getByTestId('friend-add-submit').click();
-	await expect(A.getByText(`No account with the handle @${unknown}.`)).toBeVisible();
+	await expect(A.getByText(`No account with the name ${unknown}.`)).toBeVisible();
 
 	await ctxA.close();
 	await ctxB.close();

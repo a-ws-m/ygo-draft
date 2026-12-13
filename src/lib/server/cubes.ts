@@ -59,7 +59,6 @@ type PublicCubeSummary = Pick<
 	| 'description'
 	| 'authorId'
 	| 'authorName'
-	| 'authorHandle'
 	| 'visibility'
 	| 'status'
 	| 'cardCount'
@@ -79,7 +78,6 @@ export function toPublicCube(
 		description: c.description,
 		author_id: c.authorId,
 		author_name: c.authorName,
-		author_handle: c.authorHandle,
 		visibility: c.visibility,
 		status: c.status,
 		card_count: c.cardCount,

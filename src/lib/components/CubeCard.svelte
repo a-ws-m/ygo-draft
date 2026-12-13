@@ -23,9 +23,7 @@
 		onEdit = undefined
 	}: Props = $props();
 
-	const author = $derived(
-		cube.author_handle ? `@${cube.author_handle}` : (cube.author_name ?? 'Unknown author')
-	);
+	const author = $derived(cube.author_name ?? 'Unknown author');
 	// Fixed ISO date: deterministic across SSR + hydration (no locale/ICU drift).
 	const created = $derived(new Date(cube.created_at * 1000).toISOString().slice(0, 10));
 
