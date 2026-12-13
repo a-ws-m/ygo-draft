@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { guides } from '#lib/content/guides.ts';
+	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
+	import SignInAction from '#lib/components/SignInAction.svelte';
 
 	const linkClass =
 		'rounded-base font-body text-label-lg text-on-surface-variant hover:text-on-surface focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none transition-colors w-fit';
@@ -24,6 +26,9 @@
 				<li><a href="/cubes" class={linkClass}>Browse cubes</a></li>
 				<li><a href="/" class={linkClass}>Create a draft</a></li>
 				<li><a href="/guides" class={linkClass}>Draft guides</a></li>
+				{#if !authStore.session}
+					<li><SignInAction>Sign in</SignInAction></li>
+				{/if}
 			</ul>
 		</nav>
 

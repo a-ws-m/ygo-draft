@@ -20,6 +20,7 @@
 	import Toast from '#lib/ui/Toast.svelte';
 	import ToastContainer from '#lib/ui/ToastContainer.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import SignInAction from '#lib/components/SignInAction.svelte';
 	import { heartbeat } from '#lib/api/friends.ts';
 
 	let { children } = $props();
@@ -94,28 +95,27 @@
 </script>
 
 <div class="bg-surface text-on-surface font-body flex min-h-screen flex-col">
-	<!-- Auth-dependent chrome, inside the always-rendered tree so it can never
-	     gate {@render children()} (prerender must emit the page's own head/body). -->
-	{#if authStore.loading}
-		<div class="px-page-margin py-gutter-sm flex justify-end" aria-hidden="true">
-			<Loading size="sm" />
-		</div>
-	{:else if authStore.session}
-		<header class="border-ink bg-surface-low border-b-2">
-			<div
-				class="gap-gutter-md px-page-margin py-gutter-sm max-w-site mx-auto flex flex-wrap items-center justify-between"
+	<!-- Header: rendered in every auth state, so navigation, the theme switcher
+	     and the sign-in prompt are always reachable and the prerendered HTML
+	     carries the public links. Only the account slot varies by session; the
+	     loading indicator sits inside the header instead of replacing it, so the
+	     chrome never pops in once the session resolves. -->
+	<header class="border-ink bg-surface-low border-b-2">
+		<div
+			class="gap-gutter-md px-page-margin py-gutter-sm max-w-site mx-auto flex flex-wrap items-center justify-between"
+		>
+			<a
+				href={resolve('/')}
+				class="gap-gutter-sm rounded-base font-display text-title-lg inline-flex items-center text-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none"
 			>
-				<a
-					href={resolve('/')}
-					class="gap-gutter-sm rounded-base font-display text-title-lg inline-flex items-center text-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none"
-				>
-					<!-- Show home icon on mobile, text on larger screens -->
-					<span class="md:hidden">
-						<Icon name="home" size="1rem" />
-					</span>
-					<span class="hidden md:block">YGO Draft</span>
-				</a>
-				<div class="gap-gutter-sm flex items-center">
+				<!-- Show home icon on mobile, text on larger screens -->
+				<span class="md:hidden">
+					<Icon name="home" size="1rem" />
+				</span>
+				<span class="hidden md:block">YGO Draft</span>
+			</a>
+			<div class="gap-gutter-sm flex items-center">
+				{#if authStore.session}
 					<!-- Profile chip: avatar + display name → the account page
 					     (profile editing, email verification, sign out). -->
 					<a href="/my" class={profileChip} data-testid="nav-my">
@@ -127,87 +127,93 @@
 						/>
 						<span class="truncate">{profileLabel}</span>
 					</a>
+				{:else}
+					<!-- Signed out (or auth still resolving): sign in in place. Never
+					     `nav-my` here — that testid means a session is established. -->
+					<span class="inline-flex" data-testid="nav-signin"
+						><SignInAction>Sign in</SignInAction></span
+					>
+				{/if}
 
-					<!-- Privacy Policy - always visible -->
-					<Button variant="ghost" size="sm" icon="shield" onclick={togglePrivacyPolicy}>
-						Privacy Policy
-					</Button>
+				{#if authStore.loading}
+					<Loading size="sm" />
+				{/if}
 
-					<!-- Mobile menu drawer using details/summary -->
-					<details class="relative md:hidden">
-						<summary class={summaryGhost} aria-label="Menu">
-							<Icon name="menu" size="1rem" />
-						</summary>
-						<ul class={menuPanel} role="menu">
-							<li role="menuitem"><ThemeChanger /></li>
+				<!-- Privacy Policy - always visible -->
+				<Button variant="ghost" size="sm" icon="shield" onclick={togglePrivacyPolicy}>
+					Privacy Policy
+				</Button>
 
-							<li role="menuitem">
-								<a href="/cubes" class={menuItem} data-testid="nav-cubes-mobile">
-									<span aria-hidden="true"><Icon name="grid" size="16" /></span>
-									Browse cubes
-								</a>
-							</li>
-							<li role="menuitem">
-								<a
-									href="https://github.com/a-ws-m/ygo-draft/issues"
-									target="_blank"
-									class={menuItem}
-								>
-									<span aria-hidden="true"><Icon name="alert-circle" size="16" /></span>
-									Bug reports
-								</a>
-							</li>
-							<li role="menuitem">
-								<a href="https://github.com/a-ws-m/ygo-draft" target="_blank" class={menuItem}>
-									<span aria-hidden="true"><Icon name="github" size="16" /></span>
-									GitHub
-								</a>
-							</li>
-							<li role="menuitem">
-								<a href="https://www.buymeacoffee.com/a.ws.m" target="_blank" class={menuItem}>
-									<span aria-hidden="true"><Icon name="coffee" size="16" /></span>
-									Buy Me A Coffee
-								</a>
-							</li>
-						</ul>
-					</details>
+				<!-- Mobile menu drawer using details/summary -->
+				<details class="relative md:hidden">
+					<summary class={summaryGhost} aria-label="Menu">
+						<Icon name="menu" size="1rem" />
+					</summary>
+					<ul class={menuPanel} role="menu">
+						<li role="menuitem"><ThemeChanger /></li>
 
-					<!-- Desktop navigation options -->
-					<div class="gap-gutter-xs hidden items-center md:flex">
-						<ThemeChanger />
-						<a href="/cubes" class={ghostLink} data-testid="nav-cubes">
-							<span aria-hidden="true"><Icon name="grid" size="16" /></span>
-							Browse cubes
-						</a>
-						<a href="https://github.com/a-ws-m/ygo-draft/issues" target="_blank" class={ghostLink}>
-							<span aria-hidden="true"><Icon name="alert-circle" size="16" /></span>
-							Bug reports
-						</a>
-						<a
-							href="https://github.com/a-ws-m/ygo-draft"
-							target="_blank"
-							class={ghostIconLink}
-							aria-label="GitHub"
-						>
-							<Icon name="github" size="16" />
-						</a>
+						<li role="menuitem">
+							<a href="/cubes" class={menuItem} data-testid="nav-cubes-mobile">
+								<span aria-hidden="true"><Icon name="grid" size="16" /></span>
+								Browse cubes
+							</a>
+						</li>
+						<li role="menuitem">
+							<a href="https://github.com/a-ws-m/ygo-draft/issues" target="_blank" class={menuItem}>
+								<span aria-hidden="true"><Icon name="alert-circle" size="16" /></span>
+								Bug reports
+							</a>
+						</li>
+						<li role="menuitem">
+							<a href="https://github.com/a-ws-m/ygo-draft" target="_blank" class={menuItem}>
+								<span aria-hidden="true"><Icon name="github" size="16" /></span>
+								GitHub
+							</a>
+						</li>
+						<li role="menuitem">
+							<a href="https://www.buymeacoffee.com/a.ws.m" target="_blank" class={menuItem}>
+								<span aria-hidden="true"><Icon name="coffee" size="16" /></span>
+								Buy Me A Coffee
+							</a>
+						</li>
+					</ul>
+				</details>
 
-						<a
-							href="https://www.buymeacoffee.com/a.ws.m"
-							target="_blank"
-							class="mx-gutter-sm flex items-center"
-						>
-							<img
-								src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png"
-								alt="Buy Me A Coffee"
-								class="max-w-28"
-							/>
-						</a>
-					</div>
+				<!-- Desktop navigation options -->
+				<div class="gap-gutter-xs hidden items-center md:flex">
+					<ThemeChanger />
+					<a href="/cubes" class={ghostLink} data-testid="nav-cubes">
+						<span aria-hidden="true"><Icon name="grid" size="16" /></span>
+						Browse cubes
+					</a>
+					<a href="https://github.com/a-ws-m/ygo-draft/issues" target="_blank" class={ghostLink}>
+						<span aria-hidden="true"><Icon name="alert-circle" size="16" /></span>
+						Bug reports
+					</a>
+					<a
+						href="https://github.com/a-ws-m/ygo-draft"
+						target="_blank"
+						class={ghostIconLink}
+						aria-label="GitHub"
+					>
+						<Icon name="github" size="16" />
+					</a>
+
+					<a
+						href="https://www.buymeacoffee.com/a.ws.m"
+						target="_blank"
+						class="mx-gutter-sm flex items-center"
+					>
+						<img
+							src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png"
+							alt="Buy Me A Coffee"
+							class="max-w-28"
+						/>
+					</a>
 				</div>
 			</div>
-		</header>
-	{/if}
+		</div>
+	</header>
 
 	<!-- Page content. Never gated on auth: the prerendered HTML must carry the
 	     page's own <svelte:head> and body for crawlers. -->
