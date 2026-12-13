@@ -298,50 +298,89 @@ email+password plus a verification round-trip — the main funnel drop.
 ### The work (better-auth)
 
 `socialProviders: { google: { clientId, clientSecret }, github: { … }, discord: { … } }`
-in `src/lib/server/auth.ts`, credentials via `wrangler secret put`, client call
-`authClient.signIn.social({ provider })`, and each provider registered with the
-better-auth callback URL `https://ygo.moriarty-media.uk/api/auth/callback/<provider>`
-(plus the localhost equivalent for dev). No extra runtime dependencies — the
-social flow is fetch-based and Workers-safe.
+in `src/lib/server/auth.ts`, credentials via `wrangler secret put`, and the
+client call `authClient.signIn.social({ provider })`. No extra runtime
+dependencies — the social flow is fetch-based and Workers-safe.
 
-### Owner-side requirements per provider (to confirm — consult in flight)
+The registered redirect URI is exactly
+`https://ygo.moriarty-media.uk/api/auth/callback/<provider>` (plus the localhost
+equivalent per environment); `baseURL` builds it, and our `svelteKitHandler`
+drops auth requests on an origin mismatch — so **each environment needs its own
+registered redirect URI and its own `BETTER_AUTH_URL`**.
 
-| Provider      | Console work                                                                                                                              | DNS / domain verification?           | App review?                                                                                                                                                                    | Effort |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| **Discord**   | Developer-portal app + redirect URI                                                                                                       | No                                   | No                                                                                                                                                                             | Low    |
-| **GitHub**    | OAuth App + callback URL                                                                                                                  | No                                   | No                                                                                                                                                                             | Low    |
-| **Google**    | Cloud project + OAuth consent screen; its **Authorized domains** list requires **domain ownership verification (Search Console DNS TXT)** | **Yes**                              | Only for sensitive/restricted scopes — `openid`/`email`/`profile` are non-sensitive, so basic sign-in publishes without review; "Testing" mode works meanwhile with test users | Medium |
-| **Microsoft** | Entra app registration                                                                                                                    | No (publisher verification optional) | No                                                                                                                                                                             | Medium |
-| **Apple**     | Paid Apple Developer account + Services ID + key                                                                                          | No                                   | —                                                                                                                                                                              | High   |
-| **Facebook**  | App + domain verification + business verification for production                                                                          | Yes                                  | Yes                                                                                                                                                                            | High   |
+- **`account.accountLinking`** — recommend
+  `{ enabled: true, trustedProviders: ["google"], allowDifferentEmails: false }`.
+  Only Google's `email_verified` is trustworthy; do **not** trust
+  facebook/microsoft. `updateUserInfoOnLink` never changes `email`/`emailVerified`.
+- **`requireEmailVerification`** is per-provider and opt-in — set it for
+  `google`, **never** for discord/github/facebook (the official warning: a
+  provider that always reports unverified would block every sign-in).
+- **Turnstile does not cover the social flow by default** — the captcha plugin
+  protects the email/password endpoints; covering `/sign-in/social` means adding
+  it to the plugin's `endpoints`.
+- **`emailVerified` per provider** — Google yes; GitHub usually; Discord when
+  their email is verified; Microsoft no; Facebook no; Apple yes but only on the
+  first authorization. This is what decides whether a social user passes our
+  `!isAnonymous && emailVerified` gate. **Don't add per-provider branches to the
+  gate** — map provider→`emailVerified` and leave the gate as it is.
 
-So the intuition is right for **Google** (and Meta): Google wants the _authorized
-domain_ verified — a DNS TXT record in Search Console. **GitHub and Discord need
-nothing beyond a console app and a redirect URI.**
+### Owner-side requirements per provider (confirmed, 2026-12-13)
+
+| Provider      | Console work                                                                                                                                                                                                                                                                                                                                                                         | DNS / domain verification?                                                                                                     | App review?                                                                                                                       | Effort |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| **Discord**   | Developer-portal app + redirect URI                                                                                                                                                                                                                                                                                                                                                  | No                                                                                                                             | No                                                                                                                                | Low    |
+| **GitHub**    | OAuth App + callback URL                                                                                                                                                                                                                                                                                                                                                             | No                                                                                                                             | No                                                                                                                                | Low    |
+| **Google**    | Cloud project + OAuth consent screen; **Authorized domains require domain ownership verification in Google Search Console**, plus **brand verification** for a public app (an unverified app is capped at 100 accounts and shows an "unverified app" warning); privacy-policy URL + homepage are required fields. Redirect URI must match **exactly** (scheme, case, trailing slash) | **Yes**                                                                                                                        | No — only `openid email profile`, **all non-sensitive**, so no data-access review; "Testing" mode works meanwhile with test users | Medium |
+| **Microsoft** | Entra app registration; **`emailVerified` is false by default** (Entra does not emit the claim) unless the optional `email`/`email_verified` claim is configured — so every Microsoft user hits our gate. Low audience value                                                                                                                                                         | No (publisher verification optional)                                                                                           | No                                                                                                                                | Low    |
+| **Apple**     | Paid Apple Developer account (**$99/yr**) + App ID + **Services ID** + `.p8` key; a **client-secret JWT you must rotate every ≤6 months**; **no localhost at all** (`redirect_uri` must be https, no IP/localhost); the email claim arrives **only on the first authorization** (persist it immediately); 10-return-URL cap                                                          | No — the domain registration on the Services ID **is** the verification (`apple-developer-domain-association.txt` is obsolete) | —                                                                                                                                 | High   |
+| **Facebook**  | App + App domains + privacy-policy URL + **data-deletion callback URL** + Live-mode switch; **better-auth cannot get a verified-email signal from Graph API** (`emailVerified` is false, so every Facebook user is blocked by our gate)                                                                                                                                              | No (its domain-verification tool is for content domains, not Login)                                                            | Yes (business/Live-mode review)                                                                                                   | High   |
+
+So the intuition is right only for **Google**: it wants the _authorized domain_
+verified — domain ownership verification in Search Console, plus brand
+verification for a public app. **GitHub and Discord need nothing beyond a console
+app and a redirect URI.** **Meta is the trap** — no DNS, but a data-deletion
+callback URL + Live-mode switch and a Graph API that gives better-auth no
+verified-email signal, so every Facebook user would be blocked by our gate.
+
+**The one shared failure mode:** Discord and GitHub return **`email_not_found`**
+when the provider has no email to give — a phone-only Discord account, or GitHub
+with a private email or without the `email` scope. better-auth's
+`mapProfileToUser` fallback is a `.invalid` placeholder email, explicitly
+**non-deliverable**, so such a user could never recover by email. Handle it in
+the UI (prompt for an email) rather than letting the sign-in fail silently.
 
 ### Open decisions (owner)
 
-1. **Does a social sign-in satisfy the verified gate?** Providers vouch for the
-   email (Google returns `email_verified`, GitHub's primary email is verified,
-   Discord exposes `verified`), so mapping provider→`emailVerified` is defensible
-   — but it bypasses our own verification email, and a provider that returns no
-   email (GitHub with a private email, Discord without the `email` scope) then
-   cannot publish. Decide: trust the provider, or require the email flow anyway.
+1. **Does a social sign-in satisfy the verified gate?** Now answerable per
+   provider from the `emailVerified` table above — **Google yes, GitHub usually,
+   Discord when their email is verified; Microsoft and Facebook no, Apple only on
+   first authorization**. Mapping provider→`emailVerified` for the providers that
+   actually vouch for the email is defensible, but it bypasses our own
+   verification email, and a provider that returns no email (GitHub with a
+   private email, Discord without the `email` scope) then cannot publish. Decide:
+   trust the trusted providers, or require the email flow anyway.
 2. **Account linking.** An anonymous user signing in with Google must go through
    `anonymous().onLinkAccount` — the anon row is deleted, so `drafts.created_by` /
    `cubes.owner` / `participants` must be migrated inside the callback (already
    done for the email flow). A permanent email/password user linking a provider
    needs `accountLinking` configured deliberately.
-3. **Which providers to ship.** Recommendation: **Discord + GitHub first**
-   (audience fit, zero verification friction), **Google** next (broadest
-   coverage, one DNS step), and treat Apple/Meta as not worth the cost.
-4. **Privacy.** A social sign-in brings an email, a name and an avatar into the
-   account; permanent accounts already exist and the GDPR sweep covers them, but
-   the privacy policy should name the providers.
+3. **Which providers to ship.** Recommendation: **Discord + Google first** — the
+   only two where both the setup effort and the `emailVerified` gate line up;
+   **GitHub optional** (low audience fit); **skip Apple and Meta** (Apple's
+   rotation/return-URL constraints and Meta's always-false `emailVerified` do not
+   pay off).
+4. **Privacy.** better-auth stores **OAuth access/refresh tokens in the `account`
+   table unencrypted by default** (it documents an encryption hook), alongside
+   the provider subject id, email, name and avatar. Google's **Limited Use**
+   terms apply to the data it returns, and Meta requires a **public data-deletion
+   callback URL**. Data collected while anonymous is merged into the account on
+   link; permanent accounts already exist and the GDPR sweep covers them, but the
+   privacy policy should name the providers.
 
 **Estimated effort:** config + secrets + `LoginPrompt` buttons + the
-`emailVerified`/linking decisions + tests ≈ **1 day for Discord/GitHub**, plus
-~0.5 day for Google once the domain is verified.
+`emailVerified`/linking decisions + tests ≈ **1 day for Discord + Google**
+(GitHub is a near-copy if added later), the Google share gated on domain
+verification.
 
 ## F9 — Review follow-ups (greenfield review, 2026-12-13)
 
@@ -387,6 +426,10 @@ A greenfield review of the community/auth/queue surface. For social sign-ins see
   draft, so treat it as a design decision, not a one-liner.
 - **Derived `public_cube_cards(cube_id, card_id)` table** for card/archetype
   search — build it when that search becomes a primary nav path, not before.
+- **~2,361 pre-existing anonymous rows now carry `Anonymous-<uuid>` names** — the
+  migration had to make `user.name` unique. Harmless (anonymous accounts cannot
+  publish, so the only exposure is a draft-room presence name) but ugly; a one-off
+  rename through the card-name generator would tidy them.
 
 ### UX list (open)
 

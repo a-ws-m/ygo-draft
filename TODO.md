@@ -28,7 +28,9 @@ the nightly card-data cron for every user. The floor has to clear a large room
 load: `/api/cards` rejects more than 500 ids per request, so the client fetches
 a pool in ≤500-id GETs — a 15k cube is ~30 requests in one burst from one IP.
 
-To recreate/change it: `CLOUDFLARE_API_TOKEN` (Zone → WAF → Edit) in `.env`, then
+To recreate/change it: `CF_WAF_API_TOKEN` (Zone → WAF → Edit) in `.env` — **not**
+`CLOUDFLARE_API_TOKEN`, which wrangler would pick up and which would then break
+every other wrangler command — then
 `PUT /zones/<zone>/rulesets/phases/http_ratelimit/entrypoint` with
 `characteristics: ["cf.colo.id", "ip.src"]` — `cf.colo.id` is **mandatory**
 (counting is per-colocation). A WAF-scoped token cannot `GET /zones`, so address
