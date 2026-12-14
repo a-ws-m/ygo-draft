@@ -208,3 +208,6 @@ scripts/seed-public-cubes.sql
 
 # Local research papers
 /docs/papers/
+
+# deepwork scratch state
+.slim/deepwork/

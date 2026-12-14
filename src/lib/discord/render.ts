@@ -8,6 +8,7 @@
  */
 import { cardImageUrl } from '#lib/card-image.ts';
 import { ORIGIN } from '#lib/content/guides.ts';
+import { rochesterPlan } from '#lib/utils/rochester.ts';
 import { canDeclineWinston, type WireCard, type WireState } from '../../../worker/draft-engine.ts';
 import { customId } from './commands.ts';
 import type { CardMeta } from './data.ts';
@@ -98,10 +99,21 @@ export function renderAnnouncement(
 			disabled: seats.joined < seats.total
 		});
 	}
+	const plan = rochesterLine(summary);
 	return {
-		content: `${draftHeading(summary)}\n${setupLine(summary)}\nPlay on the web: ${webUrl}\n**${seats.joined}/${seats.total} seats filled.**`,
+		content: `${draftHeading(summary)}\n${setupLine(summary)}\n${plan ? `${plan}\n` : ''}Play on the web: ${webUrl}\n**${seats.joined}/${seats.total} seats filled.**`,
 		components: actionRows(buttons)
 	};
+}
+
+/** The Rochester plan: per-round pick depth, cards discarded and the pool it needs. */
+function rochesterLine(s: DraftSummary): string | null {
+	if (s.method.toLowerCase() !== 'rochester' || s.packSize == null || s.deckSize == null)
+		return null;
+	const packSize = s.packSize;
+	const plan = rochesterPlan(s.players, packSize, s.deckSize);
+	const discards = plan.picksPerRound.map((picks) => packSize - picks);
+	return `Rochester: ${plan.picksPerRound.join('/')} picks, ${discards.join('/')} discards, ${plan.poolRequired} cards needed`;
 }
 
 /**
@@ -390,7 +402,10 @@ function setupLine(s: DraftSummary): string {
 	if (method === 'winston' && s.piles != null)
 		parts.push(`${s.piles} pile${s.piles === 1 ? '' : 's'}`);
 	if (method === 'grid' && s.piles != null) parts.push(`${s.piles}×${s.piles} grid`);
-	if (method === 'rochester' && s.packSize != null) parts.push(`${s.packSize}-card packs`);
+	if (method === 'rochester') {
+		if (s.packSize != null) parts.push(`${s.packSize}-card packs`);
+		if (s.deckSize != null) parts.push(`deck ${s.deckSize}`);
+	}
 	if (method === 'asynchronous') {
 		if (s.packSize != null) parts.push(`${s.packSize}-card packs`);
 		if (s.deckSize != null) parts.push(`deck ${s.deckSize}`);

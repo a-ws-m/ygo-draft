@@ -4,6 +4,8 @@ import { clearBinding, getBindingByDraft, type Binding } from '../src/lib/discor
 import { discordApi } from '../src/lib/discord/rest.ts';
 import { discordUserIdFor } from '../src/lib/discord/identity.ts';
 import { recordError, recordStage } from '../src/lib/discord/diagnostics.ts';
+import { fairOffsets } from '../src/lib/utils/rochester-order.ts';
+import { rochesterPlan } from '../src/lib/utils/rochester.ts';
 import {
 	syncAnnouncementStarted,
 	syncDraftMessage,
@@ -23,6 +25,7 @@ import {
 	type DraftAction,
 	type DraftState,
 	type EngineCard,
+	type RochesterSchedule,
 	type WireState,
 	type WireCard
 } from './draft-engine';
@@ -31,6 +34,9 @@ import {
 // per action so every write stays ~KB. Card bodies are never persisted or read
 // server-side — the engine keys only by cube `index`.
 const STATE_KEY = 'state';
+// Fair-order offsets resolved once at start (`"<packSize>:<depth>"` → offsets), so
+// a restarted room replays the exact pack order its players saw.
+const ROCH_SCHEDULE_KEY = 'rochSchedule';
 // A finished draft keeps its state this long — the reconnect-see-your-deck window.
 const STATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 // A live draft's room dies this long after the last activity.
@@ -105,6 +111,8 @@ export class DraftRoom extends DurableObject {
 	private discordBinding?: Binding | null;
 	/** The draft's message summary (cube name + setup fields), filled by `start`. */
 	private draftSummary?: DraftSummary;
+	/** This draft's persisted fair-order offsets (rochester only), loaded lazily. */
+	private rochSchedule?: RochesterSchedule;
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
@@ -513,6 +521,10 @@ export class DraftRoom extends DurableObject {
 		const wire = await this.ctx.storage.get<WireState>(STATE_KEY);
 		if (!wire) return null;
 		this.state = hydrateState(wire);
+		// The fair-order schedule is persisted separately; picks need it to place packs.
+		if (this.state.draftMethod === 'rochester') {
+			this.rochSchedule = await this.ctx.storage.get<RochesterSchedule>(ROCH_SCHEDULE_KEY);
+		}
 		return this.state;
 	}
 
@@ -601,7 +613,31 @@ export class DraftRoom extends DurableObject {
 
 		const cards = await this.loadCards(draftId);
 
-		this.state = init(
+		// Creation validates the pool, but a legacy row, an owner-flagged cube or a
+		// direct SQL seed can still be short. Dealing short packs would leave every
+		// later pick unauthorised (a round can never reach its depth) and deadlock the
+		// room until the idle reaper, so refuse to start instead. PLAN §6.3 prunes the
+		// remaining legacy rows.
+		if ((draft.draft_method ?? '') === 'rochester') {
+			const packSize = draft.pack_size ?? 15;
+			const deckSize =
+				draft.drafted_deck_size ?? Math.floor((draft.pool_size ?? 0) / numberOfPlayers);
+			const plan = rochesterPlan(numberOfPlayers, packSize, deckSize);
+			const unowned = cards.filter((c) => !c.owner).length;
+			if (unowned < plan.poolRequired) {
+				console.error(
+					JSON.stringify({
+						event: 'rochester-supply-short',
+						draftId,
+						required: plan.poolRequired,
+						available: unowned
+					})
+				);
+				return;
+			}
+		}
+
+		const state = init(
 			{
 				draftId,
 				draftMethod: draft.draft_method ?? '',
@@ -617,21 +653,38 @@ export class DraftRoom extends DurableObject {
 			},
 			cards
 		);
+		this.state = state;
+
+		// Rochester fair order: resolve and persist the exact offsets before the start
+		// broadcast. A retried/racing start adopts whatever was persisted first. Only
+		// fair drafts need the schedule — the default rotation is computed directly.
+		if (state.draftMethod === 'rochester' && state.fairRochesterOrder) {
+			const plan = rochesterPlan(state.numberOfPlayers, state.packSize, state.draftedDeckSize);
+			const schedule: RochesterSchedule = Object.fromEntries(
+				plan.picksPerRound.map((depth) => [
+					`${state.packSize}:${depth}`,
+					[...fairOffsets(state.numberOfPlayers, state.packSize, depth)]
+				])
+			);
+			const persisted = await this.ctx.storage.get<RochesterSchedule>(ROCH_SCHEDULE_KEY);
+			if (!persisted) await this.ctx.storage.put(ROCH_SCHEDULE_KEY, schedule);
+			this.rochSchedule = persisted ?? schedule;
+		}
 
 		// Persist before broadcasting (a broadcast must never outrun storage).
-		await this.ctx.storage.put(STATE_KEY, toWireState(this.state));
+		await this.ctx.storage.put(STATE_KEY, toWireState(state));
 		// Arm the room's idle deadline (async drafts idle far longer than live ones).
 		await this.ctx.storage.put(
 			CHANNEL_DELETE_AT_KEY,
 			Date.now() + this.idleMs(draft.draft_method ?? undefined)
 		);
 		await this.scheduleAlarm();
-		this.sendToAll({ type: 'state', state: toWireState(this.state) });
+		this.sendToAll({ type: 'state', state: toWireState(state) });
 		this.sendToAll({ type: 'event', event: 'draft-started', payload: { draftId } });
 		await this.broadcastNames();
 		// Refresh the room's Discord message (creates it on the first turn).
 		await this.getBinding(draftId);
-		this.pushSync(toWireState(this.state));
+		this.pushSync(toWireState(state));
 		// The public announcement loses its Start button now that the draft began.
 		this.pushAnnouncementStarted();
 	}
@@ -664,7 +717,7 @@ export class DraftRoom extends DurableObject {
 		const state = await this.currentState();
 		if (!state) return { ok: false, error: 'Draft has not started' };
 
-		const result: ApplyResult = applyAction(state, action, userId);
+		const result: ApplyResult = applyAction(state, action, userId, this.rochSchedule);
 		if (!result.ok) return { ok: false, error: result.error };
 
 		await this.ctx.storage.put(STATE_KEY, toWireState(state));

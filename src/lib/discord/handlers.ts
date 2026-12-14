@@ -9,11 +9,12 @@ import { env, waitUntil } from 'cloudflare:workers';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import { getDb, type Db } from '#lib/server/db/index.ts';
 import { cubes, discordBindings, drafts, publicCubes, user } from '#lib/server/db/schema.ts';
-import { createDraft } from '#lib/server/draft-create.ts';
+import { createDraft, MIN_DRAFTED_DECK_SIZE } from '#lib/server/draft-create.ts';
 import { startDraft } from '#lib/server/draft-start.ts';
 import { ORIGIN } from '#lib/content/guides.ts';
 import { convertToYdk, localTimestamp, toYdke } from '#lib/utils/ydkExporter.ts';
 import { buildDraftPayload, type DraftPayloadInput } from '#lib/utils/draftCreator.ts';
+import { rochesterPlan } from '#lib/utils/rochester.ts';
 import type { CubeInput } from '#lib/api/types.ts';
 import { currentPackFor, type DraftAction, type WireState } from '../../../worker/draft-engine.ts';
 import {
@@ -1061,7 +1062,16 @@ function draftPayloadInput(o: CreateOptions, cubeId: string, cardCount: number):
 		sourceCubeId: cubeId
 	};
 	if (o.method === 'rochester') {
-		input.packSize = o.packSize ?? 15;
+		// Full packs every round, so the pool is `players × pack_size × rounds`.
+		// An omitted target takes the largest whole-round deck the cube supports.
+		const packSize = o.packSize ?? 15;
+		const deckSize =
+			o.deckSize ??
+			Math.max(MIN_DRAFTED_DECK_SIZE, packSize * Math.floor(cardCount / (o.players * packSize)));
+		const plan = rochesterPlan(o.players, packSize, deckSize);
+		input.packSize = packSize;
+		input.draftedDeckSize = deckSize;
+		input.poolSize = plan.poolRequired;
 	} else if (o.method === 'asynchronous') {
 		const packSize = o.packSize ?? 20;
 		const picksPerPack = o.picksPerPack ?? 1;

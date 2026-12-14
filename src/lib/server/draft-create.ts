@@ -2,6 +2,7 @@ import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import type { Db } from '#lib/server/db/index.ts';
 import { cards, cubes, drafts, publicCubes } from '#lib/server/db/schema.ts';
 import type { CreateDraftRequest } from '#lib/api/types.ts';
+import { rochesterPlan } from '#lib/utils/rochester.ts';
 
 export type CreateDraftResult =
 	| { ok: true; id: string }
@@ -13,7 +14,7 @@ const MAX_POOL_SIZE = 15000; // the whole `cards` table; was `max_pool_size` CHE
 const MAX_PLAYERS = 10; // was `max_players_limit` CHECK
 // App-wide minimums (owner decision): an undersized cube isn't a real draft.
 const MIN_POOL_SIZE = 24;
-const MIN_DRAFTED_DECK_SIZE = 8;
+export const MIN_DRAFTED_DECK_SIZE = 8;
 const MAX_NAME_LENGTH = 60; // draft label cap, enforced server-side
 const DRAFT_METHODS = new Set(['winston', 'rochester', 'grid', 'asynchronous']);
 // D1 caps a statement at 100 bound params. Drizzle binds 5 per cube row
@@ -138,7 +139,45 @@ export async function createDraft(
 					`${d.number_of_players} players needs at least ${required}`
 			};
 	}
-	if (cubeInput.length === 0 || cubeInput.length > d.pool_size)
+	// Rochester opens `rounds = ceil(deck / pack)` rounds of `players` full packs, so
+	// the cube must supply exactly `players × pack_size × rounds` cards. The plan is
+	// re-derived here rather than trusted from the client: a short pool would leave
+	// the last packs empty and the draft unable to finish.
+	let rochester: ReturnType<typeof rochesterPlan> | null = null;
+	if (d.draft_method === 'rochester') {
+		const packSize = d.pack_size;
+		if (!packSize)
+			return { ok: false, status: 400, error: 'pack_size is required for Rochester drafts' };
+		const deckSize = d.drafted_deck_size;
+		if (!deckSize)
+			return {
+				ok: false,
+				status: 400,
+				error: 'drafted_deck_size is required for Rochester drafts'
+			};
+		if (packSize < d.number_of_players)
+			return {
+				ok: false,
+				status: 400,
+				error: `pack_size must be at least number_of_players (${d.number_of_players})`
+			};
+		rochester = rochesterPlan(d.number_of_players, packSize, deckSize);
+		if (d.pool_size !== rochester.poolRequired)
+			return {
+				ok: false,
+				status: 400,
+				error:
+					`pool_size must be ${rochester.poolRequired} for a Rochester draft: ` +
+					`${d.number_of_players} players × ${packSize} cards × ${rochester.rounds} rounds`
+			};
+		if (cubeInput.length < rochester.poolRequired)
+			return {
+				ok: false,
+				status: 400,
+				error: `pool_size ${d.pool_size} needs at least ${rochester.poolRequired}; cubes has ${cubeInput.length}`
+			};
+	}
+	if (cubeInput.length === 0 || (!rochester && cubeInput.length > d.pool_size))
 		return {
 			ok: false,
 			status: 400,
@@ -151,20 +190,28 @@ export async function createDraft(
 		if (!Number.isInteger(c.index))
 			return { ok: false, status: 400, error: 'Each cube needs an integer index' };
 	}
+	// Rochester deals exactly the planned pool (the payload builder already trims);
+	// this sort-and-slice is the safety net for a surplus payload.
+	const insertCubes = rochester
+		? [...cubeInput].sort((a, b) => a.index - b.index).slice(0, rochester.poolRequired)
+		: cubeInput;
 	const cubeIndexes = new Set<number>();
 	let minIndex = Infinity;
 	let maxIndex = -Infinity;
-	for (const c of cubeInput) {
+	for (const c of insertCubes) {
 		if (cubeIndexes.has(c.index))
 			return { ok: false, status: 400, error: 'Cube indexes must be unique' };
 		cubeIndexes.add(c.index);
 		if (c.index < minIndex) minIndex = c.index;
 		if (c.index > maxIndex) maxIndex = c.index;
 	}
-	// Async slices address the pool as a contiguous 0-based range (the client
-	// packSlice and the pick route both index directly), so a gap or offset would
+	// Async slices and Rochester packs address the pool as a contiguous 0-based range
+	// (packSlice and the pick route both index directly), so a gap or offset would
 	// hand a participant the wrong cards.
-	if (d.draft_method === 'asynchronous' && (minIndex !== 0 || maxIndex !== cubeInput.length - 1))
+	if (
+		(d.draft_method === 'asynchronous' || rochester) &&
+		(minIndex !== 0 || maxIndex !== insertCubes.length - 1)
+	)
 		return { ok: false, status: 400, error: 'Cube indexes must be a contiguous 0-based range' };
 
 	// Optional launch source: must be a live public cube. The launch itself is
@@ -181,7 +228,7 @@ export async function createDraft(
 
 	// Every card_id must exist in `cards`; the checks are grouped into `db.batch`
 	// round-trips (each statement still ≤100 bound params).
-	const cardIds = [...new Set(cubeInput.map((c) => c.card_id))];
+	const cardIds = [...new Set(insertCubes.map((c) => c.card_id))];
 	const knownCardIds = new Set<number>();
 	const idChecks = chunk(cardIds, ID_CHUNK).map((part) =>
 		db.select({ id: cards.id }).from(cards).where(inArray(cards.id, part))
@@ -227,7 +274,7 @@ export async function createDraft(
 	});
 
 	try {
-		const cubeInserts = chunk(cubeInput, CUBE_BATCH).map((part) =>
+		const cubeInserts = chunk(insertCubes, CUBE_BATCH).map((part) =>
 			db.insert(cubes).values(
 				part.map((c) => ({
 					draftId: id,

@@ -108,11 +108,9 @@ export function applyState(state: WireState | null) {
 
 	// Derive the per-player flags the DO no longer tracks.
 	if (state.draftMethod === 'rochester') {
-		const myPackIndex = state.currentPackIndex[myIndex];
-		const myPack =
-			myPackIndex === undefined ? undefined : state.rounds[state.currentRound]?.[myPackIndex];
-		draftStore.store.playerFinished =
-			state.currentRound === state.rounds.length - 1 && (!myPack || myPack.length === 0);
+		// All seats finish together after the final round; the DO's `finished` flag
+		// is the signal (the last pack is not emptied under the new pack rule).
+		draftStore.store.playerFinished = state.finished;
 		draftStore.store.hasSelected = state.selectedPlayers.includes(myIndex);
 	} else if (state.draftMethod === 'grid') {
 		draftStore.store.playerFinished = state.completedPlayers.includes(myIndex);

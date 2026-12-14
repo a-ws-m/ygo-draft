@@ -93,7 +93,8 @@ export const guides: Guide[] = [
 			{
 				kind: 'ol',
 				items: [
-					'Each player receives a number of sealed packs.',
+					'Each player receives one full pack per round, all packs the same size.',
+					'Set a target deck size; the number of rounds is that target divided by the pack size, rounded up.',
 					'Players sit in a circle or around a table.'
 				]
 			},
@@ -101,13 +102,13 @@ export const guides: Guide[] = [
 			{
 				kind: 'ol',
 				items: [
-					'All players open one pack each at the same time.',
+					'All players open one full pack each at the same time.',
 					'Each player selects one card from their open pack and sets it aside face-down.',
 					'Once everyone has picked, each player passes their remaining pack to the adjacent player in the agreed direction.',
 					'Players pick a card from the pack they just received and keep passing.',
-					'This continues until every card from those packs has been drafted.',
-					'Start the next round by opening a new pack each, this time passing in the opposite direction.',
-					'Repeat until all packs are drafted and each player has reached their target deck size.'
+					'When the round’s last pick is made, the unused cards left in every pack are discarded — the last pick of a round still offers several cards.',
+					'Start the next round by opening a fresh full pack each, this time passing in the opposite direction.',
+					'Repeat until every player has reached the target deck size; the picks are spread as evenly as possible over the rounds.'
 				]
 			},
 			{ kind: 'h2', text: 'Optional fair Rochester order' },
@@ -117,7 +118,7 @@ export const guides: Guide[] = [
 			},
 			{
 				kind: 'p',
-				text: 'Your opening pack shifts each round, so the same seat does not always open the same pack. If you draft 40 cards from 15-card packs, the rounds contain 15, 15, and 10 picks per player. The final round ends after the tenth pick, even if that leaves the last set of visits incomplete. For combinations outside the table, the rotation reverses after each complete block, and leaving the checkbox off keeps the usual adjacent-player rotation.'
+				text: 'Your opening pack shifts each round, so the same seat does not always open the same pack. Packs stay full every round: drafting 40 cards from 15-card packs runs three rounds with pick depths of 14, 13 and 13, and 1, 2 and 2 unused cards are discarded from each pack in those rounds. Everyone stops once the target is reached, so the final picks leave cards behind rather than emptying the packs. For combinations outside the table, the rotation reverses after each complete block, and leaving the checkbox off keeps the usual adjacent-player rotation.'
 			},
 			{ kind: 'h2', text: 'Strategy tips' },
 			{

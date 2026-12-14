@@ -16,7 +16,8 @@
  *    `currentPileIndex` on the last pile for the next player — see declinePile).
  */
 
-import { fairPackIndex } from '../src/lib/utils/rochester-order.ts';
+import { fairOffsets } from '../src/lib/utils/rochester-order.ts';
+import { picksBeforeRound, rochesterPlan } from '../src/lib/utils/rochester.ts';
 
 export interface EngineCard {
 	/** The cube row index; the only field the engine reads (rochester looks cards up by it). */
@@ -109,6 +110,12 @@ export interface DraftInit {
 
 export type ApplyResult = { ok: true; events: DraftEvent[] } | { ok: false; error: string };
 
+/**
+ * Persisted fair-order offsets, keyed `"<packSize>:<depth>"`. The room resolves
+ * and stores this at start so a restarted draft keeps its exact pick order.
+ */
+export type RochesterSchedule = Record<string, readonly number[]>;
+
 /** Build the initial state for a draft from its cards (already fetched from D1). */
 export function init(init: DraftInit, cards: EngineCard[]): DraftState {
 	const method = (init.draftMethod || '').toLowerCase();
@@ -153,7 +160,12 @@ export function init(init: DraftInit, cards: EngineCard[]): DraftState {
  * broadcasts it) and returns the semantic events to fan out, or an error to
  * send to the acting socket only.
  */
-export function applyAction(state: DraftState, action: DraftAction, userId: string): ApplyResult {
+export function applyAction(
+	state: DraftState,
+	action: DraftAction,
+	userId: string,
+	schedule?: RochesterSchedule
+): ApplyResult {
 	if (!state.started) return { ok: false, error: 'Draft has not started' };
 	if (state.finished) return { ok: false, error: 'Draft is finished' };
 
@@ -164,7 +176,7 @@ export function applyAction(state: DraftState, action: DraftAction, userId: stri
 		case 'winston':
 			return applyWinston(state, action, playerIndex);
 		case 'rochester':
-			return applyRochester(state, action, playerIndex);
+			return applyRochester(state, action, playerIndex, schedule);
 		case 'grid':
 			return applyGrid(state, action, playerIndex);
 		default:
@@ -306,15 +318,12 @@ function incrementCurrentPileIndex(s: DraftState): void {
 // ── Rochester ───────────────────────────────────────────────────────────────
 
 function initRochester(s: DraftState): void {
-	const totalCards = s.deck.length;
-	const cardsPerRound = s.numberOfPlayers * s.packSize;
-	const fullRounds = Math.floor(totalCards / cardsPerRound);
-	const remainingCards = totalCards % cardsPerRound;
+	const plan = rochesterPlan(s.numberOfPlayers, s.packSize, s.draftedDeckSize);
 
 	s.rounds = [];
 	let cardIndex = 0;
 
-	for (let round = 0; round < fullRounds; round++) {
+	for (let round = 0; round < plan.rounds; round++) {
 		const roundPacks: EngineCard[][] = [];
 		for (let player = 0; player < s.numberOfPlayers; player++) {
 			const pack: EngineCard[] = [];
@@ -329,31 +338,18 @@ function initRochester(s: DraftState): void {
 		s.rounds.push(roundPacks);
 	}
 
-	if (remainingCards > 0) {
-		const cardsPerPack = Math.floor(remainingCards / s.numberOfPlayers);
-		if (cardsPerPack > 0) {
-			const finalRound: EngineCard[][] = [];
-			for (let player = 0; player < s.numberOfPlayers; player++) {
-				const pack: EngineCard[] = [];
-				for (let i = 0; i < cardsPerPack; i++) {
-					if (cardIndex < s.deck.length) {
-						pack.push(s.deck[cardIndex]);
-						cardIndex++;
-					}
-				}
-				finalRound.push(pack);
-			}
-			if (finalRound.every((pack) => pack.length === cardsPerPack)) s.rounds.push(finalRound);
-		}
-	}
-
 	s.currentRound = 0;
 	s.currentPackIndex = {};
 	for (let i = 0; i < s.numberOfPlayers; i++) s.currentPackIndex[i] = i;
 	s.selectedPlayers = [];
 }
 
-function applyRochester(s: DraftState, action: DraftAction, playerIndex: number): ApplyResult {
+function applyRochester(
+	s: DraftState,
+	action: DraftAction,
+	playerIndex: number,
+	schedule?: RochesterSchedule
+): ApplyResult {
 	if (action.action !== 'pick')
 		return { ok: false, error: `Unsupported rochester action: ${action.action}` };
 	// Rochester is simultaneous: each player may pick once per rotation.
@@ -376,18 +372,28 @@ function applyRochester(s: DraftState, action: DraftAction, playerIndex: number)
 	];
 
 	if (s.selectedPlayers.length === s.numberOfPlayers) {
-		events.push(...rotatePacksAndAdvanceRound(s));
+		events.push(...rotatePacksAndAdvanceRound(s, schedule));
 	}
 	return { ok: true, events };
 }
 
-/** `rotatePacksAndAdvanceRound`: rotate packs, advance the round, or finish. */
-function rotatePacksAndAdvanceRound(s: DraftState): DraftEvent[] {
+/**
+ * `rotatePacksAndAdvanceRound`: close the round once every seat has taken its
+ * `D` picks (discarding the rest of every pack), then assign the next packs or
+ * finish. The picks made cannot be read off the packs because a round ends with
+ * cards still in them, so the depth comes from the shared plan.
+ */
+function rotatePacksAndAdvanceRound(s: DraftState, schedule?: RochesterSchedule): DraftEvent[] {
 	s.selectedPlayers = [];
 
-	const allPacksEmpty = s.rounds[s.currentRound].every((pack) => pack.length === 0);
+	const plan = rochesterPlan(s.numberOfPlayers, s.packSize, s.draftedDeckSize);
+	const depth = plan.picksPerRound[s.currentRound];
+	const picksThisRound = s.draftedDecks[0].length - picksBeforeRound(plan, s.currentRound);
+	const roundDone = picksThisRound >= depth;
 
-	if (allPacksEmpty) {
+	if (roundDone) {
+		// Discard the K-D cards left in every pack of the closed round.
+		for (const pack of s.rounds[s.currentRound]) pack.length = 0;
 		if (s.currentRound < s.rounds.length - 1) {
 			s.currentRound++;
 		} else {
@@ -396,21 +402,19 @@ function rotatePacksAndAdvanceRound(s: DraftState): DraftEvent[] {
 			return [{ event: 'draft-finished', payload: {} }];
 		}
 	}
+
 	if (s.fairRochesterOrder) {
-		const pick = s.draftedDecks[0].length - s.currentRound * s.packSize;
-		// The round's pack size. Every pack in a round holds the same count, so the
-		// current length plus the picks made this round is what the round started with.
-		const roundLength = (s.rounds[s.currentRound]?.[0]?.length ?? 0) + pick;
+		const newDepth = plan.picksPerRound[s.currentRound];
+		// Zero-based within the round: a fresh round starts at pick 0.
+		const pick = s.draftedDecks[0].length - picksBeforeRound(plan, s.currentRound);
+		const offsets =
+			schedule?.[`${s.packSize}:${newDepth}`] ??
+			fairOffsets(s.numberOfPlayers, s.packSize, newDepth);
 		for (let i = 0; i < s.numberOfPlayers; i++) {
-			s.currentPackIndex[i] = fairPackIndex(
-				i,
-				s.numberOfPlayers,
-				s.currentRound,
-				pick,
-				roundLength
-			);
+			const offset = offsets[pick] ?? offsets[offsets.length - 1] ?? 0;
+			s.currentPackIndex[i] = (i + s.currentRound + offset) % s.numberOfPlayers;
 		}
-	} else if (allPacksEmpty) {
+	} else if (roundDone) {
 		for (let i = 0; i < s.numberOfPlayers; i++) s.currentPackIndex[i] = i;
 	} else {
 		// Odd rounds clockwise, even rounds counter-clockwise.

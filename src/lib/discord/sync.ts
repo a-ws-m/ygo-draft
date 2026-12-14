@@ -196,6 +196,7 @@ function collectCardIds(state: WireState): number[] {
 		if (card) ids.add(card.id);
 	};
 	state.deck.forEach(add);
+	state.rounds.forEach((round) => round.forEach((pack) => pack.forEach(add)));
 	state.grid.forEach((row) => row.forEach(add));
 	state.draftedDecks.forEach((deck) => deck.forEach(add));
 	return [...ids];

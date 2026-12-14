@@ -56,6 +56,10 @@
  *      initial deal and each rotation (a player who just picked, or whose pack is
  *      unchanged, is not re-DMed), and grid DMs whoever's turn it is a room link on
  *      every turn (a re-push of the same turn is not re-nudged).
+ *  20. A **mixed web + Discord** rochester draft: one seat picks over a real room
+ *      socket (`{type:'action'}` frames) and the other through `dr:pick` (the `act`
+ *      RPC path). Both land on the one authoritative room state — the socket sees
+ *      both picks' events, the rotation, and the finish.
  *
  * Deferred-handler contract this exercises: every deferred interaction ends with a
  * reply. On an unexpected failure a slash-command defer (type 2) edits `@original`,
@@ -192,6 +196,17 @@ const PACKDM_A_SNOWFLAKE = '910000000000000015';
 const PACKDM_B_SNOWFLAKE = '910000000000000016';
 const PACKDM_DRAFT = `selfcheck-packdm-${RUN}`;
 const PACKDM_ROOM_CHANNEL = '900000000000000050';
+
+// A mixed web + Discord rochester draft: seat A plays over a real room socket (the
+// web path) while seat B plays through `dr:pick` (the bot's `act` RPC path). Both
+// must land on the one authoritative room state, so this is the case the
+// Discord-only and web-only checks cannot cover.
+const MIX_USER_A = `selfcheck-umixa-${RUN}`;
+const MIX_USER_B = `selfcheck-umixb-${RUN}`;
+const MIX_A_SNOWFLAKE = '910000000000000017';
+const MIX_B_SNOWFLAKE = '910000000000000018';
+const MIX_DRAFT = `selfcheck-mix-${RUN}`;
+const MIX_ROOM_CHANNEL = '900000000000000051';
 
 // A grid draft whose only card id has no R2 image: composition fails, so the room
 // message must fall back to JSON with no attachment.
@@ -341,6 +356,7 @@ function seedLocalDb() {
 	const gridCubeValues = cubeRows(GRID_DRAFT, 9);
 	const bigpackCubeValues = cubeRows(BIGPACK_DRAFT, 24);
 	const packdmCubeValues = cubeRows(PACKDM_DRAFT, 8);
+	const mixCubeValues = cubeRows(MIX_DRAFT, 8);
 	const fallbackCubeValues = cubeRows(FALLBACK_GRID_DRAFT, 4, FALLBACK_CARD);
 	const sql = `
 INSERT OR IGNORE INTO cards (id, name, type, api_data)
@@ -421,7 +437,9 @@ INSERT OR REPLACE INTO user (id, name, email, email_verified, is_anonymous)
          ('${GRID_USER_B}', 'Selfcheck Grid B', '${GRID_USER_B}@selfcheck.test', 1, 0),
          ('${BIGPACK_USER}', 'Selfcheck Big Pack', '${BIGPACK_USER}@selfcheck.test', 1, 0),
          ('${PACKDM_USER_A}', 'Selfcheck Pack A', '${PACKDM_USER_A}@selfcheck.test', 1, 0),
-         ('${PACKDM_USER_B}', 'Selfcheck Pack B', '${PACKDM_USER_B}@selfcheck.test', 1, 0);
+         ('${PACKDM_USER_B}', 'Selfcheck Pack B', '${PACKDM_USER_B}@selfcheck.test', 1, 0),
+         ('${MIX_USER_A}', 'Selfcheck Mix A', '${MIX_USER_A}@selfcheck.test', 1, 0),
+         ('${MIX_USER_B}', 'Selfcheck Mix B', '${MIX_USER_B}@selfcheck.test', 1, 0);
 INSERT OR REPLACE INTO account (id, account_id, provider_id, user_id, created_at, updated_at)
   VALUES ('${DM_USER}-acc', '${DM_SNOWFLAKE}', 'discord', '${DM_USER}', 0, 0),
          ('${DMFAIL_USER}-acc', '${DMFAIL_SNOWFLAKE}', 'discord', '${DMFAIL_USER}', 0, 0),
@@ -431,7 +449,9 @@ INSERT OR REPLACE INTO account (id, account_id, provider_id, user_id, created_at
          ('${GRID_USER_B}-acc', '${GRID_B_SNOWFLAKE}', 'discord', '${GRID_USER_B}', 0, 0),
          ('${BIGPACK_USER}-acc', '${BIGPACK_SNOWFLAKE}', 'discord', '${BIGPACK_USER}', 0, 0),
          ('${PACKDM_USER_A}-acc', '${PACKDM_A_SNOWFLAKE}', 'discord', '${PACKDM_USER_A}', 0, 0),
-         ('${PACKDM_USER_B}-acc', '${PACKDM_B_SNOWFLAKE}', 'discord', '${PACKDM_USER_B}', 0, 0);
+         ('${PACKDM_USER_B}-acc', '${PACKDM_B_SNOWFLAKE}', 'discord', '${PACKDM_USER_B}', 0, 0),
+         ('${MIX_USER_A}-acc', '${MIX_A_SNOWFLAKE}', 'discord', '${MIX_USER_A}', 0, 0),
+         ('${MIX_USER_B}-acc', '${MIX_B_SNOWFLAKE}', 'discord', '${MIX_USER_B}', 0, 0);
 INSERT OR REPLACE INTO drafts
   (id, created_at, created_by, participants, status, draft_method, number_of_players, number_of_piles, pack_size, pool_size, name, source_cube_id)
   VALUES
@@ -441,11 +461,13 @@ INSERT OR REPLACE INTO drafts
     ('${GRID_DRAFT}', unixepoch(), '${GRID_USER_A}', '["${GRID_USER_A}","${GRID_USER_B}"]', 'waiting', 'grid', 2, 3, 15, 9, 'grid-${RUN}', '${CUBE_ID}'),
     -- A 15-card pack (>10) so the pack reply composes an image; a grid whose card
     -- id has no R2 image, so the room message falls back to JSON.
-    ('${BIGPACK_DRAFT}', unixepoch(), '${BIGPACK_USER}', '["${BIGPACK_USER}"]', 'waiting', 'rochester', 1, 3, 15, 24, 'bigpack-${RUN}', '${CUBE_ID}'),
+    ('${BIGPACK_DRAFT}', unixepoch(), '${BIGPACK_USER}', '["${BIGPACK_USER}"]', 'waiting', 'rochester', 1, 3, 15, 15, 'bigpack-${RUN}', '${CUBE_ID}'),
     ('${FALLBACK_GRID_DRAFT}', unixepoch(), '${USER1}', '["${USER1}"]', 'waiting', 'grid', 1, 2, 15, 4, 'gridfall-${RUN}', '${CUBE_ID}'),
     -- A two-player rochester draft whose per-turn pack DMs are asserted (initial deal,
     -- dedupe on an unchanged pack, and the rotation).
-    ('${PACKDM_DRAFT}', unixepoch(), '${PACKDM_USER_A}', '["${PACKDM_USER_A}","${PACKDM_USER_B}"]', 'waiting', 'rochester', 2, 3, 2, 8, 'packdm-${RUN}', '${CUBE_ID}');
+    ('${PACKDM_DRAFT}', unixepoch(), '${PACKDM_USER_A}', '["${PACKDM_USER_A}","${PACKDM_USER_B}"]', 'waiting', 'rochester', 2, 3, 2, 8, 'packdm-${RUN}', '${CUBE_ID}'),
+    -- Same shape, but one seat plays over the room socket and the other over Discord.
+    ('${MIX_DRAFT}', unixepoch(), '${MIX_USER_A}', '["${MIX_USER_A}","${MIX_USER_B}"]', 'waiting', 'rochester', 2, 3, 2, 8, 'mix-${RUN}', '${CUBE_ID}');
 INSERT OR REPLACE INTO cubes (draft_id, card_id, "index") VALUES
          ${dmCubeValues},
          ${dmfailCubeValues},
@@ -453,7 +475,8 @@ INSERT OR REPLACE INTO cubes (draft_id, card_id, "index") VALUES
          ${gridCubeValues},
          ${bigpackCubeValues},
          ${fallbackCubeValues},
-         ${packdmCubeValues};
+         ${packdmCubeValues},
+         ${mixCubeValues};
 INSERT OR REPLACE INTO discord_bindings (channel_id, guild_id, draft_id, message_id, created_by)
   VALUES ('${DM_ROOM_CHANNEL}', '${GUILD_ID}', '${DM_DRAFT}', NULL, '${DM_USER}'),
          ('${DMFAIL_ROOM_CHANNEL}', '${GUILD_ID}', '${DMFAIL_DRAFT}', NULL, '${DMFAIL_USER}'),
@@ -461,6 +484,7 @@ INSERT OR REPLACE INTO discord_bindings (channel_id, guild_id, draft_id, message
          ('${GRID_ROOM_CHANNEL}', '${GUILD_ID}', '${GRID_DRAFT}', NULL, '${GRID_USER_A}'),
          ('${BIGPACK_ROOM_CHANNEL}', '${GUILD_ID}', '${BIGPACK_DRAFT}', NULL, '${BIGPACK_USER}'),
          ('${PACKDM_ROOM_CHANNEL}', '${GUILD_ID}', '${PACKDM_DRAFT}', NULL, '${PACKDM_USER_A}'),
+         ('${MIX_ROOM_CHANNEL}', '${GUILD_ID}', '${MIX_DRAFT}', NULL, '${MIX_USER_A}'),
          ('${FALLBACK_ROOM_CHANNEL}', '${GUILD_ID}', '${FALLBACK_GRID_DRAFT}', NULL, '${USER1}');`;
 	const file = '/tmp/opencode/ygo-discord-selfcheck-seed.sql';
 	writeFileSync(file, sql);
@@ -1541,6 +1565,162 @@ async function checkRochester() {
 }
 
 /**
+ * A **mixed web + Discord** rochester draft: seat A plays over a real room socket
+ * (the web path — `{type:'action'}` frames) while seat B plays through `dr:pick`
+ * (the bot's `act` RPC path). There is one room, so both actions must show up in
+ * the socket's `state` frames: each pick applied to its own seat only, one shared
+ * rotation once both seats have picked, and eventually one shared finish.
+ */
+async function checkRochesterMixed() {
+	const start = await startDraftViaCommand(
+		MIX_ROOM_CHANNEL,
+		MIX_A_SNOWFLAKE,
+		'tok-mix-start',
+		'cmd-mix-start'
+	);
+	assert.equal(start.body?.type, 5, 'mixed rochester start defers (type 5)');
+	await sleep(2000); // let the DO initialize before the socket connects
+
+	// The socket is A's only view: track the latest `state` plus the event stream.
+	let state = null;
+	const events = [];
+	const errors = [];
+	const ws = await openDraftSocket(MIX_DRAFT, MIX_USER_A);
+	ws.addEventListener('message', (ev) => {
+		let msg;
+		try {
+			msg = JSON.parse(ev.data);
+		} catch {
+			return;
+		}
+		if (msg.type === 'state') state = msg.state;
+		else if (msg.type === 'event') events.push(msg);
+		else if (msg.type === 'error') errors.push(msg);
+	});
+
+	/** Wait for the latest socket `state` to satisfy `pred`. */
+	const waitState = async (pred, label, ms = 20000) => {
+		const end = Date.now() + ms;
+		while (Date.now() < end) {
+			if (state && pred(state)) return state;
+			await sleep(100);
+		}
+		assert.fail(`socket never showed ${label}`);
+	};
+	/** A's pick over the socket (the web path). */
+	const socketPick = (cardIndex) =>
+		ws.send(JSON.stringify({ type: 'action', action: 'pick', cardIndex }));
+	/** B's pick through the interaction route (the `act` RPC path). */
+	const discordPick = (cardIndex, token) =>
+		pressComponent(
+			`dr:pick:${cardIndex}:${MIX_DRAFT}`,
+			MIX_B_SNOWFLAKE,
+			token,
+			`btn-${token}`,
+			MIX_ROOM_CHANNEL
+		);
+
+	try {
+		const initial = await waitState((s) => s.started, 'the initial state');
+		const seatA = initial.participants.indexOf(MIX_USER_A);
+		const seatB = initial.participants.indexOf(MIX_USER_B);
+		assert.ok(seatA >= 0 && seatB >= 0, 'both seats are participants');
+		const packA = initial.currentPackIndex[seatA];
+		const packB = initial.currentPackIndex[seatB];
+		assert.notEqual(packA, packB, 'the seats start on different packs');
+
+		// A picks over the socket: only A's seat and A's selection change.
+		const cardA = initial.rounds[initial.currentRound][packA][0];
+		socketPick(cardA.index);
+		const afterA = await waitState((s) => s.draftedDecks[seatA].length === 1, 'A’s socket pick');
+		assert.deepEqual(afterA.draftedDecks[seatA][0], cardA, 'the socket pick is in A’s deck');
+		assert.deepEqual(afterA.selectedPlayers, [seatA], 'only A has selected so far');
+		assert.equal(afterA.draftedDecks[seatB].length, 0, 'the socket pick did not touch B’s seat');
+
+		// B picks over Discord; the room must rotate both packs in the same state the
+		// socket sees — the Discord action landed on the socket's room, not a copy.
+		const cardB = initial.rounds[initial.currentRound][packB][1];
+		const pickB = await discordPick(cardB.index, 'tok-mix-b');
+		assert.equal(pickB.status, 200, 'B dr:pick -> 200');
+		assert.equal(pickB.body?.type, 4, 'B dr:pick -> ephemeral confirmation (type 4)');
+		assert.match(JSON.stringify(pickB.body), /Picked/, 'B’s Discord pick was accepted');
+
+		const afterBoth = await waitState(
+			(s) => s.selectedPlayers.length === 0 && s.draftedDecks[seatB].length === 1,
+			'the rotation after both picks'
+		);
+		assert.equal(afterBoth.draftedDecks[seatA].length, 1, 'A’s socket pick survived B’s pick');
+		assert.deepEqual(afterBoth.draftedDecks[seatB][0], cardB, 'B’s Discord pick is in B’s deck');
+		assert.equal(afterBoth.currentPackIndex[seatA], packB, 'A rotated onto B’s former pack');
+		assert.equal(afterBoth.currentPackIndex[seatB], packA, 'B rotated onto A’s former pack');
+		assert.deepEqual(
+			afterBoth.rounds[afterBoth.currentRound][packB],
+			[initial.rounds[initial.currentRound][packB][0]],
+			'the rotated pack keeps its unpicked card'
+		);
+		assert.deepEqual(
+			afterBoth.rounds[afterBoth.currentRound][packA],
+			[initial.rounds[initial.currentRound][packA][1]],
+			'A’s former pack keeps its unpicked card'
+		);
+
+		// The socket saw both seats' picks as events: one from its own action, one
+		// from the Discord-driven `act` — plus the shared rotation.
+		const selectedSeats = events
+			.filter((e) => e.event === 'player-selected')
+			.map((e) => e.payload.playerIndex);
+		assert.ok(
+			selectedSeats.includes(seatA) && selectedSeats.includes(seatB),
+			'the socket saw both seats’ picks as events (socket + Discord)'
+		);
+		assert.ok(
+			events.some((e) => e.event === 'packs-rotated'),
+			'the socket saw the rotation broadcast'
+		);
+
+		// Finish the same mixed way: alternate A (socket) and B (Discord) until the
+		// room reports finished. One pick each per rotation, so the two seats stay in
+		// step and every rotation happens once.
+		for (let guard = 0; guard < 8 && !state.finished; guard++) {
+			if (state.selectedPlayers.includes(seatA)) break; // never act out of turn
+			const aPicks = state.draftedDecks[seatA].length;
+			socketPick(state.rounds[state.currentRound][state.currentPackIndex[seatA]][0].index);
+			await waitState((s) => s.draftedDecks[seatA].length === aPicks + 1, 'A’s next socket pick');
+			if (state.finished) break;
+
+			const bPicks = state.draftedDecks[seatB].length;
+			const bCardIndex = state.rounds[state.currentRound][state.currentPackIndex[seatB]][0].index;
+			const reply = await discordPick(bCardIndex, `tok-mix-${guard}`);
+			assert.equal(reply.body?.type, 4, `B’s Discord pick ${guard + 2} -> ephemeral confirmation`);
+			await waitState((s) => s.draftedDecks[seatB].length === bPicks + 1, 'B’s next Discord pick');
+		}
+
+		const done = await waitState((s) => s.finished, 'the finished state');
+		assert.equal(
+			done.draftedDecks[seatA].length,
+			done.draftedDeckSize,
+			'A picked its whole deck over the socket'
+		);
+		assert.equal(
+			done.draftedDecks[seatB].length,
+			done.draftedDeckSize,
+			'B picked its whole deck over Discord'
+		);
+		assert.equal(errors.length, 0, 'no socket action was rejected');
+		assert.equal(
+			d1Json(`select status from drafts where id = '${MIX_DRAFT}'`)[0]?.status,
+			'finished',
+			'the mixed draft is finished in D1'
+		);
+	} finally {
+		ws.close();
+	}
+	console.log(
+		'PASS  mixed web + Discord rochester: socket pick + dr:pick share one state, rotation, finish'
+	);
+}
+
+/**
  * The rochester per-turn pack DM: the initial deal DMs both linked players their
  * pack; a player who just picked is NOT re-DMed (and neither is a player whose pack
  * is unchanged); and the rotation DMs both players their new pack.
@@ -2056,6 +2236,7 @@ async function main() {
 	await checkWinstonDm();
 	await checkWinstonDmRecovery();
 	await checkRochester();
+	await checkRochesterMixed();
 	await checkRochesterPackDm();
 	await checkGrid();
 

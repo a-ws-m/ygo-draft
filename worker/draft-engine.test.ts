@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { DraftInit, DraftState, EngineCard, WinstonTurn } from './draft-engine.ts';
+import { fairOffsets } from '../src/lib/utils/rochester-order.ts';
+import { picksBeforeRound, rochesterPlan } from '../src/lib/utils/rochester.ts';
+import type {
+	ApplyResult,
+	DraftEvent,
+	DraftInit,
+	DraftState,
+	EngineCard,
+	RochesterSchedule,
+	WinstonTurn
+} from './draft-engine.ts';
 import {
 	applyAction,
 	canDeclineWinston,
@@ -53,53 +63,46 @@ describe('winston', () => {
 });
 
 describe('rochester', () => {
-	it.each([
-		[true, [0, 1, 2, 2, 1, 0, 1, 2]],
-		[false, [0, 1, 2, 0, 1, 2, 0, 2]],
-		[undefined, [0, 1, 2, 0, 1, 2, 0, 2]]
-	] as const)(
-		'applies the configured order through a short final pack (%s)',
-		(enabled, offsets) => {
-			const participants = ['a', 'b', 'c'];
-			let state = init(
-				{
-					...base,
-					participants,
-					numberOfPlayers: 3,
-					packSize: 6,
-					draftedDeckSize: 8,
-					draftMethod: 'rochester',
-					fairRochesterOrder: enabled
-				},
-				cards(24)
-			);
-			for (const offset of offsets) {
-				for (const seat of [2, 1, 0]) {
-					const pack = (seat + offset) % 3;
-					expect(state.currentPackIndex[seat]).toBe(pack);
-					const cardIndex = state.rounds[state.currentRound][pack][0].index;
-					expect(applyAction(state, { action: 'pick', cardIndex }, participants[seat]).ok).toBe(
-						true
-					);
-					state = JSON.parse(JSON.stringify(state));
-				}
-			}
-			expect(state.finished).toBe(true);
-			expect(state.draftedDecks.map((deck) => deck.length)).toEqual([8, 8, 8]);
-		}
-	);
-	it('advances, rejects a repeat pick and a bad index, and reaches finished', () => {
-		const s = init({ ...base, draftMethod: 'rochester' }, cards(8));
-		expect(s.rounds).toHaveLength(2);
-		expect(s.rounds[0].map((p) => p.length)).toEqual([2, 2]);
+	// N=2, K=3, T=4 -> R=2 full 3-card rounds, 2 picks per seat each, 1 discard per pack.
+	const twoRounds = () =>
+		init(
+			{
+				...base,
+				draftMethod: 'rochester',
+				packSize: 3,
+				draftedDeckSize: 4
+			},
+			cards(12)
+		);
 
-		const card0 = s.rounds[0][0][0].index;
-		const res = applyAction(s, { action: 'pick', cardIndex: card0 }, 'a');
+	const pickFirst = (s: DraftState, seat: number, schedule?: RochesterSchedule): ApplyResult =>
+		applyAction(
+			s,
+			{ action: 'pick', cardIndex: s.rounds[s.currentRound][s.currentPackIndex[seat]][0].index },
+			s.participants[seat],
+			schedule
+		);
+
+	it('opens full packs and rejects an illegal pick without mutating', () => {
+		const s = twoRounds();
+		expect(s.rounds.map((round) => round.map((pack) => pack.map((c) => c.index)))).toEqual([
+			[
+				[0, 1, 2],
+				[3, 4, 5]
+			],
+			[
+				[6, 7, 8],
+				[9, 10, 11]
+			]
+		]);
+		expect(s.currentPackIndex).toEqual({ 0: 0, 1: 1 });
+
+		const res = applyAction(s, { action: 'pick', cardIndex: 0 }, 'a');
 		expect(res.ok).toBe(true);
-		expect(s.draftedDecks[0]).toHaveLength(1);
+		expect(s.draftedDecks[0].map((c) => c.index)).toEqual([0]);
 
 		const before = snapshot(s);
-		expect(applyAction(s, { action: 'pick', cardIndex: card0 }, 'a')).toEqual({
+		expect(applyAction(s, { action: 'pick', cardIndex: 1 }, 'a')).toEqual({
 			ok: false,
 			error: 'You have already selected this turn'
 		});
@@ -108,19 +111,255 @@ describe('rochester', () => {
 			error: 'Card is not in your current pack'
 		});
 		expect(snapshot(s)).toBe(before);
+	});
 
+	it('closes a round after its pick depth and discards the rest of every pack', () => {
+		const s = twoRounds();
+		applyAction(s, { action: 'pick', cardIndex: 0 }, 'a');
+		const rotated = applyAction(s, { action: 'pick', cardIndex: 3 }, 'b');
+		expect(rotated.ok && rotated.events.map((e) => e.event)).toEqual([
+			'player-selected',
+			'packs-rotated'
+		]);
+		// Pick 1 of 2 in the round: packs rotate within round 0.
+		expect(s.currentRound).toBe(0);
+		expect(s.currentPackIndex).toEqual({ 0: 1, 1: 0 });
+
+		applyAction(s, { action: 'pick', cardIndex: 4 }, 'a');
+		const closing = applyAction(s, { action: 'pick', cardIndex: 1 }, 'b');
+		expect(closing.ok && closing.events.map((e) => e.event)).toEqual([
+			'player-selected',
+			'packs-rotated'
+		]);
+		// Pick 2 of 2: the round closes even though every pack still held a card.
+		expect(s.currentRound).toBe(1);
+		expect(s.rounds[0].map((pack) => pack.length)).toEqual([0, 0]);
+		expect(s.rounds[1].map((pack) => pack.length)).toEqual([3, 3]);
+		expect(s.currentPackIndex).toEqual({ 0: 0, 1: 1 });
+
+		expect(applyAction(s, { action: 'pick', cardIndex: 2 }, 'a')).toEqual({
+			ok: false,
+			error: 'Card is not in your current pack'
+		});
+	});
+
+	it('finishes after the final round’s last pick', () => {
+		const s = twoRounds();
+		let fin: ApplyResult | undefined;
 		let guard = 0;
-		while (!s.finished && guard++ < 100) {
-			for (const p of [0, 1]) {
+		while (!s.finished && guard++ < 20) {
+			for (const seat of [1, 0]) {
 				if (s.finished) break;
-				const pack = s.rounds[s.currentRound][s.currentPackIndex[p]];
-				if (pack.length > 0)
-					applyAction(s, { action: 'pick', cardIndex: pack[0].index }, base.participants[p]);
+				const res = pickFirst(s, seat);
+				expect(res.ok).toBe(true);
+				if (res.ok && res.events.some((e) => e.event === 'draft-finished')) fin = res;
 			}
 		}
 		expect(s.finished).toBe(true);
-		expect(s.draftedDecks[0]).toHaveLength(4);
-		expect(s.draftedDecks[1]).toHaveLength(4);
+		expect(fin?.ok ? fin.events.map((e) => e.event) : null).toEqual([
+			'player-selected',
+			'draft-finished'
+		]);
+		expect(s.draftedDecks.map((deck) => deck.length)).toEqual([4, 4]);
+		expect(s.rounds.map((round) => round.map((pack) => pack.length))).toEqual([
+			[0, 0],
+			[0, 0]
+		]);
+		expect(applyAction(s, { action: 'pick', cardIndex: 6 }, 'a')).toEqual({
+			ok: false,
+			error: 'Draft is finished'
+		});
+	});
+
+	// Worked example: 4 seats, 15-card packs, 40 picks per seat -> 14/13/13 picks
+	// from three full rounds, 180 cards needed, 4/8/8 discarded.
+	const workedExample = (fairRochesterOrder?: boolean) =>
+		init(
+			{
+				draftId: 'worked',
+				draftMethod: 'rochester',
+				participants: ['a', 'b', 'c', 'd'],
+				numberOfPlayers: 4,
+				numberOfPiles: 3,
+				packSize: 15,
+				draftedDeckSize: 40,
+				fairRochesterOrder
+			},
+			cards(180)
+		);
+
+	const pickOneRotation = (s: DraftState, schedule?: RochesterSchedule): DraftEvent[] => {
+		let events: DraftEvent[] = [];
+		for (const seat of [3, 2, 1, 0]) {
+			const res = pickFirst(s, seat, schedule);
+			expect(res.ok).toBe(true);
+			if (res.ok) events = res.events;
+		}
+		return events;
+	};
+
+	it('plays the worked example through 14/13/13 and discards each round’s leftovers', () => {
+		const s = workedExample();
+		expect(s.rounds).toHaveLength(3);
+		expect(s.rounds.map((round) => round.map((pack) => pack.length))).toEqual([
+			[15, 15, 15, 15],
+			[15, 15, 15, 15],
+			[15, 15, 15, 15]
+		]);
+
+		// Round 0 takes 14 picks, leaving 1 card in every pack.
+		for (let i = 0; i < 13; i++) pickOneRotation(s);
+		expect(s.currentRound).toBe(0);
+		expect(s.rounds[0].map((pack) => pack.length)).toEqual([2, 2, 2, 2]);
+		const closing1 = pickOneRotation(s);
+		expect(closing1.map((e) => e.event)).toEqual(['player-selected', 'packs-rotated']);
+		expect(s.currentRound).toBe(1);
+		expect(s.rounds[0].map((pack) => pack.length)).toEqual([0, 0, 0, 0]);
+		expect(s.rounds[1].map((pack) => pack.length)).toEqual([15, 15, 15, 15]);
+		// Without fair order a fresh round deals pack i to seat i.
+		expect(s.currentPackIndex).toEqual({ 0: 0, 1: 1, 2: 2, 3: 3 });
+
+		// Round 1 takes 13 picks, leaving 2 cards in every pack.
+		for (let i = 0; i < 12; i++) pickOneRotation(s);
+		expect(s.currentRound).toBe(1);
+		expect(s.rounds[1].map((pack) => pack.length)).toEqual([3, 3, 3, 3]);
+		pickOneRotation(s);
+		expect(s.currentRound).toBe(2);
+		expect(s.rounds[1].map((pack) => pack.length)).toEqual([0, 0, 0, 0]);
+		expect(s.draftedDecks[0]).toHaveLength(27);
+
+		// Round 2 takes the last 13 picks; the draft ends on the final one.
+		for (let i = 0; i < 12; i++) pickOneRotation(s);
+		expect(s.finished).toBe(false);
+		const last = pickOneRotation(s);
+		expect(last.map((e) => e.event)).toEqual(['player-selected', 'draft-finished']);
+		expect(s.finished).toBe(true);
+		expect(s.rounds[2].map((pack) => pack.length)).toEqual([0, 0, 0, 0]);
+		expect(s.draftedDecks.map((deck) => deck.length)).toEqual([40, 40, 40, 40]);
+	});
+
+	it('places packs from the persisted fair-order schedule', () => {
+		// Deliberately different from the fair-offsets table, so this proves the
+		// supplied schedule is the one applied.
+		const schedule: RochesterSchedule = {
+			'15:14': [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1],
+			'15:13': [0, 3, 2, 1, 0, 3, 2, 1, 0, 3, 2, 1, 0]
+		};
+		const plan = rochesterPlan(4, 15, 40);
+		const s = workedExample(true);
+
+		const checkAssignment = () => {
+			const round = s.currentRound;
+			const depth = plan.picksPerRound[round];
+			const pick = s.draftedDecks[0].length - picksBeforeRound(plan, round);
+			const offsets = schedule[`15:${depth}`];
+			const offset = offsets[pick] ?? offsets[offsets.length - 1];
+			for (let seat = 0; seat < 4; seat++) {
+				expect(s.currentPackIndex[seat]).toBe((seat + round + offset) % 4);
+			}
+		};
+
+		for (let i = 0; i < 13; i++) {
+			pickOneRotation(s, schedule);
+			checkAssignment();
+		}
+		// The closing rotation of round 0 uses round 1's (13-pick) schedule at pick 0.
+		pickOneRotation(s, schedule);
+		expect(s.currentRound).toBe(1);
+		checkAssignment();
+		expect(s.currentPackIndex).toEqual({ 0: 1, 1: 2, 2: 3, 3: 0 }); // (seat + round 1 + offset 0)
+	});
+
+	it('falls back to the fair-offsets table when no schedule is supplied', () => {
+		const s = workedExample(true);
+		pickOneRotation(s);
+		const offsets = fairOffsets(4, 15, 14);
+		const offset = offsets[1] ?? offsets[offsets.length - 1];
+		for (let seat = 0; seat < 4; seat++) {
+			expect(s.currentPackIndex[seat]).toBe((seat + 0 + offset) % 4);
+		}
+	});
+
+	it('opens one full round and discards the leftovers when the deck is shorter than a pack (T < K)', () => {
+		// N=2, K=15, T=8 -> 1 round, 8 picks per seat, 30 cards, 7 discarded per pack.
+		const plan = rochesterPlan(2, 15, 8);
+		expect(plan).toMatchObject({
+			rounds: 1,
+			poolRequired: 30,
+			picksPerRound: [8]
+		});
+
+		const s = init(
+			{ ...base, draftMethod: 'rochester', packSize: 15, draftedDeckSize: 8 },
+			cards(30)
+		);
+		expect(s.rounds).toHaveLength(1);
+		expect(s.rounds[0].map((pack) => pack.length)).toEqual([15, 15]);
+		expect(s.currentPackIndex).toEqual({ 0: 0, 1: 1 });
+
+		let fin: ApplyResult | undefined;
+		for (let pick = 0; pick < 8; pick++) {
+			for (const seat of [1, 0]) {
+				const res = pickFirst(s, seat);
+				expect(res.ok).toBe(true);
+				if (res.ok && res.events.some((e) => e.event === 'draft-finished')) fin = res;
+			}
+		}
+		expect(s.finished).toBe(true);
+		expect(fin?.ok ? fin.events.map((e) => e.event) : null).toEqual([
+			'player-selected',
+			'draft-finished'
+		]);
+		// The 7 cards left in each pack are discarded when the round closes.
+		expect(s.rounds[0].map((pack) => pack.length)).toEqual([0, 0]);
+		expect(s.draftedDecks.map((deck) => deck.length)).toEqual([8, 8]);
+	});
+
+	it('closes after D picks when the deck is shorter than the seat count (D < N)', () => {
+		// N=4, K=15, T=3 -> 1 round of 3 picks per seat, 60 cards.
+		const plan = rochesterPlan(4, 15, 3);
+		expect(plan).toMatchObject({
+			rounds: 1,
+			poolRequired: 60,
+			picksPerRound: [3]
+		});
+		expect(fairOffsets(4, 15, 3)).toEqual([0, 1, 2]);
+
+		const s = init(
+			{
+				draftId: 'short',
+				draftMethod: 'rochester',
+				participants: ['a', 'b', 'c', 'd'],
+				numberOfPlayers: 4,
+				numberOfPiles: 3,
+				packSize: 15,
+				draftedDeckSize: 3,
+				fairRochesterOrder: true
+			},
+			cards(60)
+		);
+		expect(s.rounds[0].map((pack) => pack.length)).toEqual([15, 15, 15, 15]);
+
+		// After pick `t` the assignment is (seat + round + offset[t]) % 4.
+		const checkAssignment = () => {
+			const pick = s.draftedDecks[0].length - picksBeforeRound(plan, 0);
+			const offset = [0, 1, 2][pick] ?? 0;
+			for (let seat = 0; seat < 4; seat++)
+				expect(s.currentPackIndex[seat]).toBe((seat + 0 + offset) % 4);
+		};
+		checkAssignment();
+
+		for (let pick = 0; pick < 3; pick++) {
+			for (const seat of [3, 2, 1, 0]) {
+				const res = pickFirst(s, seat);
+				expect(res.ok).toBe(true);
+			}
+			if (!s.finished) checkAssignment();
+		}
+
+		expect(s.finished).toBe(true);
+		expect(s.rounds[0].map((pack) => pack.length)).toEqual([0, 0, 0, 0]);
+		expect(s.draftedDecks.map((deck) => deck.length)).toEqual([3, 3, 3, 3]);
 	});
 });
 

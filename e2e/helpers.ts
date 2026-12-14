@@ -9,6 +9,7 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { rochesterPlan } from '../src/lib/utils/rochester.ts';
 
 export const BASE = process.env.BASE_URL ?? 'http://localhost:4173';
 
@@ -109,16 +110,23 @@ export async function createDraft(
 	players = 2,
 	showAllDecks = true
 ): Promise<string> {
+	// Rochester opens ceil(deck/pack) full rounds, so its pool is N*K*R; 2×4×3 = 24
+	// (depths 4/3/3, a discard in the last two rounds) meets the 24-card minimum.
+	// Other methods keep the 24-card pool.
+	const packSize = method === 'rochester' ? 4 : 3;
+	const draftedDeckSize = method === 'rochester' ? 10 : 8;
+	const poolSize =
+		method === 'rochester' ? rochesterPlan(players, packSize, draftedDeckSize).poolRequired : 24;
 	const res = await context.request.post('/api/drafts', {
 		headers: { origin: BASE },
 		data: {
 			draft: {
 				draft_method: method,
-				pool_size: 24,
+				pool_size: poolSize,
 				number_of_players: players,
 				number_of_piles: 3,
-				pack_size: 3,
-				drafted_deck_size: 8,
+				pack_size: packSize,
+				drafted_deck_size: draftedDeckSize,
 				// The results screen lists every deck only for drafts that opted in
 				// (the default is off), and the multiplayer/screenshot suites assert both.
 				show_all_decks: showAllDecks

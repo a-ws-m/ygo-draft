@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { onMount, untrack } from 'svelte';
 	import { createDraft } from '#lib/utils/draftCreator.ts';
+	import { rochesterPlan } from '#lib/utils/rochester.ts';
 	import type { ProcessedCube } from '#lib/utils/cubeProcessor.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
@@ -74,7 +75,6 @@
 	let numberOfPlayers = $state(2);
 	let numberOfPiles = $state(3);
 	let gridSize = $state(3); // New variable for grid draft
-	let packsPerRound = $state(1);
 	let packSize = $derived(draftMethod === 'asynchronous' ? 20 : 15); // Changed default for async
 	let picksPerPack = $state(5); // Changed default from 1 to 5
 	let extraDeckAtEnd = $state(false); // Changed default to false
@@ -101,7 +101,6 @@
 	// no link, so the option is offered but disabled for both.
 	let canAdvertise = $derived(!!authStore.session && !authStore.session.user.isAnonymous);
 	let showRarityWarning = $state(false);
-	let showUnevenPoolWarning = $state(false); // New state for uneven pool warning
 	let hasCustomRarities = $state(false); // Track if the cube has custom rarities
 
 	// The affected lists derive from the in-memory `cube`, so setting a card's
@@ -175,6 +174,15 @@
 
 	// Derived value for player pool size in async drafts with overlap
 	let playerPoolSize = $derived(Math.floor(poolSize / numberOfPlayers));
+
+	// Rochester pack/pick sizing under the current rules (see #lib/utils/rochester.ts):
+	// N full K-card packs for ceil(deckSize / K) rounds, picks spread across them.
+	let rochester = $derived(rochesterPlan(numberOfPlayers, packSize, draftedDeckSize));
+	// Cards opened but never picked: the cube supplies players × packSize × rounds,
+	// each seat keeps draftedDeckSize.
+	let rochesterDiscards = $derived(
+		numberOfPlayers * (packSize * rochester.rounds - draftedDeckSize)
+	);
 
 	$effect(() => {
 		// When we change the draft method away from asynchronous, we need to make sure number of players > 1
@@ -279,7 +287,6 @@
 	// Modified validateOptions function to handle all draft methods and the new rarity rate option
 	function validateOptions() {
 		optionErrorMessage = '';
-		showUnevenPoolWarning = false; // Reset the warning flag
 
 		// Nothing to validate until a cube is loaded: without one the option
 		// defaults trip the minimums below, so the form would blame the options
@@ -298,9 +305,9 @@
 
 		// First check database limits
 		if (draftMethod === 'rochester' || draftMethod === 'grid' || draftMethod === 'asynchronous') {
-			// For Rochester, calculate pool size from drafted deck size
+			// For Rochester, calculate pool size from the shared pack/pick plan
 			if (draftMethod === 'rochester') {
-				poolSize = draftedDeckSize * numberOfPlayers;
+				poolSize = rochester.poolRequired;
 			} else if (draftMethod === 'grid') {
 				// For Grid, calculate pool size based on rounds needed
 				poolSize = gridTotalPoolSize;
@@ -342,9 +349,8 @@
 		if (['rochester', 'asynchronous'].includes(draftMethod)) {
 			if (packSize < numberOfPlayers) {
 				optionErrorMessage = 'Pack size must be at least equal to the number of players.';
-			} else if (poolSize < packSize * packsPerRound) {
-				optionErrorMessage =
-					'Pool size must be at least equal to pack size times the number of packs.';
+			} else if (draftMethod === 'rochester' && totalCards < rochester.poolRequired) {
+				optionErrorMessage = `Rochester needs ${rochester.poolRequired} cards (${numberOfPlayers} × ${packSize} × ${rochester.rounds} rounds); this cube has ${totalCards}.`;
 				return;
 			}
 
@@ -362,12 +368,6 @@
 					if (rarityTotal !== packSize) {
 						optionErrorMessage = `Rarity distribution total (${rarityTotal}) must equal pack size (${packSize}).`;
 						return;
-					}
-
-					// Check if pool is evenly divisible for rarity distribution
-					const totalPackCards = packSize * numberOfPlayers;
-					if (poolSize % totalPackCards !== 0) {
-						showUnevenPoolWarning = true;
 					}
 				}
 			}
@@ -447,7 +447,7 @@
 		try {
 			// Calculate pool size based on draft method
 			if (draftMethod === 'rochester') {
-				poolSize = draftedDeckSize * numberOfPlayers;
+				poolSize = rochester.poolRequired;
 			} else if (draftMethod === 'grid') {
 				poolSize = gridTotalPoolSize;
 			} else if (draftMethod === 'asynchronous') {
@@ -562,7 +562,6 @@
 		numberOfPlayers: number;
 		numberOfPiles?: number;
 		gridSize?: number;
-		packsPerRound?: number;
 		packSize?: number;
 		picksPerPack?: number;
 		extraDeckAtEnd: boolean;
@@ -598,7 +597,6 @@
 			numberOfPlayers,
 			numberOfPiles: draftMethod === 'winston' ? numberOfPiles : undefined,
 			gridSize: draftMethod === 'grid' ? gridSize : undefined,
-			packsPerRound: draftMethod === 'rochester' ? packsPerRound : undefined,
 			packSize: ['rochester', 'asynchronous'].includes(draftMethod) ? packSize : undefined,
 			picksPerPack: draftMethod === 'asynchronous' ? picksPerPack : undefined,
 			extraDeckAtEnd,
@@ -649,7 +647,6 @@
 		if (isNum(s.numberOfPlayers)) numberOfPlayers = s.numberOfPlayers;
 		if (isNum(s.numberOfPiles)) numberOfPiles = s.numberOfPiles;
 		if (isNum(s.gridSize)) gridSize = s.gridSize;
-		if (isNum(s.packsPerRound)) packsPerRound = s.packsPerRound;
 		if (isNum(s.packSize)) packSize = s.packSize;
 		if (isNum(s.picksPerPack)) picksPerPack = s.picksPerPack;
 		if (isBool(s.extraDeckAtEnd)) extraDeckAtEnd = s.extraDeckAtEnd;
@@ -892,7 +889,10 @@
 			/>
 			{#if draftMethod === 'rochester'}
 				<p class={['mt-gutter-xs', mutedClass]}>
-					Total pool size: {draftedDeckSize * numberOfPlayers} cards
+					Opening packs: {numberOfPlayers} × {packSize} cards · {rochester.rounds} rounds · picks per
+					seat {draftedDeckSize} ({rochester.picksPerRound.join('/')}) · cube needed {rochester.poolRequired}
+					· {rochesterDiscards}
+					discarded
 				</p>
 			{:else if draftMethod === 'grid'}
 				<p class={['mt-gutter-xs', mutedClass]}>
@@ -964,7 +964,8 @@
 							<p class={mutedClass}>
 								For player counts and pack lengths in our schedule table, we use a precomputed order
 								that balances early and late access to each pack. For other combinations, the order
-								reverses after each block. A short final round uses its own pack length.
+								reverses after each block. Picks are spread evenly across the rounds, and each round
+								discards its unused cards.
 							</p>
 							<p class={mutedClass}>
 								Our starting question came from Cooper and Dutle’s study of two-player turn order,
@@ -1188,17 +1189,6 @@
 	{#if optionErrorMessage}
 		<Alert variant="error">
 			{optionErrorMessage}
-		</Alert>
-	{/if}
-
-	<!-- Uneven Pool Warning -->
-	{#if showUnevenPoolWarning && useRarityDistribution && draftMethod === 'rochester'}
-		<Alert variant="warning" title="Uneven pool warning">
-			<p>
-				The total pool size ({poolSize}) is not evenly divisible by the number of cards in each
-				round ({packSize * numberOfPlayers}). The last round's packs will be smaller and won't match
-				your specified rarity distribution.
-			</p>
 		</Alert>
 	{/if}
 

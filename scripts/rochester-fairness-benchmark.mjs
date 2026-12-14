@@ -4,10 +4,15 @@
 // card values. Run with: node --experimental-strip-types scripts/rochester-fairness-benchmark.mjs
 import { fairPackIndex } from '../src/lib/utils/rochester-order.ts';
 
-const ROUND_SIZES = [15, 15, 10];
+// Each round is a full K-card pack in which every seat makes D picks.
+const ROUNDS = [
+	{ packSize: 15, depth: 15 },
+	{ packSize: 15, depth: 15 },
+	{ packSize: 15, depth: 10 }
+];
 
-function packIndex(seat, players, round, pick, size, fair) {
-	if (fair) return fairPackIndex(seat, players, round, pick, size);
+function packIndex(seat, players, round, pick, packSize, depth, fair) {
+	if (fair) return fairPackIndex(seat, players, round, pick, packSize, depth);
 	const direction = round % 2 === 0 ? 1 : -1;
 	return (((seat + direction * pick) % players) + players) % players;
 }
@@ -25,18 +30,18 @@ function maxPackRange(scores) {
 	return Math.max(...scores.map(range));
 }
 
-function simulate(players, roundSizes, fair) {
-	const roundScores = roundSizes.map((size, round) => {
+function simulate(players, rounds, fair) {
+	const roundScores = rounds.map(({ packSize, depth }, round) => {
 		const linear = Array.from({ length: players }, () => Array(players).fill(0));
 		const squared = Array.from({ length: players }, () => Array(players).fill(0));
-		for (let pick = 0; pick < size; pick++) {
+		for (let pick = 0; pick < depth; pick++) {
 			for (let seat = 0; seat < players; seat++) {
-				const pack = packIndex(seat, players, round, pick, size, fair);
-				linear[pack][seat] += valueAt(pick, size, false);
-				squared[pack][seat] += valueAt(pick, size, true);
+				const pack = packIndex(seat, players, round, pick, packSize, depth, fair);
+				linear[pack][seat] += valueAt(pick, packSize, false);
+				squared[pack][seat] += valueAt(pick, packSize, true);
 			}
 		}
-		return { size, linear, squared };
+		return { packSize, depth, linear, squared };
 	});
 
 	// Pack index remains the identity used across rounds. Fair scheduling rotates
@@ -55,9 +60,10 @@ function simulate(players, roundSizes, fair) {
 	}
 
 	return {
-		perRound: roundScores.map(({ size, linear, squared }, round) => ({
+		perRound: roundScores.map(({ packSize, depth, linear, squared }, round) => ({
 			round: round + 1,
-			packSize: size,
+			packSize,
+			depth,
 			withinPhysicalPack: { linear: maxPackRange(linear), squared: maxPackRange(squared) }
 		})),
 		worstWithinPhysicalPack: {
@@ -142,8 +148,8 @@ function exhaustiveLatinBaseline(players, length) {
 	}
 
 	visit(0);
-	const fair = simulate(players, [length], true);
-	const defaultOrder = simulate(players, [length], false);
+	const fair = simulate(players, [{ packSize: length, depth: length }], true);
+	const defaultOrder = simulate(players, [{ packSize: length, depth: length }], false);
 	return {
 		players,
 		length,
@@ -156,9 +162,9 @@ function exhaustiveLatinBaseline(players, length) {
 
 const scenarios = [2, 3, 4, 6, 8].map((players) => ({
 	players,
-	roundSizes: ROUND_SIZES,
-	default: simulate(players, ROUND_SIZES, false),
-	fair: simulate(players, ROUND_SIZES, true)
+	rounds: ROUNDS,
+	default: simulate(players, ROUNDS, false),
+	fair: simulate(players, ROUNDS, true)
 }));
 const exhaustive = [
 	[2, 4],
@@ -169,7 +175,7 @@ const exhaustive = [
 
 console.log('Rochester fairness benchmark');
 console.log(
-	`Scenario: ${ROUND_SIZES.join('+')} cards per pack; each round uses v(pick) = K - pick and v(pick)^2, where K is that round's pack size and pick is zero-based.`
+	`Scenario: ${ROUNDS.map((r) => `${r.packSize}/${r.depth}`).join(' + ')} (pack size/picks per seat) per round; each round uses v(pick) = K - pick and v(pick)^2, where K is that round's pack size and pick is zero-based.`
 );
 console.log('Ranges are maximum across-pack spreads among seats; lower is better.');
 console.log(
@@ -197,7 +203,7 @@ for (const result of exhaustive) {
 console.log('');
 console.log(
 	JSON.stringify(
-		{ scenario: ROUND_SIZES, scenarios, exhaustiveAlignedLatinBaselines: exhaustive },
+		{ scenario: ROUNDS, scenarios, exhaustiveAlignedLatinBaselines: exhaustive },
 		null,
 		2
 	)

@@ -183,6 +183,29 @@ describe('renderAnnouncement', () => {
 		checkLimits(data, webUrl);
 		expect(customIds(data)).toEqual([customId.join(DRAFT_ID)]);
 	});
+
+	it('rochester: adds the round depths, discards and pool the cube must supply', () => {
+		const webUrl = webUrlFor(DRAFT_ID, 'rochester');
+		const data = renderAnnouncement(
+			DRAFT_ID,
+			webUrl,
+			summary({
+				method: 'rochester',
+				players: 4,
+				packSize: 15,
+				deckSize: 40,
+				poolSize: 180,
+				piles: null
+			}),
+			{ joined: 1, total: 4 }
+		);
+		checkLimits(data, webUrl);
+		expect(data.content).toBe(
+			`**Rochester draft**\n4 players · 180 cards · 15-card packs · deck 40\n` +
+				`Rochester: 14/13/13 picks, 1/2/2 discards, 180 cards needed\n` +
+				`Play on the web: ${webUrl}\n**1/4 seats filled.**`
+		);
+	});
 });
 
 describe('renderLfgPost', () => {
@@ -206,9 +229,17 @@ describe('setup line', () => {
 		expect(line(summary({ method: 'grid', piles: 3, poolSize: 200 }))).toBe(
 			'2 players · 200 cards · 3×3 grid'
 		);
-		expect(line(summary({ method: 'rochester', packSize: 15, poolSize: 300, piles: null }))).toBe(
-			'2 players · 300 cards · 15-card packs'
-		);
+		expect(
+			line(
+				summary({
+					method: 'rochester',
+					packSize: 15,
+					deckSize: 40,
+					poolSize: 300,
+					piles: null
+				})
+			)
+		).toBe('2 players · 300 cards · 15-card packs · deck 40');
 		expect(
 			line(
 				summary({ method: 'asynchronous', packSize: 20, deckSize: 5, poolSize: 100, piles: null })

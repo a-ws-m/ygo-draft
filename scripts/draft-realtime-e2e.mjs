@@ -21,6 +21,9 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { init, applyAction, toWireState } from '../worker/draft-engine.ts';
+import { picksBeforeRound, rochesterPlan } from '../src/lib/utils/rochester.ts';
+import { fairOffsets } from '../src/lib/utils/rochester-order.ts';
+import { EXACT_ROCHESTER_OFFSETS } from '../src/lib/utils/rochester-exact-table.ts';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const card = (index) => ({ index });
@@ -169,6 +172,83 @@ function testEngine() {
 		);
 	}
 
+	// Rochester discard: N=2, K=3, T=4 opens two full 3-card rounds and takes 2
+	// picks per seat from each. A round now ends on its pick depth, so the 1 card
+	// left in every pack is discarded rather than drafted.
+	{
+		const r = init(
+			{
+				draftId: 'r-discard',
+				draftMethod: 'rochester',
+				participants: ['a', 'b'],
+				numberOfPlayers: 2,
+				numberOfPiles: 3,
+				packSize: 3,
+				draftedDeckSize: 4
+			},
+			Array.from({ length: 12 }, (_, i) => card(i))
+		);
+		assert.deepEqual(
+			r.rounds.map((round) => round.map((p) => p.map((c) => c.index))),
+			[
+				[
+					[0, 1, 2],
+					[3, 4, 5]
+				],
+				[
+					[6, 7, 8],
+					[9, 10, 11]
+				]
+			],
+			'every round opens full K-card packs'
+		);
+
+		applyAction(r, { action: 'pick', cardIndex: 0 }, 'a');
+		applyAction(r, { action: 'pick', cardIndex: 3 }, 'b');
+		assert.deepEqual(r.currentPackIndex, { 0: 1, 1: 0 });
+		applyAction(r, { action: 'pick', cardIndex: 4 }, 'a');
+		const closing = applyAction(r, { action: 'pick', cardIndex: 1 }, 'b');
+		assert.deepEqual(
+			closing.events.map((e) => e.event),
+			['player-selected', 'packs-rotated']
+		);
+		assert.equal(r.currentRound, 1, 'the round closes after its 2nd pick');
+		assert.deepEqual(
+			r.rounds[0].map((p) => p.length),
+			[0, 0],
+			"the closed round's leftover card is discarded"
+		);
+		assert.deepEqual(r.currentPackIndex, { 0: 0, 1: 1 }, 'a fresh round deals fresh packs');
+		assert.equal(
+			applyAction(r, { action: 'pick', cardIndex: 2 }, 'a').ok,
+			false,
+			'a discarded card is not pickable'
+		);
+
+		applyAction(r, { action: 'pick', cardIndex: 6 }, 'a');
+		applyAction(r, { action: 'pick', cardIndex: 9 }, 'b');
+		// The first rotation of round 1 swaps the packs (a holds [10, 11], b holds [7, 8]).
+		applyAction(r, { action: 'pick', cardIndex: 10 }, 'a');
+		const lastPick = applyAction(r, { action: 'pick', cardIndex: 7 }, 'b');
+		assert.equal(r.finished, true);
+		assert.deepEqual(
+			lastPick.events.map((e) => e.event),
+			['player-selected', 'draft-finished']
+		);
+		assert.deepEqual(
+			r.rounds[1].map((p) => p.length),
+			[0, 0],
+			'the final round discards its leftovers too'
+		);
+		assert.deepEqual(
+			r.draftedDecks.map((d) => d.map((c) => c.index).sort((x, y) => x - y)),
+			[
+				[0, 4, 6, 10],
+				[1, 3, 7, 9]
+			]
+		);
+	}
+
 	// Grid ─────────────────────────────────────────────────────────────────
 	{
 		const g = init(
@@ -283,6 +363,7 @@ function testEngine() {
 	}
 
 	console.log('PASS  engine rules (winston / rochester / grid + illegal actions)');
+	console.log('PASS  rochester: a round closes on its pick depth and discards the leftovers');
 	console.log('PASS  grid regression: indivisible pool (8 cards, target 4) reaches finished');
 }
 
@@ -397,25 +478,54 @@ async function seedCard() {
 	await http(`/api/cards?ids=${CARD_ID}`);
 }
 
-async function createDraft(method, cookie, participants) {
-	const cubes = Array.from({ length: 24 }, (_, index) => ({ card_id: CARD_ID, index }));
+async function createDraft(method, cookie, participants, fair = false) {
+	const isRoch = method === 'rochester';
+	// Rochester opens ceil(deck/pack) full rounds, so its pool is N*K*R. The plain
+	// run uses K=4/T=10 (depths 4/3/3, no exact-table entry → reflection fallback);
+	// the fair run uses K=5/T=15 (depths 5/5/5, the `2:5:5` exact-table entry) so
+	// the precomputed order is exercised, not the fallback. Other methods keep 24.
+	const roch = fair
+		? { packSize: 5, deckSize: 15, cubes: 36 }
+		: { packSize: 4, deckSize: 10, cubes: 30 };
+	const packSize = isRoch ? roch.packSize : 3;
+	const deckSize = isRoch ? roch.deckSize : 8;
+	const poolSize = isRoch ? rochesterPlan(2, packSize, deckSize).poolRequired : 24;
+	// Rochester sends a SURPLUS cube (36 / 30 against the required 30 / 24): the
+	// server must sort-and-slice it down to exactly `poolRequired`.
+	const cubes = Array.from({ length: isRoch ? roch.cubes : 24 }, (_, index) => ({
+		card_id: CARD_ID,
+		index
+	}));
 	const { res, body } = await http('/api/drafts', {
 		method: 'POST',
 		cookie,
 		body: pretty({
 			draft: {
 				draft_method: method,
-				pool_size: 24,
+				pool_size: poolSize,
 				number_of_players: 2,
 				number_of_piles: 3,
-				pack_size: 3,
-				drafted_deck_size: 8,
-				participants
+				pack_size: packSize,
+				drafted_deck_size: deckSize,
+				participants,
+				...(fair ? { fair_rochester_order: true } : {})
 			},
 			cubes
 		})
 	});
 	assert.equal(res.status, 201, `create draft -> 201 (got ${res.status})`);
+	if (isRoch) {
+		const { res: getRes, body: got } = await http(`/api/drafts/${body.id}`, { cookie });
+		assert.equal(getRes.status, 200, `rochester read back -> 200 (got ${getRes.status})`);
+		assert.equal(
+			got?.cubes?.length,
+			poolSize,
+			`rochester: surplus ${cubes.length}-cube payload dealt as exactly ${poolSize}`
+		);
+		console.log(
+			`PASS  rochester supply: surplus payload (${cubes.length} cubes) dealt as exactly ${poolSize}`
+		);
+	}
 	return body.id;
 }
 
@@ -548,6 +658,29 @@ function assertConverged(A, B, where) {
 	assert.equal(pretty(A.state), pretty(B.state), `${where}: A and B states identical`);
 }
 
+/**
+ * Fair Rochester: right after a rotation the packs are re-dealt by
+ * `rotatePacksAndAdvanceRound` as `pack = (seat + round + offsets[pick]) mod N`,
+ * where `offsets` is `fairOffsets(N, K, depth)` for the round's pick depth and
+ * `pick` counts the rounds' completed rotations. Assert every seat holds its
+ * scheduled pack. Only valid on a just-rotated state (`selectedPlayers` empty),
+ * when all seats have the same number of picks.
+ */
+function assertFairPacks(s, where) {
+	const players = s.numberOfPlayers;
+	const plan = rochesterPlan(players, s.packSize, s.draftedDeckSize);
+	const offsets = fairOffsets(players, s.packSize, plan.picksPerRound[s.currentRound]);
+	const pick = s.draftedDecks[0].length - picksBeforeRound(plan, s.currentRound);
+	for (let seat = 0; seat < players; seat++) {
+		const expected = (seat + s.currentRound + offsets[pick]) % players;
+		assert.equal(
+			s.currentPackIndex[seat],
+			expected,
+			`${where}: seat ${seat} holds pack ${expected} (round ${s.currentRound}, pick ${pick})`
+		);
+	}
+}
+
 /** A roster/presence frame must carry `{ id, name }` for the lobby, sourced from the D1 user table. */
 function assertFrameHasNames(users, label) {
 	assert(users.length > 0, `${label}: frame is non-empty`);
@@ -574,13 +707,13 @@ function assertNamesCoverParticipants(room, participants, label) {
 		);
 }
 
-async function runDraft(method) {
+async function runDraft(method, { fair = false } = {}) {
 	const u1 = await signIn();
 	const u2 = await signIn();
 	const c1 = u1.cookie;
 	const c2 = u2.cookie;
 
-	const id = await createDraft(method, c1, [u1.id, u2.id]);
+	const id = await createDraft(method, c1, [u1.id, u2.id], fair);
 	const [t1, t2] = await Promise.all([getTicket(id, c1), getTicket(id, c2)]);
 
 	const A = new Room(`A:${method}`);
@@ -605,6 +738,29 @@ async function runDraft(method) {
 		`${method} names cover participants A`
 	);
 	assertNamesCoverParticipants(A, A.state.participants, `${method} names A`);
+	if (fair) {
+		// The fair path (not the fallback rotation) must be the one running, and the
+		// shape must resolve to its exact-table entry — a regenerated table that drops
+		// `2:5:5` would otherwise silently fall back to reflection.
+		assert.equal(A.state.fairRochesterOrder, true, `${method} fair: started state runs fair order`);
+		const plan = rochesterPlan(A.state.numberOfPlayers, A.state.packSize, A.state.draftedDeckSize);
+		assert.deepEqual(
+			plan.picksPerRound,
+			[5, 5, 5],
+			`${method} fair: depths 5/5/5 for the 2:5:5 shape`
+		);
+		assert.deepEqual(
+			EXACT_ROCHESTER_OFFSETS['2:5:5'],
+			[0, 1, 1, 0, 1],
+			`${method} fair: the exact table still has 2:5:5`
+		);
+		assert.deepEqual(
+			fairOffsets(A.state.numberOfPlayers, A.state.packSize, plan.picksPerRound[0]),
+			EXACT_ROCHESTER_OFFSETS['2:5:5'],
+			`${method} fair: the pick order comes from the 2:5:5 table entry`
+		);
+		assertFairPacks(A.state, `${method} fair at start`);
+	}
 
 	let actions = 0;
 	let illegalChecked = false;
@@ -625,6 +781,10 @@ async function runDraft(method) {
 		assertConverged(A, B, `${method} after action ${actions}`);
 		assert.notEqual(pretty(A.state), before, `${method}: action ${actions} changed the state`);
 		actions += 1;
+		// Fair order: `selectedPlayers` is cleared only when a rotation (or round
+		// close) just happened, which is exactly when the packs are re-dealt.
+		if (fair && !A.state.finished && A.state.selectedPlayers.length === 0)
+			assertFairPacks(A.state, `${method} fair after action ${actions}`);
 
 		// Illegal action (once, mid-draft): a pick from the wrong player must be
 		// rejected without mutating either client's state.
@@ -657,6 +817,10 @@ async function runDraft(method) {
 	console.log(
 		`PASS  ${method}: 2 users, ${actions} actions, converged throughout + illegal action rejected`
 	);
+	if (fair)
+		console.log(
+			`PASS  ${method}: fair order from the exact table (2:5:5) — every rotation held the scheduled packs`
+		);
 	return { u1, u2, c1, c2 };
 }
 
@@ -1113,6 +1277,7 @@ async function main() {
 	for (const method of ['winston', 'rochester', 'grid']) {
 		await step(`draft: ${method}`, () => runDraft(method));
 	}
+	await step('rochester fair order', () => runDraft('rochester', { fair: true }));
 	await step('grid indivisible', () => runGridIndivisible());
 	await step('reconnect', () => runReconnect());
 	await step('admission', () => runAdmission());
