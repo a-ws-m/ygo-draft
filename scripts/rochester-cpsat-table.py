@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["ortools==9.15.6755", "tqdm"]
+# ///
 """Generate the exact Rochester offset table with OR-Tools CP-SAT.
 
 This replaces the HiGHS bundle MIP. The model is written directly on the offset
@@ -18,8 +22,8 @@ Objectives are lexicographic: linear gap, squared gap, L2, full lag-1
 precedence, within-block precedence. The gap stages are solved first on the small
 base model and must be OPTIMAL (that is the certification); only then are the L2
 and precedence constraints added. Tie stages may return FEASIBLE and are fixed as
-upper bounds. Shapes whose optimum only ties the reflected fallback are omitted,
-exactly as the HiGHS generator did.
+upper bounds. Shapes whose selected full tuple ties the reflected fallback are omitted,
+after comparing all eligible witnesses.
 
 `o[0] == 0` fixes the global cyclic-shift symmetry; it is exact for every
 objective here. Hints are shifted to match.
@@ -27,18 +31,20 @@ objective here. Hints are shifted to match.
     uv run --with ortools==9.15.6755 --with tqdm python scripts/rochester-cpsat-table.py \
         --out rochester-exact-table.ts --compare old.ts --hint old.ts --workers 4
 
-With `--compare`, the old offsets are the fallback: a shape keeps the old entry
-unless the new `(L2, full precedence, within-block)` is strictly better, so the
-shipped table never regresses.
+A comparison baseline competes on all five scores. Equal scores prefer
+reflection, then the baseline, then the solver witness.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
+import tempfile
+import ortools
 import argparse
 import os
 import re
 import sys
-import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
@@ -46,19 +52,10 @@ from ortools.sat.python import cp_model
 
 SEATS = range(2, 11)
 MAX_LENGTH = 30
-MAX_BUNDLES = 250_000
 GAP_DET_TIME = 30.0
 TIE_DET_TIME = 10.0
 GAP_WALL_TIME = 60.0
 TIE_WALL_TIME = 30.0
-def bundle_count(n: int, depth: int) -> int:
-    total = 1
-    for t in range(0, depth, n):
-        size = min(n, depth - t)
-        total *= size + (1 if size < n else 0)
-    return total
-
-
 def reflected(depth: int, n: int) -> list[int]:
     return [t % n if t // n % 2 == 0 else n - 1 - t % n for t in range(depth)]
 
@@ -97,14 +94,27 @@ def l2_score(order: list[int], n: int, K: int) -> int:
     )
 
 
+def refine_labels(order, n, k):
+    """Swap offset labels while the secondary objective strictly improves."""
+    best = order
+    best_score = metrics(best, n, k)
+    while True:
+        previous = best
+        for a in range(1, n):
+            for b in range(a + 1, n):
+                trial = [b if x == a else a if x == b else x for x in previous]
+                score = metrics(trial, n, k)
+                if score < best_score:
+                    best, best_score = trial, score
+        if best is previous:
+            return best
+
+
 def solve_shape(shape, hint=None, gap_det=GAP_DET_TIME, tie_det=TIE_DET_TIME,
                 gap_wall=GAP_WALL_TIME, tie_wall=TIE_WALL_TIME):
     n, K, D = shape
     if D <= n:
-        return shape, None, None, 'identity'
-    if bundle_count(n, D) > MAX_BUNDLES:
-        return shape, None, None, 'bundle_cap'
-
+        return shape, None, None, 'identity', {}
     model = cp_model.CpModel()
     o = [model.NewIntVar(0, n - 1, f'o{t}') for t in range(D)]
     for start in range(0, D, n):
@@ -143,14 +153,31 @@ def solve_shape(shape, hint=None, gap_det=GAP_DET_TIME, tie_det=TIE_DET_TIME,
     model.Add(S == hiS - loS)
 
     model.Add(o[0] == 0)  # exact global cyclic-shift symmetry break
-    if hint is not None and len(hint) == D:
-        shift = int(hint[0]) % n
-        hint = [(int(x) - shift) % n for x in hint]
-    best = [int(x) for x in hint] if hint is not None and len(hint) == D else None
+    # Relabelling offsets leaves both primary gaps invariant. During their
+    # certification only, search one representative per permutation orbit.
+    canonical = model.NewBoolVar('canonical_first_block')
+    for t in range(n):
+        model.Add(o[t] == t).OnlyEnforceIf(canonical)
+    model.AddAssumption(canonical)
+    ref = reflected(D, n)
+    seeds = [ref, [(v + t // (2*n)) % n for t, v in enumerate(ref)]]
+    if hint is not None:
+        seeds.append(hint)
+    seed = min(seeds, key=lambda order: scores(order, n, K))
+    labels = {v:i for i,v in enumerate(seed[:n])}
+    best = [labels[v] for v in seed]
+    seed_l, seed_s = scores(best, n, K)
+    model.Add(L <= seed_l)
+    # Integer seat totals can only all be equal when their sum divides by n.
+    model.Add(L >= int(sum(wl) % n != 0))
+    model.Add(S >= int(sum(ws) % n != 0))
 
     solver = cp_model.CpSolver()
     solver.parameters.num_search_workers = 1
     solver.parameters.random_seed = 0
+
+    stages = {}
+    witnesses = []
 
     def run(objective, det, wall):
         nonlocal best
@@ -161,11 +188,17 @@ def solve_shape(shape, hint=None, gap_det=GAP_DET_TIME, tie_det=TIE_DET_TIME,
         model.Minimize(objective)
         invalid = model.Validate()
         if invalid:
-            return f'INVALID:{invalid[:120]}', None
+            raise ValueError(invalid)
         solver.parameters.max_deterministic_time = det
         solver.parameters.max_time_in_seconds = wall
         status = solver.Solve(model)
         name = solver.StatusName(status) or str(status)
+        stages[objective.Name()] = {
+            'status': name, 'bound': solver.BestObjectiveBound(),
+            'value': solver.Value(objective) if status in (cp_model.OPTIMAL, cp_model.FEASIBLE) else None,
+        }
+        if status in (cp_model.OPTIMAL, cp_model.FEASIBLE) and objective.Name() != 'L':
+            witnesses.append([solver.Value(v) for v in o])
         if status == cp_model.OPTIMAL:
             value = int(solver.Value(objective))
             best = [int(solver.Value(v)) for v in o]
@@ -181,17 +214,21 @@ def solve_shape(shape, hint=None, gap_det=GAP_DET_TIME, tie_det=TIE_DET_TIME,
     # Gap certification on the small base model.
     status, _ = run(L, gap_det, gap_wall)
     if status != 'OPTIMAL':
-        return shape, None, None, f'L:{status}'
+        return shape, None, None, f'L:{status}', stages
     l_star = int(solver.Value(L))
 
+    if l_star == seed_l:
+        model.Add(S <= seed_s)
     status, _ = run(S, gap_det, gap_wall)
     if status != 'OPTIMAL':
-        return shape, None, None, f'S:{status}'
+        return shape, None, None, f'S:{status}', stages
     s_star = int(solver.Value(S))
 
-    ref = reflected(D, n)
-    if (l_star, s_star) == scores(ref, n, K):
-        return shape, None, (l_star, s_star), 'reflection'
+    model.ClearAssumptions()
+    model.Add(canonical == 0)  # cyclic distances depend on label assignment
+
+    best = refine_labels(best, n, K)
+    witnesses.append(best)
 
     # L2, added only after the gaps are fixed.
     A = [model.NewIntVar(0, max_l, f'A{s}') for s in range(n)]
@@ -218,7 +255,7 @@ def solve_shape(shape, hint=None, gap_det=GAP_DET_TIME, tie_det=TIE_DET_TIME,
     status, l2_val = run(L2, tie_det, tie_wall)
     if status in ('OPTIMAL', 'FEASIBLE'):
         if status == 'OPTIMAL' and l2_val != l2_score(best, n, K):
-            return shape, None, (l_star, s_star), 'l2_encode_mismatch'
+            raise ValueError((shape, 'l2_encode_mismatch'))
     else:
         # Keep the S-optimal solution and cap L2 at its value, then still try
         # precedence; the old-table merge rejects any net regression.
@@ -261,21 +298,26 @@ def solve_shape(shape, hint=None, gap_det=GAP_DET_TIME, tie_det=TIE_DET_TIME,
         run(Pw, tie_det, tie_wall)
 
     if best is None:
-        return shape, None, (l_star, s_star), 'no_solution'
+        raise ValueError((shape, 'no_solution'))
     if scores(best, n, K) != (l_star, s_star):
-        return shape, None, (l_star, s_star), 'gap_mismatch'
-    return shape, best, (l_star, s_star), 'ok'
+        raise ValueError((shape, 'gap_mismatch'))
+    winner = min(witnesses, key=lambda w: metrics(w, n, K))
+    return shape, refine_labels(winner, n, K), (l_star, s_star), 'ok', stages
 
 
 def parse_table(path: Path):
     text = path.read_text()
+    if 'export const EXACT_ROCHESTER_OFFSETS' not in text:
+        raise ValueError(f'invalid offset table: {path}')
     out = {}
     for n, k, d, body in re.findall(r"'(\d+):(\d+):(\d+)':\s*\[([^\]]*)\]", text):
         out[(int(n), int(k), int(d))] = [int(x) for x in body.replace(' ', '').split(',') if x]
+    if len(out) != text.count("':"):
+        raise ValueError(f'unparsed or duplicate keys: {path}')
     return out
 
 
-def write_table(results, path: Path):
+def render_table(results):
     lines = [
         '/**',
         ' * Exact Rochester pack offsets, generated by scripts/rochester-cpsat-table.py.',
@@ -283,7 +325,7 @@ def write_table(results, path: Path):
         ' * Keyed `"<seats>:<packSize>:<depth>"`; the value is `offset[t]` for pick `t` of a',
         ' * round, applied as `pack = (seat + round + offset[t]) mod seats`. The objective is',
         ' * lexicographic: linear gap, squared gap, L2, full lag-1 precedence, within-block',
-        ' * precedence. Only shapes whose optimum strictly beats the reflected fallback are',
+        ' * precedence. Only shapes whose selected witness beats the reflected fallback are',
         ' * emitted; `fairPackIndex` reflects elsewhere.',
         ' */',
         'export const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {',
@@ -291,7 +333,7 @@ def write_table(results, path: Path):
     for (n, k, d) in sorted(results):
         lines.append(f"\t'{n}:{k}:{d}': [{', '.join(str(x) for x in results[(n, k, d)])}],")
     lines.append('};')
-    path.write_text('\n'.join(lines) + '\n')
+    return '\n'.join(lines) + '\n'
 
 
 def metrics(order, n, k):
@@ -299,9 +341,13 @@ def metrics(order, n, k):
             precedence_imbalance(order, n, within_only=True))
 
 
+def objective(order, n, k):
+    return scores(order, n, k) + metrics(order, n, k)
+
+
 def verify(results, old):
     for (n, k, d), order in results.items():
-        if len(order) != d:
+        if len(order) != d or any(not 0 <= x < n for x in order):
             raise SystemExit(f'bad length {n}:{k}:{d}: {len(order)}')
         for start in range(0, d, n):
             block = order[start : start + n]
@@ -319,7 +365,7 @@ def main():
     ap.add_argument('--out', type=Path, default=Path('rochester-exact-table.ts'))
     ap.add_argument('--compare', type=Path, default=None)
     ap.add_argument('--hint', type=Path, default=None)
-    ap.add_argument('--workers', type=int, default=os.cpu_count() or 1)
+    ap.add_argument('--workers', type=int, default=min(4, os.cpu_count() or 1))
     ap.add_argument('--gap-det-time', type=float, default=GAP_DET_TIME)
     ap.add_argument('--tie-det-time', type=float, default=TIE_DET_TIME)
     ap.add_argument('--gap-wall-time', type=float, default=GAP_WALL_TIME)
@@ -337,22 +383,19 @@ def main():
             for n in SEATS
             for K in range(n + 1, args.max_length + 1)
             for D in range(n + 1, K + 1)
-            if bundle_count(n, D) <= MAX_BUNDLES
         ]
     shapes.sort(key=lambda s: (-s[0], -s[2], -s[1]))  # hardest first
 
-    hints = parse_table(args.hint) if args.hint and args.hint.exists() else {}
-    old = parse_table(args.compare) if args.compare and args.compare.exists() else {}
-    strict = args.shapes is None and bool(old)
-
-    start = time.perf_counter()
-    results, statuses = {}, {}
-    improved = kept = added = gap_up = 0
-    l2_up = prec_up = 0
+    hints = parse_table(args.hint) if args.hint else {}
+    old = parse_table(args.compare) if args.compare else {}
+    verify(hints, {})
+    verify(old, {})
+    if args.shapes is None and set(old).difference(shapes):
+        raise SystemExit('comparison contains shapes outside requested cohort')
+    if args.shapes and args.out.exists():
+        raise SystemExit('subset runs require a fresh output path')
+    results, records = {}, {}
     from tqdm import tqdm
-
-    def checkpoint():
-        write_table(results, args.out.parent / (args.out.stem + '.partial.ts'))
 
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         futures = {
@@ -364,72 +407,58 @@ def main():
         }
         for done, future in enumerate(tqdm(as_completed(futures), total=len(futures),
                                            desc='shapes', file=sys.stderr), 1):
-            shape, order, gaps, status = future.result()
-            statuses[shape] = status
-            if status not in ('ok', 'reflection', 'identity', 'bundle_cap'):
-                print(f'{shape[0]}:{shape[1]}:{shape[2]} {status}', file=sys.stderr)
-            if order is None:
-                if shape in old:
-                    results[shape] = old[shape]
-                    kept += 1
-                continue
+            shape, order, gaps, status, stages = future.result()
             n, k, d = shape
+            candidates = [('reflection', reflected(d, n))]
             if shape in old:
-                new_gaps = scores(order, n, k)
-                old_gaps = scores(old[shape], n, k)
-                if new_gaps < old_gaps:
-                    results[shape] = order
-                    improved += 1
-                    gap_up += 1
-                elif new_gaps > old_gaps:
-                    results[shape] = old[shape]
-                    kept += 1
-                else:
-                    new_m = metrics(order, n, k)
-                    old_m = metrics(old[shape], n, k)
-                    if new_m < old_m:
-                        results[shape] = order
-                        improved += 1
-                        if new_m[0] < old_m[0]:
-                            l2_up += 1
-                        if new_m[1:] < old_m[1:]:
-                            prec_up += 1
-                    else:
-                        results[shape] = old[shape]
-                        kept += 1
-            else:
-                results[shape] = order
-                added += 1
+                candidates.append(('baseline', old[shape]))
+            if order is not None:
+                verify({shape: order}, {})
+                candidates.append(('solver', order))
+            source, winner = min(candidates, key=lambda item: objective(item[1], n, k))
+            score = objective(winner, n, k)
+            if gaps is not None and score[:2] != gaps:
+                raise ValueError(f'certificate mismatch for {shape}')
+            if source != 'reflection':
+                results[shape] = winner
+            records[f'{n}:{k}:{d}'] = dict(source=source, scores=score, status=status,
+                primary_certified=gaps is not None or status=='identity', stages=stages)
             if args.checkpoint_every and done % args.checkpoint_every == 0:
-                checkpoint()
+                atomic_write(args.out.with_suffix('.partial.ts'), render_table(results))
 
-    write_table(results, args.out)
-    elapsed = time.perf_counter() - start
-    counts = {}
-    for status in statuses.values():
-        key = status.split(':')[0]
-        counts[key] = counts.get(key, 0) + 1
-    print(f'shapes={len(shapes)} emitted={len(results)} seconds={elapsed:.1f}', file=sys.stderr)
-    print('status=' + ', '.join(f'{k}:{v}' for k, v in sorted(counts.items())), file=sys.stderr)
+    publish(args.out, results, records, {s:o for s,o in old.items() if s in shapes})
 
-    verify(results, old)
 
-    if old:
-        removed = sorted(set(old) - set(results))
-        common = set(results) & set(old)
-        unchanged = sum(1 for s in common if results[s] == old[s])
-        print(
-            f'compare: added={added} removed={len(removed)} improved={improved} '
-            f'kept_old={kept} unchanged={unchanged} gap_up={gap_up} '
-            f'l2_up={l2_up} prec_up={prec_up}',
-            file=sys.stderr,
-        )
-        if added:
-            print('added: ' + ' '.join(f'{n}:{k}:{d}' for n, k, d in sorted(
-                set(results) - set(old))), file=sys.stderr)
-        if removed and strict:
-            print('removed: ' + ' '.join(f'{n}:{k}:{d}' for n, k, d in removed), file=sys.stderr)
-            sys.exit(1)
+def atomic_write(path, text):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        tmp = Path(f.name)
+    try:
+        tmp.write_text(text)
+        tmp.chmod(path.stat().st_mode & 0o777 if path.exists() else 0o644)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def publish(path, results, records, baseline):
+    verify(results, baseline)
+    for shape, old in baseline.items():
+        n,k,d = shape
+        winner = results.get(shape, reflected(d,n))
+        if objective(winner, n, k) > objective(old, n, k):
+            raise ValueError(f'full objective regression: {shape}')
+    for key, record in records.items():
+        n, k, d = map(int, key.split(':'))
+        selected = results.get((n,k,d), reflected(d,n))
+        if tuple(record['scores']) != objective(selected, n, k):
+            raise ValueError(f'manifest score mismatch: {key}')
+        if (record['source'] == 'reflection') != ((n,k,d) not in results):
+            raise ValueError(f'manifest source mismatch: {key}')
+    table = render_table(results)
+    manifest = dict(ortools=ortools.__version__, table_sha256=hashlib.sha256(table.encode()).hexdigest(),
+                    shapes=records)
+    atomic_write(path.with_suffix('.manifest.json'), json.dumps(manifest, sort_keys=True, indent=2)+'\n')
+    atomic_write(path, table)
 
 
 if __name__ == '__main__':
