@@ -291,9 +291,13 @@ number is suspect.
 
 **Chosen: pool-level archetype selection.** At draft creation, build the pool
 from supported archetype clusters before the existing pack creation. Applies to
-every draft mode. Design: support floor `m=3/4/6`; depth `K=B/(2m)`; top
-`floor(K/3)` core; capacity top-up; `alpha=1`; distinct-first; no cap; filler.
-Standard default; Light broad/shallow; Heavy narrow/deep. Full design, metrics,
+every draft mode. Design: support floor `m=3/5/6`; depth `K=B/(m*kFactor)` with
+`kFactor=2/2.25/2.25`; top `floor(K/3)` core; capacity top-up; `alpha=1`;
+distinct-first; no cap; filler. Standard default (`m=5, kFactor=2.25`); Light
+broad/shallow (`m=3, kFactor=2`); Heavy deep/commit (`m=6, kFactor=2.25`).
+Tuning: Standard min commitment 68%, max TV 0.100; Heavy 100% commitment, max
+TV 0.128; 2-player 120/140 Standard K=6/8 with 68–69% commitment and TV
+.085–.092. Full design, metrics,
 pool-size validation and promotion plan:
 [`ARCHETYPE-COLLATION.md`](./ARCHETYPE-COLLATION.md).
 

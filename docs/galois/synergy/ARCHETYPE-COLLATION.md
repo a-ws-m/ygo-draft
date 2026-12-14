@@ -13,8 +13,10 @@ receives at least `min(s_a, m)` copies and `min(cards_a, 3)` distinct cards;
 sampling is distinct-first. The commitment metric requires both
 `min(copies, 6)` cards and `min(cards_a, 3)` distinct cards.
 
-`K = floor(B / (m * K_FACTOR))`, with `K_FACTOR=1` the coverage baseline
-(`K=B/m`) and `K_FACTOR=2` the depth default (`K=B/(2m)`). The top
+`K = floor(B / (m * kFactor))`. The tuned level presets are Light
+`f=.50, m=3, kFactor=2`, Standard `f=.65, m=5, kFactor=2.25` (default), and
+Heavy `f=.80, m=6, kFactor=2.25`; `K_FACTOR=1` remains a research coverage
+override. The top
 `floor(K/3)` archetypes by cube size are always featured (the core set); the
 remaining seats are weighted by jittered cube size. A capacity top-up adds
 further archetypes when the selected set cannot hold the budget. Above the
@@ -37,7 +39,7 @@ both of the two largest archetypes; `JS` is pairwise mixture distance.
 Run:
 
 ```bash
-# default depth (K_FACTOR=2)
+# tuned default levels (Standard m=5/k2.25)
 node scripts/archetype-collation.mjs <local D1 sqlite> 100
 LEVEL=light node scripts/archetype-collation.mjs <local D1 sqlite> 100
 LEVEL=heavy node scripts/archetype-collation.mjs <local D1 sqlite> 100
@@ -49,7 +51,31 @@ K_FACTOR=1 node scripts/archetype-collation.mjs <local D1 sqlite> 100
 POOLS=120,140,180,240,360,480 node scripts/archetype-collation.mjs <local D1 sqlite> 100
 ```
 
-## Coverage baseline — Standard (`K_FACTOR=1`)
+## Tuning decision (2026-12-14)
+
+Chosen presets:
+
+- **Light:** `f=.50, m=3, kFactor=2` (broad/shallow; unchanged).
+- **Standard:** `f=.65, m=5, kFactor=2.25` (default).
+- **Heavy:** `f=.80, m=6, kFactor=2.25` (deep/commit; opt-in).
+
+`K = floor(B / (m * kFactor))`. The tuned Standard raises the copy floor from 4 to 5 and lowers K (2.25 vs 2); the tuned Heavy keeps `m=6` but lowers K. The level tables below are the pre-tuning baseline; the chosen numbers are here.
+
+| level             | min commit (P120–180) | max TV |  2p K | 2p commit (Demigamers) |     2p TV |
+| ----------------- | --------------------: | -----: | ----: | ---------------------: | --------: |
+| Light m3/k2       |                 42.8% |  0.112 | 10–11 |             42.8–44.1% | .098–.112 |
+| Standard m5/k2.25 |                 68.0% |  0.100 |   6–8 |             68.0–69.0% | .085–.092 |
+| Heavy m6/k2.25    |                  100% |  0.128 |   7–8 |                   100% | .108–.116 |
+
+Comparison with the pre-tuning presets:
+
+- Standard base `m4/k2`: min commit **55.1%**, max TV **0.112**; tuned `m5/k2.25`: **68.0%**, **0.100**.
+- Heavy base `m6/k2`: commit **100%**, max TV **0.142**; tuned `m6/k2.25`: **100%**, **0.128**.
+- Heavy `m5/k2` was worse (70% / 0.147); Standard `m4/k2.5` was worse (62% / 0.105). The chosen variants dominate those.
+
+2-player P=120/140 is the key case: Standard `m5/k2.25` gives K=6/8, Demigamers commitment 69/68% (up from 58/55%), TV .085/.092; Heavy gives K=7/8, 100% commitment, TV .108/.116 on Demigamers and .127/.128 on dino; Light gives K=10/11, 42–44% commitment but the broadest/shallowest mix. The Standard’s smaller K is the deliberate depth trade-off; churn/JS remain high. Heavy’s TV above 0.10 on Demigamers/dino is the documented deep/commit cost; Standard is the default.
+
+## Coverage baseline — Standard (pre-tuning: m=4, K_FACTOR=1)
 
 Level: f=0.65, m=4, sigma=0.6, K_FACTOR=1. `support`/`distinct support` are asserted guarantees; `starvation`/`distinct starvation` are realized under-support rates relative to the cube (0% here); `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
 
@@ -91,7 +117,7 @@ Level: f=0.65, m=4, sigma=0.6, K_FACTOR=1. `support`/`distinct support` are asse
 | generic-cube-magnum-opus | 360 | option1 | 65.0% | 58.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.176 | 0.446 | 51.6% | 0.634 | 100.0% | 0.383 |
 | generic-cube-magnum-opus | 360 | option2 | 65.0% | 58.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.186 | 0.385 | 7.8% | 0.302 | 100.0% | 0.175 |
 
-## Depth — Standard (`K_FACTOR=2`, default)
+## Depth — Standard (pre-tuning: m=4, K_FACTOR=2)
 
 Level: f=0.65, m=4, sigma=0.6, K_FACTOR=2. `support`/`distinct support` are asserted guarantees; `starvation`/`distinct starvation` are realized under-support rates relative to the cube (0% here); `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
 
@@ -133,7 +159,7 @@ Level: f=0.65, m=4, sigma=0.6, K_FACTOR=2. `support`/`distinct support` are asse
 | generic-cube-magnum-opus | 360 | option1 | 65.0% | 29.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.054 | 0.985 | 93.5% | 0.733 | 100.0% | 0.348 |
 | generic-cube-magnum-opus | 360 | option2 | 65.0% | 29.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.096 | 0.956 | 72.1% | 0.411 | 100.0% | 0.200 |
 
-## Depth — Light (`K_FACTOR=2`)
+## Depth — Light (pre-tuning: m=3, K_FACTOR=2)
 
 Level: f=0.5, m=3, sigma=0.4, K_FACTOR=2. `support`/`distinct support` are asserted guarantees; `starvation`/`distinct starvation` are realized under-support rates relative to the cube (0% here); `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
 
@@ -175,7 +201,7 @@ Level: f=0.5, m=3, sigma=0.4, K_FACTOR=2. `support`/`distinct support` are asser
 | generic-cube-magnum-opus | 360 | option1 | 50.0% | 30.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.082 | 1.020 | 64.5% | 0.717 | 100.0% | 0.335 |
 | generic-cube-magnum-opus | 360 | option2 | 50.0% | 30.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.078 | 1.011 | 48.3% | 0.299 | 100.0% | 0.123 |
 
-## Depth — Heavy (`K_FACTOR=2`)
+## Depth — Heavy (pre-tuning: m=6, K_FACTOR=2)
 
 Level: f=0.8, m=6, sigma=0.9, K_FACTOR=2. `support`/`distinct support` are asserted guarantees; `starvation`/`distinct starvation` are realized under-support rates relative to the cube (0% here); `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
 
@@ -217,7 +243,7 @@ Level: f=0.8, m=6, sigma=0.9, K_FACTOR=2. `support`/`distinct support` are asser
 | generic-cube-magnum-opus | 360 | option1 | 80.0% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.012 | 0.979 | 100.0% | 0.680 | 100.0% | 0.313 |
 | generic-cube-magnum-opus | 360 | option2 | 75.7% | 24.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.558 | 100.0% | 0.271 |
 
-## Pool-size validation (Option 1, Standard, depth)
+## Pool-size validation (pre-tuning: Option 1, Standard, m=4, K_FACTOR=2)
 
 Support and distinct support were 100%, and starvation/distinct starvation 0%,
 at every pool size. The table shows the scale/fidelity/variety trade-off; it is
@@ -291,7 +317,7 @@ Demigamers HERO is 18.4%.
 `buildDraftPayload`/`processCardPool` builds the pool; the server validation is
 unchanged; the resulting cube is the source of truth.
 
-**Algorithm.** Option 1: support floors `m=3/4/6`, depth `K=B/(2m)`, core
+**Algorithm.** Option 1: support floors `m=3/5/6`, depth `K=B/(m*kFactor)` with `kFactor=2/2.25/2.25`, core
 `floor(K/3)`, capacity top-up, `alpha=1`, distinct-first, no cap, filler.
 Standard default; Light broad/shallow; Heavy narrow/deep.
 

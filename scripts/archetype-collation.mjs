@@ -23,9 +23,9 @@ const CUBES = [
 ];
 
 const LEVELS = {
-	light: { f: 0.5, m: 3, sigma: 0.4 },
-	standard: { f: 0.65, m: 4, sigma: 0.6 },
-	heavy: { f: 0.8, m: 6, sigma: 0.9 }
+	light: { f: 0.5, m: 3, sigma: 0.4, kFactor: 2 },
+	standard: { f: 0.65, m: 5, sigma: 0.6, kFactor: 2.25 },
+	heavy: { f: 0.8, m: 6, sigma: 0.9, kFactor: 2.25 }
 };
 
 const POOL_SIZES = (process.env.POOLS ?? '180,360')
@@ -35,7 +35,8 @@ const POOL_SIZES = (process.env.POOLS ?? '180,360')
 const DEFAULT_SEEDS = 100;
 const COMMIT_MIN = 6;
 const DISTINCT_MIN = 3;
-const K_FACTOR = Number(process.env.K_FACTOR ?? 2);
+const K_FACTOR = process.env.K_FACTOR ? Number(process.env.K_FACTOR) : null;
+const M_OVERRIDE = process.env.M ? Number(process.env.M) : null;
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 const mean = (xs) => (xs.length ? sum(xs) / xs.length : 0);
@@ -255,7 +256,7 @@ function option1(prep, P, level, rng) {
 			? 0
 			: budget >= prep.tagged || (prep.effective < 6 && floorsFit)
 				? eligible.length
-				: Math.min(eligible.length, Math.floor(budget / (m * K_FACTOR)));
+				: Math.min(eligible.length, Math.floor(budget / (m * level.kFactor)));
 	if (K === 0) return finish([], P, prep, rng, new Map(), 0, []);
 	const weights = eligible.map((a) => a.copies * Math.exp(level.sigma * (rng() - rng())));
 	const coreSize = Math.max(1, Math.floor(K / 3));
@@ -297,7 +298,7 @@ function option2(prep, P, level, rng) {
 	const maxK =
 		budget >= prep.tagged || (prep.effective < 6 && floorsFit)
 			? eligible.length
-			: Math.min(eligible.length, Math.floor(budget / (m * K_FACTOR)));
+			: Math.min(eligible.length, Math.floor(budget / (m * level.kFactor)));
 	const selected = [];
 	let remaining = budget;
 	for (const i of order) {
@@ -453,17 +454,31 @@ function main() {
 		process.exit(1);
 	}
 	const levelName = process.env.LEVEL ?? 'standard';
-	const level = LEVELS[levelName];
+	const level = LEVELS[levelName] ? { ...LEVELS[levelName] } : null;
 	if (!level) {
 		console.error(`LEVEL must be one of ${Object.keys(LEVELS).join(', ')}`);
 		process.exit(1);
+	}
+	if (M_OVERRIDE != null) {
+		if (!Number.isFinite(M_OVERRIDE) || M_OVERRIDE <= 0) {
+			console.error('M must be a positive number');
+			process.exit(1);
+		}
+		level.m = M_OVERRIDE;
+	}
+	if (K_FACTOR != null) {
+		if (!Number.isFinite(K_FACTOR) || K_FACTOR <= 0) {
+			console.error('K_FACTOR must be a positive number');
+			process.exit(1);
+		}
+		level.kFactor = K_FACTOR;
 	}
 	const db = new DatabaseSync(dbPath, { readOnly: true });
 
 	console.log(`# Archetype collation prototype (${levelName}, ${seeds} seeds)`);
 	console.log('');
 	console.log(
-		`Level: f=${level.f}, m=${level.m}, sigma=${level.sigma}, K_FACTOR=${K_FACTOR}. ` +
+		`Level: f=${level.f}, m=${level.m}, sigma=${level.sigma}, kFactor=${level.kFactor}. ` +
 			'`support`/`distinct support` are asserted guarantees; `starvation`/`distinct starvation` are realized under-support rates relative to the cube (0% here); `TV`/`top ratio` are ' +
 			'cube fidelity; `commit` is the share of featured archetypes with at least ' +
 			`min(copies, ${COMMIT_MIN}) cards; \`churn\` is 1 - mean Jaccard of featured sets; \`JS\` is mixture distance.`
