@@ -12,6 +12,7 @@
 		resendVerificationEmail,
 		savePendingConnect
 	} from '#lib/stores/authStore.svelte.ts';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { browser } from '$app/env';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -142,7 +143,9 @@
 		d.participants.map((p) => (p.id === myUserId ? 'You' : p.name)).join(', ');
 	// Async drafts live in their own room; every other method uses the draft room.
 	const openHref = (d: MyDraftRow) =>
-		d.draft_method === 'asynchronous' ? `/async-draft?id=${d.id}` : `/draft?id=${d.id}`;
+		d.draft_method === 'asynchronous'
+			? resolve(`/async-draft?id=${d.id}`)
+			: resolve(`/draft?id=${d.id}`);
 
 	// Row actions are links (navigation, not commands) using the same recipe as
 	// `CubeCard`'s draft CTA, so Draft/Edit match the library's buttons.
@@ -304,9 +307,9 @@
 					</Card>
 				</div>
 			{:else if cubesError}
-				<Alert variant="error" title="Couldn't load your cubes" class="w-full max-w-2xl"
-					>{cubesError}</Alert
-				>
+				<Alert variant="error" title="Couldn't load your cubes" class="w-full max-w-2xl">
+					{cubesError}
+				</Alert>
 			{:else if cubes}
 				<div data-testid="my-cubes" class="w-full max-w-2xl">
 					{#if cubes.length}
@@ -322,7 +325,7 @@
 												<h3 class="font-display text-title-md text-on-surface min-w-0">
 													{#if cube.visibility === 'public'}
 														<a
-															href="/cubes/{cube.id}"
+															href={resolve('/cubes/[id]', { id: cube.id })}
 															class="rounded-sm hover:text-[var(--primary)] {focusRing}"
 														>
 															{cube.name}
@@ -345,12 +348,16 @@
 											</div>
 										</div>
 										<div class="gap-gutter-sm flex shrink-0 flex-wrap">
-											<a href="/?cube={cube.id}" class={draftAction} data-testid="my-cube-draft">
+											<a
+												href={resolve(`/?cube=${cube.id}`)}
+												class={draftAction}
+												data-testid="my-cube-draft"
+											>
 												<Icon name="play-circle" size="1em" />
 												Draft
 											</a>
 											<a
-												href="/builder?edit={cube.id}"
+												href={resolve(`/builder?edit=${cube.id}`)}
 												class={editAction}
 												data-testid="my-cube-edit"
 											>
@@ -369,7 +376,7 @@
 							<p class="font-body text-body-md text-on-surface-variant">
 								Build one in the cube builder, then publish it to share it with the community.
 							</p>
-							<a href="/builder" class={draftAction}>Build a cube</a>
+							<a href={resolve('/builder')} class={draftAction}>Build a cube</a>
 						</Card>
 					{/if}
 				</div>
@@ -389,9 +396,9 @@
 					</Card>
 				</div>
 			{:else if draftsError}
-				<Alert variant="error" title="Couldn't load your drafts" class="w-full max-w-2xl"
-					>{draftsError}</Alert
-				>
+				<Alert variant="error" title="Couldn't load your drafts" class="w-full max-w-2xl">
+					{draftsError}
+				</Alert>
 			{:else if drafts}
 				<div data-testid="my-drafts" class="w-full max-w-2xl">
 					{#if drafts.length}
@@ -416,7 +423,7 @@
 												{#if d.source_cube_id}
 													<Pill variant="muted">
 														<a
-															href="/cubes/{d.source_cube_id}"
+															href={resolve('/cubes/[id]', { id: d.source_cube_id })}
 															class="rounded-sm hover:text-[var(--primary)] {focusRing}"
 														>
 															{d.source_cube_name ?? 'Cube'}
@@ -437,7 +444,7 @@
 												Open
 											</a>
 											<a
-												href="/?fromDraft={d.id}"
+												href={resolve(`/?fromDraft=${d.id}`)}
 												class={editAction}
 												data-testid="my-draft-settings"
 											>
@@ -454,7 +461,7 @@
 							<p class="font-body text-body-md text-on-surface-variant">
 								Set one up on the home page, then find it here to reopen or reuse its settings.
 							</p>
-							<a href="/" class={draftAction}>Start a draft</a>
+							<a href={resolve('/')} class={draftAction}>Start a draft</a>
 						</Card>
 					{/if}
 				</div>
@@ -648,9 +655,9 @@
 				</Panel>
 			</div>
 		{:else if loadError}
-			<Alert variant="error" title="Couldn't load your friends" class="w-full max-w-2xl"
-				>{loadError}</Alert
-			>
+			<Alert variant="error" title="Couldn't load your friends" class="w-full max-w-2xl">
+				{loadError}
+			</Alert>
 		{:else}
 			<div class="py-section flex w-full justify-center">
 				<Loading label="Loading your friends…" />

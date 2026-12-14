@@ -21,9 +21,9 @@
 
 	// Tabs' `value` is a plain string, so only a known level is written back.
 	const LEVELS = [
-		{ value: 'light', label: 'Light' },
-		{ value: 'standard', label: 'Standard' },
-		{ value: 'heavy', label: 'Heavy' }
+		{ value: 'light', label: 'Light', testid: 'archetype-level-light' },
+		{ value: 'standard', label: 'Standard', testid: 'archetype-level-standard' },
+		{ value: 'heavy', label: 'Heavy', testid: 'archetype-level-heavy' }
 	];
 </script>
 

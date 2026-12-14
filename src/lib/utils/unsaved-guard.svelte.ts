@@ -1,5 +1,6 @@
 import { browser } from '$app/env';
 import { beforeNavigate, goto } from '$app/navigation';
+import type { ResolvedPathname } from '$app/types';
 
 interface Options {
 	/** True while leaving would discard work that exists only in memory. */
@@ -63,7 +64,8 @@ export function createUnsavedGuard(options: Options) {
 			pendingHref = null;
 			if (!href) return;
 			bypassGuard = true;
-			goto(href);
+			// Captured from `to.url`, so this is already a resolved in-app pathname.
+			goto(href as ResolvedPathname);
 		},
 		/** Let exactly the next navigation through without warning. */
 		bypass() {

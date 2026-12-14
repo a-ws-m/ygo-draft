@@ -779,8 +779,10 @@
 				class="hover:text-primary-container text-[var(--primary)] underline underline-offset-2"
 				href="https://discord.gg/atbNpQ4PVP"
 				target="_blank"
-				rel="noopener noreferrer">Join the Discord</a
+				rel="noopener noreferrer"
 			>
+				Join the Discord
+			</a>
 		</p>
 	</div>
 {/snippet}
@@ -792,7 +794,7 @@
 		<div class="gap-gutter-md flex flex-col">
 			<div class="gap-gutter-sm flex flex-wrap">
 				<a
-					href="/builder"
+					href={resolve('/builder')}
 					class={[primaryButtonClass, 'flex-1']}
 					data-testid="build-cube"
 					onclick={saveDraftSettings}
@@ -829,19 +831,23 @@
 								<div class="gap-gutter-sm flex flex-col">
 									<h4 class="font-body text-title-md text-on-surface">Cube File Format</h4>
 									<p class={mutedClass}>
-										Find one in the <a href="/cubes" class="text-[var(--primary)] underline"
-											>public library</a
+										Find one in the <a
+											href={resolve('/cubes')}
+											class="text-[var(--primary)] underline"
 										>
+											public library
+										</a>
 										or build one in the
-										<a href="/builder" class="text-[var(--primary)] underline">cube builder</a>. You
-										can download any cube as a CSV file from its cube page.
+										<a href={resolve('/builder')} class="text-[var(--primary)] underline">
+											cube builder
+										</a>. You can download any cube as a CSV file from its cube page.
 									</p>
 									<p class={mutedClass}>
-										<strong>Custom Rarities:</strong> To add custom rarities, include a fifth column
-										in your CSV with one of the following values: "Common", "Rare", "Super Rare", "Ultra
+										<strong>Custom Rarities:</strong> To add custom rarities, include a fifth column in
+										your CSV with one of the following values: "Common", "Rare", "Super Rare", "Ultra
 										Rare". To do this, add a comma to each row, followed by the custom rarity. You can
-										also just use the acronyms ("c", "r", "sr", "ur"). Master Duel rarities are used
-										if not specified.
+										also just use the acronyms ("c", "r", "sr", "ur"). Master Duel rarities are used if
+										not specified.
 									</p>
 								</div>
 							</div>
@@ -912,9 +918,9 @@
 	{#if draftMethod === 'rochester' || draftMethod === 'grid' || draftMethod === 'asynchronous'}
 		<div>
 			<label for="drafted-deck-size" class={labelClass}>
-				Drafted deck size <span class="text-on-surface-variant font-normal"
-					>(max: {maxDraftedDeckSize})</span
-				>
+				Drafted deck size <span class="text-on-surface-variant font-normal">
+					(max: {maxDraftedDeckSize})
+				</span>
 			</label>
 			<Input
 				id="drafted-deck-size"
@@ -963,8 +969,9 @@
 	<!-- Number of Players -->
 	<div>
 		<label for="number-of-players" class={labelClass}>
-			Number of Players <span class="text-on-surface-variant font-normal">(max: {MAX_PLAYERS})</span
-			>
+			Number of Players <span class="text-on-surface-variant font-normal">
+				(max: {MAX_PLAYERS})
+			</span>
 		</label>
 		<Input
 			id="number-of-players"
@@ -1010,15 +1017,19 @@
 									href="https://arxiv.org/abs/1110.1137"
 									target="_blank"
 									rel="noreferrer"
-									class="text-primary underline"><em>Greedy Galois Games</em></a
-								>. For related work on balancing the effect of position in an ordered block, see
+									class="text-primary underline"
+								>
+									<em>Greedy Galois Games</em>
+								</a>. For related work on balancing the effect of position in an ordered block, see
 								Yeh, Bradley and Notz,
 								<a
 									href="https://doi.org/10.1080/01621459.1985.10478214"
 									target="_blank"
 									rel="noreferrer"
-									class="text-primary underline"><em>Nearly Trend-Free Block Designs</em></a
-								>.
+									class="text-primary underline"
+								>
+									<em>Nearly Trend-Free Block Designs</em>
+								</a>.
 							</p>
 						</div>
 					</div>
@@ -1058,9 +1069,9 @@
 	{:else if draftMethod === 'grid'}
 		<div>
 			<label for="grid-size" class={labelClass}>
-				Grid Size <span class="text-on-surface-variant font-normal"
-					>({MIN_GRID_SIZE}-{MAX_GRID_SIZE})</span
-				>
+				Grid Size <span class="text-on-surface-variant font-normal">
+					({MIN_GRID_SIZE}-{MAX_GRID_SIZE})
+				</span>
 			</label>
 			<Input
 				id="grid-size"

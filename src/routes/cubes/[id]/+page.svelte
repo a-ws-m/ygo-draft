@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
 	import { ApiError, favouriteCube, getCards, upvoteCube } from '#lib/api/index.ts';
 	import { formatCardsFromDatabase } from '#lib/services/cardService.ts';
@@ -192,7 +193,7 @@
 <div class="bg-surface" data-testid="cube-detail">
 	<div class="max-w-site px-page-margin py-section mx-auto flex flex-col">
 		<a
-			href="/cubes"
+			href={resolve('/cubes')}
 			class="rounded-base font-body text-label-lg text-on-surface-variant hover:text-on-surface gap-gutter-xs inline-flex w-fit items-center transition-colors {focusRing}"
 		>
 			<Icon name="arrow-down" size="16" class="rotate-90" />
@@ -236,7 +237,7 @@
 					<div
 						class="gap-gutter-md flex flex-col sm:flex-row sm:flex-wrap sm:items-center lg:flex-col lg:items-end"
 					>
-						<a href="/?cube={cube.id}" class={primaryCta} data-testid="cube-draft-cta">
+						<a href={resolve(`/?cube=${cube.id}`)} class={primaryCta} data-testid="cube-draft-cta">
 							<Icon name="play-circle" size="1em" />
 							Draft this cube
 						</a>
@@ -315,14 +316,14 @@
 							class="gap-gutter-xs font-body text-label-sm text-on-surface-variant flex max-w-xs flex-col lg:self-end"
 						>
 							{#if !verified}
-								<span data-testid="cube-upvote"
-									><SignInAction>Sign in</SignInAction> to upvote — you'll need a verified email.</span
-								>
+								<span data-testid="cube-upvote">
+									<SignInAction>Sign in</SignInAction> to upvote — you'll need a verified email.
+								</span>
 							{/if}
 							{#if !signedIn}
-								<span data-testid="cube-favourite"
-									><SignInAction>Sign in</SignInAction> to save favourites.</span
-								>
+								<span data-testid="cube-favourite">
+									<SignInAction>Sign in</SignInAction> to save favourites.
+								</span>
 							{/if}
 						</div>
 					{/if}
@@ -332,7 +333,12 @@
 
 		{#if importedId}
 			<Alert variant="success" class="mt-gutter-lg">
-				Copied to your cubes. <a href="/cubes/{importedId}" class={linkClass}>View your copy</a>.
+				Copied to your cubes. <a
+					href={resolve('/cubes/[id]', { id: importedId })}
+					class={linkClass}
+				>
+					View your copy
+				</a>.
 			</Alert>
 		{/if}
 

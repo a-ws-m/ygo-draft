@@ -96,7 +96,9 @@ test('publish a cube in the editor, then find it on /cubes and open its detail',
 	const card = page.getByTestId('cube-card').filter({ hasText: 'E2E Browser Cube' });
 	await expect(card).toBeVisible();
 	const href = await card.getByTestId('cube-link').getAttribute('href');
-	expect(href, 'the card links to the cube detail').toMatch(/^\/cubes\/[^/]+$/);
+	expect(new URL(href!, page.url()).pathname, 'the card links to the cube detail').toMatch(
+		/^\/cubes\/[^/]+$/
+	);
 
 	await page.goto(href!);
 	await expect(page.getByTestId('cube-name')).toHaveText('E2E Browser Cube');

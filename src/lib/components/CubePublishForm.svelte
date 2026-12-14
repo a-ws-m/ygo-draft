@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { resolve } from '$app/paths';
 	import {
 		ApiError,
 		DuplicateCubeError,
@@ -176,10 +177,12 @@
 		>
 			<p class="mb-gutter-sm">
 				An identical cube already exists: <a
-					href="/cubes/{duplicate.id}"
+					href={resolve('/cubes/[id]', { id: duplicate.id })}
 					class={linkClass}
-					data-testid="cube-duplicate-link">{duplicate.name}</a
+					data-testid="cube-duplicate-link"
 				>
+					{duplicate.name}
+				</a>
 			</p>
 			<Button
 				variant="warning"
@@ -195,7 +198,7 @@
 
 	{#if savedId}
 		<Alert variant="success" data-testid="{idPrefix}-saved">
-			Saved. <a href="/cubes/{savedId}" class={linkClass}>View the cube</a>
+			Saved. <a href={resolve('/cubes/[id]', { id: savedId })} class={linkClass}>View the cube</a>
 		</Alert>
 	{/if}
 

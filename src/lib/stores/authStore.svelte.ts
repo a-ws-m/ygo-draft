@@ -2,13 +2,14 @@ import { authClient } from '#lib/auth-client.ts';
 import { goto } from '$app/navigation';
 import { browser } from '$app/env';
 import { resolve } from '$app/paths';
+import type { ResolvedPathname } from '$app/types';
 
 // Create a store object instead of individual exported states
 type AuthSession = typeof authClient.$Infer.Session;
 export const store = $state({
 	session: null as AuthSession | null,
 	loading: true,
-	previousPath: null as string | null
+	previousPath: null as ResolvedPathname | null
 });
 
 // Initialize the store with the current session if any
@@ -26,7 +27,7 @@ export async function initializeAuth() {
 }
 
 // Save the current path before redirecting to auth
-export function savePreviousPath(path: string) {
+export function savePreviousPath(path: ResolvedPathname) {
 	if (browser) {
 		store.previousPath = path;
 		localStorage.setItem('previousPath', path);
@@ -34,9 +35,10 @@ export function savePreviousPath(path: string) {
 }
 
 // Get the saved path and clear it
-export function getPreviousPath() {
+export function getPreviousPath(): ResolvedPathname {
 	if (browser) {
-		const path = localStorage.getItem('previousPath') || resolve('');
+		// Written by savePreviousPath(): already an app-internal resolved pathname.
+		const path = (localStorage.getItem('previousPath') as ResolvedPathname | null) ?? resolve('');
 		localStorage.removeItem('previousPath');
 		return path;
 	}

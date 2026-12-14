@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
 	import { guides } from '#lib/content/guides.ts';
 	import Icon from '#lib/components/Icon.svelte';
@@ -21,7 +22,7 @@
 <div class="bg-surface">
 	<article class="px-page-margin py-section mx-auto flex max-w-3xl flex-col">
 		<a
-			href="/guides"
+			href={resolve('/guides')}
 			class="rounded-base font-body text-label-lg text-on-surface-variant hover:text-on-surface mb-gutter-md gap-gutter-xs inline-flex w-fit items-center transition-colors focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none"
 		>
 			<Icon name="arrow-down" size="16" class="rotate-90" />
@@ -60,7 +61,7 @@
 				{#each others as guide (guide.slug)}
 					<li>
 						<a
-							href="/guides/{guide.slug}"
+							href={resolve('/guides/[slug]', { slug: guide.slug })}
 							class="rounded-base border-outline-variant bg-surface-low hover:bg-surface-container font-body text-label-lg text-on-surface gap-gutter-xs px-gutter-sm py-gutter-xs inline-flex items-center border transition-colors focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none"
 						>
 							{guide.name} Draft

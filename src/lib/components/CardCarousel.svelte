@@ -128,7 +128,7 @@
 					slides: filteredCube,
 					addSlidesAfter: 10,
 					addSlidesBefore: 10,
-					renderSlide: (card, index) => {
+					renderSlide: (card: any, index: number) => {
 						// Check if card is selected
 						const isSelected = isCardSelected(card, index);
 

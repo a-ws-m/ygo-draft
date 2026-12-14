@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { guides } from '#lib/content/guides.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import SignInAction from '#lib/components/SignInAction.svelte';
@@ -20,20 +21,20 @@
 			<p class="font-body text-body-md text-on-surface-variant">
 				YGO Draft is an unofficial, non-commercial fan project. It is not produced by, endorsed by,
 				supported by, or affiliated with Konami, Shueisha, Studio Dice, TV Tokyo or YGOProDeck.
-				Yu-Gi-Oh! card names, text and artwork are the property of their respective owners (©
-				Kazuki Takahashi / Studio Dice, Shueisha, TV Tokyo, Konami) and are shown only to identify
-				the cards used in your drafts. Card data and card images come from the YGOProDeck API; we
-				claim no ownership of them and will remove any material on request.
+				Yu-Gi-Oh! card names, text and artwork are the property of their respective owners (© Kazuki
+				Takahashi / Studio Dice, Shueisha, TV Tokyo, Konami) and are shown only to identify the
+				cards used in your drafts. Card data and card images come from the YGOProDeck API; we claim
+				no ownership of them and will remove any material on request.
 			</p>
 		</div>
 
 		<nav aria-label="Site">
 			<h2 class={headingClass}>Site</h2>
 			<ul class="gap-gutter-xs flex list-none flex-col">
-				<li><a href="/" class={linkClass}>Home</a></li>
-				<li><a href="/cubes" class={linkClass}>Browse cubes</a></li>
-				<li><a href="/" class={linkClass}>Create a draft</a></li>
-				<li><a href="/guides" class={linkClass}>Draft guides</a></li>
+				<li><a href={resolve('/')} class={linkClass}>Home</a></li>
+				<li><a href={resolve('/cubes')} class={linkClass}>Browse cubes</a></li>
+				<li><a href={resolve('/')} class={linkClass}>Create a draft</a></li>
+				<li><a href={resolve('/guides')} class={linkClass}>Draft guides</a></li>
 				{#if !authStore.session}
 					<li><SignInAction>Sign in</SignInAction></li>
 				{/if}
@@ -44,7 +45,11 @@
 			<h2 class={headingClass}>Draft methods</h2>
 			<ul class="gap-gutter-xs flex list-none flex-col">
 				{#each guides as guide (guide.slug)}
-					<li><a href="/guides/{guide.slug}" class={linkClass}>{guide.name}</a></li>
+					<li>
+						<a href={resolve('/guides/[slug]', { slug: guide.slug })} class={linkClass}>
+							{guide.name}
+						</a>
+					</li>
 				{/each}
 			</ul>
 		</nav>

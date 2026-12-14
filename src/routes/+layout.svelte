@@ -118,7 +118,7 @@
 				{#if authStore.session}
 					<!-- Profile chip: avatar + display name → the account page
 					     (profile editing, email verification, sign out). -->
-					<a href="/my" class={profileChip} data-testid="nav-my">
+					<a href={resolve('/my')} class={profileChip} data-testid="nav-my">
 						<Avatar
 							cardId={profileUser?.pfp_card_id ?? null}
 							crop={profileUser?.pfp_crop}
@@ -130,9 +130,9 @@
 				{:else}
 					<!-- Signed out (or auth still resolving): sign in in place. Never
 					     `nav-my` here — that testid means a session is established. -->
-					<span class="inline-flex" data-testid="nav-signin"
-						><SignInAction>Sign in</SignInAction></span
-					>
+					<span class="inline-flex" data-testid="nav-signin">
+						<SignInAction>Sign in</SignInAction>
+					</span>
 				{/if}
 
 				{#if authStore.loading}
@@ -153,13 +153,13 @@
 						<li role="menuitem"><ThemeChanger /></li>
 
 						<li role="menuitem">
-							<a href="/builder" class={menuItem} data-testid="nav-builder-mobile">
+							<a href={resolve('/builder')} class={menuItem} data-testid="nav-builder-mobile">
 								<span aria-hidden="true"><Icon name="package" size="16" /></span>
 								Build a cube
 							</a>
 						</li>
 						<li role="menuitem">
-							<a href="/cubes" class={menuItem} data-testid="nav-cubes-mobile">
+							<a href={resolve('/cubes')} class={menuItem} data-testid="nav-cubes-mobile">
 								<span aria-hidden="true"><Icon name="grid" size="16" /></span>
 								Browse cubes
 							</a>
@@ -200,11 +200,11 @@
 				<!-- Desktop navigation options -->
 				<div class="gap-gutter-xs hidden items-center md:flex">
 					<ThemeChanger />
-					<a href="/builder" class={ghostLink} data-testid="nav-builder">
+					<a href={resolve('/builder')} class={ghostLink} data-testid="nav-builder">
 						<span aria-hidden="true"><Icon name="package" size="16" /></span>
 						Build a cube
 					</a>
-					<a href="/cubes" class={ghostLink} data-testid="nav-cubes">
+					<a href={resolve('/cubes')} class={ghostLink} data-testid="nav-cubes">
 						<span aria-hidden="true"><Icon name="grid" size="16" /></span>
 						Browse cubes
 					</a>

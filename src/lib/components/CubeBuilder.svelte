@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { browser } from '$app/env';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
 		ApiError,
@@ -478,7 +479,7 @@
 		// the saved alert).
 		if (!editId) {
 			guard.bypass();
-			goto(`/cubes/${id}`);
+			goto(resolve('/cubes/[id]', { id }));
 		}
 	}
 
@@ -499,7 +500,7 @@
 			await deleteCube(deleteTarget.id);
 			deleteTarget = null;
 			guard.bypass();
-			goto('/cubes');
+			goto(resolve('/cubes'));
 		} catch (e) {
 			deleteError = e instanceof ApiError ? e.message : 'Could not delete this cube.';
 		} finally {
@@ -540,7 +541,7 @@
 		};
 		sessionStorage.setItem('pendingCube', JSON.stringify(payload));
 		guard.bypass();
-		goto('/');
+		goto(resolve('/'));
 	}
 </script>
 
@@ -557,8 +558,9 @@
 		</header>
 
 		{#if editState === 'error'}
-			<Alert variant="error" title="Couldn't load that cube" class="mb-gutter-lg">{editError}</Alert
-			>
+			<Alert variant="error" title="Couldn't load that cube" class="mb-gutter-lg">
+				{editError}
+			</Alert>
 		{:else if editState === 'loading'}
 			<div class="mb-gutter-lg flex justify-center">
 				<Loading label="Loading your cube…" />
@@ -566,8 +568,9 @@
 		{:else if editState === 'anonymous'}
 			<Alert variant="info" title="Sign in to edit this cube" class="mb-gutter-lg">
 				Editing a cube needs a signed-in account that published it, and you're browsing as a guest.
-				<a href="/cubes/{editId}" class={linkClass}>View the cube</a>, or sign in to
-				<a href="/builder" class={linkClass}>build your own</a>.
+				<a href={resolve('/cubes/[id]', { id: editId! })} class={linkClass}>View the cube</a>, or
+				sign in to
+				<a href={resolve('/builder')} class={linkClass}>build your own</a>.
 			</Alert>
 		{:else if editState === 'not-author'}
 			<Alert
@@ -578,8 +581,8 @@
 			>
 				{#if editCubeName}“{editCubeName}”{:else}This cube{/if} was published by {editCubeAuthorName ??
 					'another player'}. Only its author can edit it.
-				<a href="/cubes/{editId}" class={linkClass}>View the cube</a>, or
-				<a href="/builder" class={linkClass}>start a new cube</a> of your own.
+				<a href={resolve('/cubes/[id]', { id: editId! })} class={linkClass}>View the cube</a>, or
+				<a href={resolve('/builder')} class={linkClass}>start a new cube</a> of your own.
 			</Alert>
 		{:else}
 			<div class="gap-gutter-xl grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -856,9 +859,9 @@
 							>
 								<span class="flex min-w-0 flex-col">
 									<span class="font-body text-body-md text-on-surface truncate">{cube.name}</span>
-									<span class="font-body text-label-sm text-on-surface-variant"
-										>{cube.card_count ?? 0} cards</span
-									>
+									<span class="font-body text-label-sm text-on-surface-variant">
+										{cube.card_count ?? 0} cards
+									</span>
 								</span>
 								<Button
 									variant="secondary"

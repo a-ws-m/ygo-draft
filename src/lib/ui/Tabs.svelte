@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { HTMLAttributes } from 'svelte/elements';
 
-	export type TabItem = { value: string; label: string };
+	export type TabItem = { value: string; label: string; testid?: string };
 
 	interface Props extends HTMLAttributes<HTMLDivElement> {
 		items: TabItem[];
@@ -39,6 +39,7 @@
 >
 	{#each items as item (item.value)}
 		<label
+			data-testid={item.testid}
 			class={[
 				'rounded-base px-gutter-lg py-gutter-sm font-body text-label-lg ease-state-change cursor-pointer border transition-colors duration-100 select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--primary)]',
 				value === item.value

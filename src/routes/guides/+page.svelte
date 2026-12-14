@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { ORIGIN, guides } from '#lib/content/guides.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -34,7 +35,7 @@
 			{#each guides as guide (guide.slug)}
 				<li>
 					<a
-						href="/guides/{guide.slug}"
+						href={resolve('/guides/[slug]', { slug: guide.slug })}
 						class="rounded-card block h-full focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none"
 					>
 						<Card variant="interactive" class="h-full">

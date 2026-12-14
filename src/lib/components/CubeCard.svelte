@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { PublicCubeRow } from '#lib/api/types.ts';
 	import Card from '#lib/ui/Card.svelte';
 	import Pill from '#lib/ui/Pill.svelte';
@@ -48,7 +49,7 @@
 			<!-- Stretched link: the whole card is clickable, but the anchor text
 			     (the cube name) is what crawlers index. -->
 			<a
-				href="/cubes/{cube.id}"
+				href={resolve('/cubes/[id]', { id: cube.id })}
 				class="rounded-sm after:absolute after:inset-0 after:content-[''] hover:text-[var(--primary)] {focusRing}"
 				data-testid="cube-link"
 			>
@@ -100,7 +101,7 @@
 		<Pill variant="muted">{created}</Pill>
 	</div>
 
-	<a href="/?cube={cube.id}" class={draftCta} data-testid="cube-draft-this">
+	<a href={resolve(`/?cube=${cube.id}`)} class={draftCta} data-testid="cube-draft-this">
 		<Icon name="play-circle" size="1em" />
 		Draft this cube
 	</a>

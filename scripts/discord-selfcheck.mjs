@@ -243,7 +243,7 @@ async function post(payload, { timestamp, signature, body: rawBody } = {}) {
 		body
 	});
 	const text = await res.text();
-	let parsed = null;
+	let parsed;
 	try {
 		parsed = text ? JSON.parse(text) : null;
 	} catch {

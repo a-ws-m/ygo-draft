@@ -4,6 +4,7 @@
 	import type { CubeSort, CubeWindow, ListCubesParams, PublicCubeRow } from '#lib/api/types.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 	import CubeCard from '#lib/components/CubeCard.svelte';
@@ -162,7 +163,7 @@
 	const isMine = (cube: PublicCubeRow) => !!userId && cube.author_id === userId;
 
 	function openBuilder(id: string) {
-		goto(`/builder?edit=${id}`);
+		goto(resolve(`/builder?edit=${id}`));
 	}
 </script>
 
@@ -367,10 +368,10 @@
 				<Card variant="tonal" class="gap-gutter-xs flex flex-col items-center text-center">
 					<p class="font-body text-body-lg text-on-surface">You haven't published any cubes yet.</p>
 					<p class="font-body text-body-md text-on-surface-variant">
-						<a href="/builder" class="text-[var(--primary)] underline">Build a cube</a> in the
-						builder, or
-						<a href="/" class="text-[var(--primary)] underline">upload a cube file</a> and publish it
-						to the public library.
+						<a href={resolve('/builder')} class="text-[var(--primary)] underline">Build a cube</a>
+						in the builder, or
+						<a href={resolve('/')} class="text-[var(--primary)] underline">upload a cube file</a> and
+						publish it to the public library.
 					</p>
 				</Card>
 			{:else}

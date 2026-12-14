@@ -338,7 +338,7 @@ async function createFromCube(
 	if (!cube) return complete(interaction, applicationId, note(`No cube named “${cubeArg}”.`));
 	await recordStage(db, 'create:cube-resolved', { cubeId: cube.id, cards: cube.cards.length });
 
-	const cards = await payloadCube(db, cube.cards, !!opts.extraDeck);
+	const cards = await payloadCube(db, cube.cards);
 	const payload = buildDraftPayload(cards, draftPayloadInput(opts, cube.id, cube.cards.length));
 	await recordStage(db, 'create:payload-built', {
 		cubes: payload.cubes.length,
@@ -1021,23 +1021,28 @@ function cubePicker(opts: CreateOptions, choices: CubeChoice[]): InteractionCall
 
 /**
  * Map the resolved public cube onto `buildDraftPayload`'s input: one entry per
- * card (`quantity: 1`). `apiData.type` comes from D1 only when moving extra deck
- * cards to the end needs it.
+ * card (`quantity: 1`). `apiData` carries the D1 card meta the builder reads:
+ * `type` for extra-deck ordering, `archetype` for archetype collation.
  */
 async function payloadCube(
 	db: Db,
-	cards: CubeInput[],
-	extraDeckAtEnd: boolean
+	cards: CubeInput[]
 ): Promise<
-	{ id: number; quantity: number; apiData?: { type: string }; custom_rarity?: string | null }[]
+	{
+		id: number;
+		quantity: number;
+		apiData?: { type: string; archetype?: string };
+		custom_rarity?: string | null;
+	}[]
 > {
-	const types = extraDeckAtEnd
-		? await getCardMeta(db, [...new Set(cards.map((c) => c.card_id))])
-		: null;
+	const meta = await getCardMeta(db, [...new Set(cards.map((c) => c.card_id))]);
 	return cards.map((card) => ({
 		id: card.card_id,
 		quantity: 1,
-		apiData: types ? { type: types.get(card.card_id)?.type ?? '' } : undefined,
+		apiData: {
+			type: meta.get(card.card_id)?.type ?? '',
+			archetype: meta.get(card.card_id)?.archetype
+		},
 		custom_rarity: card.custom_rarity ?? null
 	}));
 }

@@ -4,3 +4,11 @@ pnpm-lock.yaml
 yarn.lock
 bun.lock
 bun.lockb
+
+# Generated artifacts: rewritten by drizzle-kit and the analysis scripts, so
+# formatting them only creates churn that the next regeneration reverts.
+# Hand-written docs/scripts next to these (the .md files, candidate.ts) stay tracked.
+drizzle/meta/
+docs/galois/cpsat/*.manifest.json
+docs/galois/synergy/*.meta.json
+src/lib/utils/rochester-exact-table.manifest.json

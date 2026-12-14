@@ -407,8 +407,9 @@
 						</p>
 					{:else if publishedId}
 						<Alert variant="success">
-							Published! <a href="/cubes/{publishedId}" class={linkClass}>View it in the library</a
-							>.
+							Published! <a href={resolve('/cubes/[id]', { id: publishedId })} class={linkClass}>
+								View it in the library
+							</a>.
 						</Alert>
 					{:else if canPublish}
 						{#if showPublish}
@@ -469,8 +470,9 @@
 			<ol>
 				<li>
 					<strong>Build the card list.</strong> The easiest way is our
-					<a href="/builder">cube builder</a>: search for cards, add them to your cube, and set each
-					card's rarity there. Publish the cube to the library, or just save your changes.
+					<a href={resolve('/builder')}>cube builder</a>: search for cards, add them to your cube,
+					and set each card's rarity there. Publish the cube to the library, or just save your
+					changes.
 				</li>
 				<li>
 					<strong>Choose a draft method.</strong> From your cube, pick Rochester, Winston, Grid or asynchronous
