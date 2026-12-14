@@ -1,0 +1,274 @@
+# Complementarity, positional fairness and pack heterogeneity
+
+Research plan for extending the Rochester "fair order" optimiser to card
+complementarities, using archetype as a proxy. This is a plan, not shipped
+behaviour: no runtime optimiser change lands until the experiments below justify
+it. The shipped optimiser is documented in [`../PLAN.md`](../PLAN.md); the
+fairness model lives in `src/lib/utils/rochester-order.ts` and the generator in
+`scripts/rochester-exact-table.py`.
+
+## Status
+
+- Shipped: precomputed exact `(N, K, D)` offset table, minimax within-pack
+  linear gap then squared gap, reflection fallback.
+- Explored but uncommitted before this plan: `scripts/rochester-synergy.mjs`
+  (Monte-Carlo over archetype-bonus value models), `scripts/rochester-planted-pair.py`
+  (exact planted-pair enumeration), and per-cube result CSVs in this directory.
+- This plan supersedes the "complementarity flips the ranking" narrative as a
+  *claim*: that effect is a real observation but not yet attributable to
+  complementarity.
+
+## Two facts that anchor everything
+
+1. **Expectation invariance.** In a Rochester round every seat picks exactly once
+   at every tick (`fairPackIndex`, `../PLAN.md:19`), so for any schedule
+   `E[U_s] = Σ_t μ(t)`. The order optimiser is a **variance/structure minimiser**,
+   never an expectation equaliser. The simulation confirms it: at synergy
+   strength 0, `meanTotal` is identical to four decimals for every schedule.
+   Therefore "equalise expected completed combos" is vacuous — it is free by
+   seat symmetry for snake and the exact table alike.
+2. **What the shipped objective actually is.** Under a pack-factor model
+   `V_b(t) = Q_b · f(t)`, the worst-seat outcome variance is
+   `Var(U_i − U_j) = σ_Q² · Σ_b (W_{i,b} − W_{j,b})²`, where
+   `W_{i,b} = Σ_{t: seat i holds pack b} f(t)`. The per-pack weighted-sum balance
+   the MIP equalises is **pack-heterogeneity insurance** and nothing else.
+   Complementarity enters through channels this objective cannot see: tick-level
+   cross-pack alignment of a seat's picks (adjacency / "double-dips") and
+   picker-precedence structure.
+
+## What the existing experiments actually show
+
+At synergy strength 1 with lookahead, the current `exact` order is worse than
+plain snake on the synergy objectives (meanWeak, meanGap, meanPairs) across all
+four cubes. But that is **not yet a synergy result**:
+
+- The same default-over-exact weak-seat delta appears at **strength 0**
+  (goat: +0.124, CI [0.112, 0.132]) with the same magnitude as strength 1.
+- The delta is **flat across cubes regardless of archetype density**: the generic
+  cube (≈1.6–5 pairs, essentially no functioning archetypes) shows the same
+  +0.125 as GOAT at 8 pairs.
+- The two independent simulations disagree on the sign of the cyclic-vs-balanced
+  disparity, i.e. the ranking is **content-model dependent**.
+
+**Correction (verified by re-running).** The earlier suspicion that the CSVs are
+stale because strength-0 lookahead rows are bit-identical is wrong. Re-running
+the current script reproduces the identical rows at 300 deals. With additive
+value and a double-dip, lookahead can only swap the order of the top two cards
+from the same pack for the same seat: the removed set, the seat's two-pick total,
+and all later packs are unchanged. Identical look rows at strength 0 are a genuine
+property, not a stale artifact. E0 keeps the remaining real fixes; it does not
+need to "regenerate because stale".
+
+The genuine E0 concerns are: `rotation = seed % 4` couples the seat↔pack mapping
+to the deal RNG (`rochester-synergy.mjs:171`); the JSON header omits the tagged
+fraction and effective archetype count that E3 needs; and `heldoutWeakDelta` is a
+split-half of the same trials, not a holdout.
+
+## What "fairest" means under complementarity
+
+There is no content-blind "fairest order" under complementarity. Two quantities
+must be reported separately and never conflated:
+
+- **Outcome fairness** `F(π) = E[max_s U_s − min_s U_s]` (or `E[min_s U_s]`,
+  the simulation's `meanWeak`). This is the fairness target.
+- **Allocative efficiency** `W(π) = E[Σ_s U_s]` (pair counts, cards not wasted).
+  This is not fairness, and the two can conflict: a schedule can raise `W` while
+  raising `F`.
+
+Commit to the following target: **among schedules optimal for the lexicographic
+(linear, squared) per-pack gaps, choose the one minimising worst-case `F` across a
+pre-registered model family** — value curves {linear, squared, concave
+`m/(m+1)`, top-1} × synergy functions {`C(n,2)`, threshold `1[n ≥ L]`,
+saturated} × suit/archetype regimes {`S < N`, `S = N`, `S > N`} — with "never
+worse than reflection" as a hard floor. Report `W` alongside every `F` result.
+
+## What the order optimiser can and cannot do
+
+| Lever | Verdict |
+|---|---|
+| **Order objective** | Legitimate, but only as a **lexicographic tie-break** inside the additive-optimal set. Add two content-blind refinements: **L2 variance** `Σ_b (W_{i,b} − W_{j,b})²` (the statistically correct heterogeneity target, not max−min) and **precedence balance** (make the off-diagonal of `C_ij = Σ_ℓ w_ℓ A_ij^(ℓ)` uniform, so no seat systematically drafts behind another). Precedence is the max-entropy choice against unknown preference overlap and is the Thue–Morse note's key contribution. |
+| **Collation** (which cards go in which physical pack) | Out of scope for the order optimiser today; a separate, opt-in feature (E6). It is the bigger lever — the existing sim shows collation effects on pair counts far exceed order effects — but it changes pack contents and has information-leak cost. |
+| **Robustness** | The only correct framing for a shipped table: not-worse across a stated family of content models, never a claimed optimum. |
+| **Nothing** | A live option. If order effects are within noise under a realistic value model, ship documentation and keep the table. |
+
+Never: runtime content sensitivity (reading the deal), archetype-specific tables
+(overfitting by construction), or efficiency-motivated tweaks (double-dip
+maximisation). Those optimise `W`, not `F`, and are deal-dependent.
+
+## Positional fairness and the f-curve
+
+The "compare picks by ordinal rank" concern is already structurally satisfied:
+the Latin block constraints give every seat the same count per pack per block, and
+the `+round` rotation gives every seat one pack-opening per round. Switching to an
+ordinal primary objective buys nothing and loses the `σ_Q²` insurance.
+
+The real issue is that `K−t` and `(K−t)²` are **f-curve model choices**. Uniform
+card values give an effective concave curve (expected best-of-`m` uniforms is
+`m/(m+1)`), which reorders schedules; linear weights are backwards for uniform
+values and roughly right for the heavy-tailed real cubes where bombs dominate.
+Keep (linear, squared) as primary/secondary for heavy-tailed real values, but add
+the alternative curves to scoring so the mismatch is visible.
+
+## Pack heterogeneity
+
+The current objective is already the heterogeneity equaliser (per-pack `W` spread
+1 for `4:15:14` exact vs 12 for snake). Two gaps to close:
+
+1. Score/optimise **L2 variance**, not max−min gap (they are not the same).
+2. Audit that production dealing keeps pack slots exchangeable across rounds. If
+   any dealing path is position-correlated, snake's fixed seat↔slot mapping
+   compounds it ex-post. This is a read-only audit plus, if needed, a dealing
+   fix — not an order change.
+
+The simulation's blind spot: uniform hash values make `σ_Q²` tiny, so the repo sim
+under-weights exactly the channel the fair order fixes. A product decision based
+on it alone would be backwards.
+
+## Experiment plan
+
+Experiments are ordered; later ones only run if earlier ones leave the question
+open. Each names its falsifier. Pre-register the primary metric (see below).
+
+### E0 — Harness hygiene (blocking, small)
+
+Fix `rotation` to draw from the per-deal RNG instead of `seed % 4`; record tagged
+fraction and effective archetype count `S_eff` in the JSON header; rename
+`heldoutWeakDelta` to `splitHalfWeakDelta`; regenerate the four cube CSVs.
+Falsifier: does the strength-0 and strength-1 ranking change once seat↔pack is no
+longer coupled to the deal seed? If it does, every prior paired delta is suspect.
+
+### E1 — Explain the strength-0 delta (blocking for any synergy claim)
+
+The +0.124 default-over-exact weak-seat delta at strength 0 has no channel under
+the variance model. Test three hypotheses:
+
+- **h1 curve mismatch** — score the static diagnostics under concave `m/(m+1)`
+  and heavy-tailed curves; does a sim-free static score reproduce the sign?
+- **h2 seed coupling** — the E0 rotation fix, across ≥10 seed bases, paired.
+- **h3 greedy dynamics** — rerun with deterministic order-statistic values (zero
+  sampling noise) and with `C(n,2)` / threshold synergy functions.
+
+Acceptance: one mechanism reproduces the sign across ≥3 value distributions. If
+h1 explains both strength 0 and strength 1, the "complementarity flips the
+ranking" claim collapses into a fixable f-curve mismatch.
+
+### E2 — Planted ground truth at the real shape (model-free falsifier)
+
+Extend `rochester-planted-pair.py` to 4 seats, `K = 15`, `D ∈ {13, 14}`, with
+adversarial placements: same-pack adjacent, same-pack far, cross-pack
+adjacent-tick, cross-round. Planted pairs make the optimal drafter computable, so
+no greedy proxy is needed. Sweep the suit/archetype regimes `S ∈ {2, 4, 8, 16}`
+and density `K/S`. Metrics: per-seat completion probability, split rate,
+min-seat completion, discarded components. Schedules: default, reflection, exact,
+a no-double-dip variant, a Williams-style candidate.
+
+### E3 — Cube cross-section and order-vs-collation decomposition
+
+(i) Regress the default-vs-exact paired delta on per-cube covariates (tagged
+fraction, `S_eff`, archetype-size distribution, `K/S_eff`) across the four cubes ×
+strengths. (ii) Two-way variance decomposition of `meanWeak`/`meanPairs` into
+order × collation × interaction using the existing ordinary/permuted/clustered/
+dispersed scenarios. Expected: collation ≫ order; delta flat in synergy activity.
+This sizes which lever deserves future work and whether archetype structure
+(GOAT-few vs Edison-many vs untagged) predicts anything.
+
+### E4 — Robust table re-solve (conditional)
+
+Only if E1–E3 justify it. Extend the generator's lexicographic tuple
+`(linear, squared)` → `L2 variance` → `precedence balance` → prefer reflection on
+full ties. Search the additive-optimal set for maximal precedence balance (the
+practical version of the trend-free Williams idea; a full Williams design needs
+`N(N−1)` ordered pairs and will not fit `D = 13/14` exactly). Acceptance: the
+regenerated table beats *both* default and reflection on `meanWeak` with
+Holm-corrected CIs across ≥3 cubes at strength 0 and ≥0 at strength 1, and never
+loses to reflection on any static diagnostic. Anything less → do not ship it.
+
+Solver execution: the build machine has 28 cores. The generator already fans
+shapes across `os.cpu_count()` and keeps each HiGHS solve single-threaded
+(`threads = 1`, `parallel = off`) because MIP parallelism does not help this
+model; keep that structure and raise the number of concurrent shape/candidate
+solves instead. Any new per-shape search (for example the precedence tie-break
+over the additive-optimal set) should shard candidate bundles across cores rather
+than add HiGHS threads.
+
+### E5 — External validity spot-check
+
+LLM-oracle or human pass on ~20 real deals: correlate the hash-value weak-seat
+ranking with an oracle judgement of "which seat's pool would you rather have". If
+the correlation is weak, the hash-value proxy is invalid and every realised-value
+number is suspect.
+
+### E6 — Archetype-aware pack collation (final step, future opt-in)
+
+The order optimiser cannot see complementarity; collation can. This is the
+designated home for archetype-awareness, and it is a **future opt-in choice at
+draft setup**, not a change to the fairness order.
+
+Goal: add an optional collation mode (e.g. "Archetype-balanced packs") that, at
+draft creation, builds physical packs around archetype groups instead of dealing
+packs from a globally shuffled pool. Two candidate objectives, to be compared,
+not assumed:
+
+- **Dispersion** — spread each archetype across packs so no seat can monopolise a
+  lane; this targets outcome fairness `F` and reduces archetype-split rates.
+- **Coherence** — cluster an archetype into fewer packs so a drafter can complete
+  it; this targets efficiency `W` and enables combo drafting.
+
+Design constraints to resolve before any code:
+
+- **Untagged cards.** Many cubes have no archetype (GOAT) or partial tagging. The
+  null group must be treated explicitly (never as a synergy group), and the mode
+  must degrade gracefully to today's collation when tagging is absent.
+- **Rarity collation.** Archetype balancing must compose with the existing fixed-
+  count / rate-based rarity collation and preserve pack size and supply exactly.
+- **Determinism and leakage.** Collation must be a pure function of cube + seed +
+  mode, reproducible across web and Discord, and hidden from per-pick payloads.
+  Note players may infer contents from slot behaviour; document the risk.
+- **Scope.** Only an opt-in setup flag; default drafts and the order optimiser are
+  unchanged.
+
+Evaluation (reuse E2/E3 machinery): synthetic suits with known optimum first, then
+the four real cubes; measure `W`, `F`, completion and split rates, and pair counts;
+confirm the order schedule remains the same or is re-derived per mode. Ship only
+if an opt-in mode improves the chosen objective without regressing the other
+beyond a pre-registered threshold, and the setup UI can explain the trade-off in
+one line.
+
+## Statistical pre-registration
+
+- Primary metric: **`meanWeak`, ordinary deal, strength `1σ`** (the worst-seat
+  outcome). Everything else is descriptive/secondary.
+- ≥60 paired comparisons loom (6 schedules × metrics × cubes × strengths); use
+  Holm correction or a single primary with the rest exploratory.
+- Demand a **dose-response** across strengths `{0.5, 1, 2}`; the delta is
+  suspiciously flat today. A point estimate is not enough.
+- One shape only (4 seats, `K = 15`, depths 14/13/13). Do not generalise to the
+  shipped `N = 2…10` range without re-running.
+- The one-ply, same-pack-only lookahead overweights double-dips relative to real
+  cross-pack planning; rerun the headline with `C(n,2)` and a threshold `g`.
+- `E` estimates from 2000 deals have tight CIs; the real threat is model
+  misspecification, not sampling error.
+- Record tagged fraction and `S_eff` with every result; do not compare cubes
+  without them.
+
+## Deliverables
+
+1. **Docs (this plan + a results README).** Expectation invariance, the
+   `σ_Q²` variance model, the `W`/`F` split, the sign-fragility across sims, and
+   the explicit statement that complementarity-driven ranking changes are not yet
+   established. Collation named as the future lever.
+2. **Benchmark scoring only.** Add L2, concave/top-1 curves and precedence
+   imbalance to `scripts/rochester-solver-benchmark.py`; regenerate synergy CSVs
+   after E0. No runtime code.
+3. **Conditional table.** Regenerate `rochester-exact-table.ts` via the extended
+   lexicographic tuple only if E1 + E2 justify it. Entries still appear only where
+   the full tuple strictly beats reflection, so rollback is dropping entries.
+
+## Open risks
+
+- If the strength-0 delta is a pure harness artifact, part of the mechanism
+  discussion is moot, but the docs-first recommendation holds.
+- If collation turns out to dominate order, the honest conclusion is that the fair
+  order is a minor fairness lever and archetype-aware collation is the real one.
+- Archetype tags are unvalidated as a complementarity proxy; E5 guards the proxy
+  and E2 guards the model.
