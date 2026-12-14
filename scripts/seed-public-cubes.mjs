@@ -1,8 +1,8 @@
 /**
- * Generate the SQL that seeds the two built-in cubes as **featured public**
+ * Generate the SQL that seeds the built-in cubes as **featured public**
  * rows in `public_cubes`, so `/cubes` lists them and `/?cube=<id>` can
  * draft them. The in-form "Select Pre-made cube" picker is retired — the button
- * on `/` now links to `/cubes`, and these two rows are what it lists.
+ * on `/` now links to `/cubes`, and these rows are what it lists.
  *
  * Plain Node ESM — imports the pure `cardsHash`/`cubeAggregates` from
  * `src/lib/server/cube-hash.ts` (no DB import there) so the stored `cards_hash`
@@ -45,6 +45,33 @@ const CUBES = [
 		credits: 'By Retrorage',
 		filename: 'generic-cube-magnum-opus.csv',
 		cardCount: 3060
+	},
+	{
+		id: 'demigamers-gx-cube',
+		name: 'DemiGamers GX Card List',
+		description:
+			'A Yu-Gi-Oh! cube from the DemiGamers. Watch them on Twitch: https://www.twitch.tv/demigamers',
+		credits: 'By DemiGamers',
+		filename: 'demigamers-gx-cube.csv',
+		cardCount: 1204
+	},
+	{
+		id: 'dino-rabbit',
+		name: 'Dino Rabbit',
+		description:
+			'Mostly authentic to the Dino Rabbit/2012 format. Draw on turn one, no priority, and old Field Spell rules. Recommended ~70 cards per player.',
+		credits: 'By NCconroy',
+		filename: 'dino-rabbit.csv',
+		cardCount: 296
+	},
+	{
+		id: 'edison-cube',
+		name: 'Edison Cube V1',
+		description:
+			'This cube was made to emulate the flexible deckbuilding and gameplay experience of Edison Format.',
+		credits: 'By TheRJB0',
+		filename: 'edison-cube.csv',
+		cardCount: 361
 	}
 ];
 
