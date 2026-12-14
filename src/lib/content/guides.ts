@@ -113,11 +113,11 @@ export const guides: Guide[] = [
 			{ kind: 'h2', text: 'Optional fair Rochester order' },
 			{
 				kind: 'p',
-				text: 'Select “Fair Rochester order” in draft setup to pair early and late visits to each pack. Everyone still picks one card at the same time. With four players and packs A through D, you might visit A, B, C, D, then D, C, B, A. You see D twice in a row because the order reverses after everyone has visited every pack once.'
+				text: 'Select “Fair Rochester order” in draft setup to pair early and late visits to each pack. Everyone still picks one card at the same time. Over one block you visit every pack once, and the next block runs those visits in reverse, so a pack you saw early you see late. With four players and packs A through D, your visits go A, B, C, D, then D, C, B, A. You see D twice in a row because the order reverses once everyone has visited every pack once.'
 			},
 			{
 				kind: 'p',
-				text: 'Your opening pack shifts each round. If you draft 40 cards from 15-card packs, the rounds contain 15, 15, and 10 picks per player. The final round ends after the tenth pick, even if that leaves the last set of visits incomplete. Leave the checkbox off for the usual adjacent-player rotation.'
+				text: 'Your opening pack shifts each round, so the same seat does not always open the same pack. If you draft 40 cards from 15-card packs, the rounds contain 15, 15, and 10 picks per player. The final round ends after the tenth pick, even if that leaves the last set of visits incomplete. Leave the checkbox off for the usual adjacent-player rotation.'
 			},
 			{ kind: 'h2', text: 'Strategy tips' },
 			{

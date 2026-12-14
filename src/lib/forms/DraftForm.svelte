@@ -96,6 +96,10 @@
 	let totalCards = $state(0);
 	let cube = $state<any[]>([]);
 	let isAuthenticated = $derived(!!authStore.session);
+	// A public draft posts to the Discord #lfg channel, which the server gates on a
+	// linked Discord account. A signed-out visitor has no session and a guest has
+	// no link, so the option is offered but disabled for both.
+	let canAdvertise = $derived(!!authStore.session && !authStore.session.user.isAnonymous);
 	let showRarityWarning = $state(false);
 	let showUnevenPoolWarning = $state(false); // New state for uneven pool warning
 	let hasCustomRarities = $state(false); // Track if the cube has custom rarities
@@ -724,6 +728,29 @@
 	</button>
 {/snippet}
 
+<!-- Shared between the two Public-draft rows (hover-wrapped when disabled,
+     "?"-only when enabled), so the panel copy lives in one place. -->
+{#snippet publicDraftInfo()}
+	<div class="gap-gutter-sm flex flex-col">
+		<h4 class="font-body text-title-md text-on-surface">Public draft</h4>
+		<p class={mutedClass}>
+			Posts the draft in the community Discord #lfg channel so anyone there can join. You need a
+			linked Discord account to use this.
+		</p>
+		{#if !canAdvertise}
+			<p class={mutedClass}>Sign in with Discord to turn this on.</p>
+		{/if}
+		<p class={mutedClass}>
+			<a
+				class="hover:text-primary-container text-[var(--primary)] underline underline-offset-2"
+				href="https://discord.gg/atbNpQ4PVP"
+				target="_blank"
+				rel="noopener noreferrer">Join the Discord</a
+			>
+		</p>
+	</div>
+{/snippet}
+
 <div class="space-y-6">
 	<!-- Cube source: build one in the builder, start from a public cube or your
 	     own published cubes, or upload your own CSV — upload last. -->
@@ -918,48 +945,51 @@
 			<label for="pack-size" class={labelClass}> Pack Size </label>
 			<Input id="pack-size" type="number" bind:value={packSize} min="1" oninput={validateOptions} />
 		</div>
-		<div>
+		<div class="flex items-center">
 			<Checkbox
 				id="fair-rochester-order"
 				bind:checked={fairRochesterOrder}
 				label="Fair Rochester order"
 			/>
-			<details class="mt-gutter-xs max-w-prose">
-				<summary
-					aria-label="Why use fair Rochester order?"
-					class="text-on-surface-variant hover:text-on-surface text-label-sm gap-gutter-xs inline-flex cursor-pointer list-none items-center font-bold focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none"
-					>?</summary
-				>
-				<div
-					class="bg-surface-lowest border-ink rounded-base p-gutter-md text-body-sm mt-gutter-xs max-w-full border-2"
-				>
-					<p>
-						You still pick at the same time. Over {numberOfPlayers} picks, you visit every pack. The
-						next block runs in reverse, so an early visit is paired with a late one. Your opening pack
-						changes each round. A short final pack can end before everyone visits it.
-					</p>
-					<p class="mt-gutter-sm">
-						With four packs, your visits might be A, B, C, D, then D, C, B, A.
-					</p>
-					<p class="mt-gutter-sm">
-						Two-player inspiration: Cooper and Dutle,
-						<a
-							href="https://arxiv.org/abs/1110.1137"
-							target="_blank"
-							rel="noreferrer"
-							class="text-primary underline"><em>Greedy Galois Games</em></a
-						>
-						(2011). Related multi-symbol research: Bolker et al.,
-						<a
-							href="https://arxiv.org/abs/1304.6756"
-							target="_blank"
-							rel="noreferrer"
-							class="text-primary underline"
-							><em>The Prouhet-Tarry-Escott Problem and Generalized Thue-Morse Sequences</em></a
-						> (2016). The all-seat schedule here is our own reflected rotation.
-					</p>
-				</div>
-			</details>
+			<div class="ml-gutter-sm relative">
+				<Tooltip interactive>
+					{@render helpTrigger('Why use fair Rochester order?')}
+					<div class="tooltip-content hidden">
+						<div class="gap-gutter-sm flex flex-col">
+							<h4 class="font-body text-title-md text-on-surface">Fair Rochester order</h4>
+							<p class={mutedClass}>
+								Picking stays simultaneous; this only changes the order you see packs in. Over
+								{numberOfPlayers} picks you visit every pack once, then the next block runs those visits
+								in reverse, so a pack you saw early you see late. The pack you open with also changes
+								each round, so no seat always gets the first pick from the same pack.
+							</p>
+							<p class={mutedClass}>
+								With four packs your visits go A, B, C, D, then D, C, B, A. If the pool doesn’t
+								divide evenly, the last round’s packs are short and a pack can run out before
+								everyone has seen it.
+							</p>
+							<p class={mutedClass}>
+								Our own reflected rotation, inspired by Cooper and Dutle’s two-player analysis in
+								<a
+									href="https://arxiv.org/abs/1110.1137"
+									target="_blank"
+									rel="noreferrer"
+									class="text-primary underline"><em>Greedy Galois Games</em></a
+								>
+								(2011), and the related multi-symbol work in Bolker et al.,
+								<a
+									href="https://arxiv.org/abs/1304.6756"
+									target="_blank"
+									rel="noreferrer"
+									class="text-primary underline"
+									><em>The Prouhet-Tarry-Escott Problem and Generalized Thue-Morse Sequences</em></a
+								>
+								(2016).
+							</p>
+						</div>
+					</div>
+				</Tooltip>
+			</div>
 		</div>
 
 		<!-- Rarity Distribution Component -->
@@ -1117,39 +1147,46 @@
 		label="Show all players' decks when the draft ends"
 	/>
 
-	<!-- Public-draft option: off by default. A bare checkbox like `show-all-decks`;
-	     the help trigger is a sibling in a block-level row so the option gets its
-	     own line (bare inline-flex labels otherwise wrap inline and share a row). -->
-	<div class="flex items-center">
-		<Checkbox
-			id="advertise"
-			data-testid="advertise"
-			bind:checked={advertise}
-			label="Public draft"
-		/>
-		<div class="ml-gutter-sm relative">
-			<Tooltip interactive>
-				{@render helpTrigger('Public draft information')}
-				<div class="tooltip-content hidden">
-					<div class="gap-gutter-sm flex flex-col">
-						<h4 class="font-body text-title-md text-on-surface">Public draft</h4>
-						<p class={mutedClass}>
-							Posts the draft in the community Discord #lfg channel so anyone there can join. You
-							need a linked Discord account to use this.
-						</p>
-						<p class={mutedClass}>
-							<a
-								class="hover:text-primary-container text-[var(--primary)] underline underline-offset-2"
-								href="https://discord.gg/atbNpQ4PVP"
-								target="_blank"
-								rel="noopener noreferrer">Join the Discord</a
-							>
-						</p>
+	<!-- Public-draft option: off by default. Needs a linked Discord account (the
+	     server checks), so a guest sees it disabled. When disabled the Tooltip wraps
+	     the whole row, since a disabled input fires no hover events of its own; when
+	     enabled it is the same "?"-only structure as the other options. -->
+	{#if canAdvertise}
+		<div class="flex items-center">
+			<Checkbox
+				id="public-draft"
+				data-testid="public-draft"
+				bind:checked={advertise}
+				label="Public draft"
+			/>
+			<div class="ml-gutter-sm relative">
+				<Tooltip interactive>
+					{@render helpTrigger('Public draft information')}
+					<div class="tooltip-content hidden">
+						{@render publicDraftInfo()}
 					</div>
+				</Tooltip>
+			</div>
+		</div>
+	{:else}
+		<div class="flex items-center">
+			<Tooltip interactive>
+				<Checkbox
+					id="public-draft"
+					data-testid="public-draft"
+					bind:checked={advertise}
+					disabled
+					label="Public draft"
+				/>
+				<div class="ml-gutter-sm relative">
+					{@render helpTrigger('Public draft information')}
+				</div>
+				<div class="tooltip-content hidden">
+					{@render publicDraftInfo()}
 				</div>
 			</Tooltip>
 		</div>
-	</div>
+	{/if}
 
 	<!-- Option Validation Error -->
 	{#if optionErrorMessage}
