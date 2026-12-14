@@ -2,7 +2,7 @@
  * Server-side draft engine — the winston/rochester/grid rules from
  * `src/lib/utils/draftStrategies.ts` + `winstonDraftLogic.ts`, decoupled from
  * Svelte `$state`/`#lib/stores/draftStore` into plain TS over a plain state
- * object. It has no runtime imports, so the `DraftRoom` Durable Object (and a
+ * object. It uses a pure pack scheduler, so the `DraftRoom` Durable Object (and a
  * Node test) can load it directly.
  *
  * Faithfulness: this mirrors the client strategies' picks, turn order, pack
@@ -16,6 +16,8 @@
  *  - winston's decline bug is preserved (declining the last pile leaves
  *    `currentPileIndex` on the last pile for the next player — see declinePile).
  */
+
+import { fairPackIndex } from '../src/lib/utils/rochester-order.ts';
 
 export interface EngineCard {
 	/** The cube row index; the only field the engine reads (rochester looks cards up by it). */
@@ -42,6 +44,7 @@ export interface DraftState {
 	numberOfPlayers: number;
 	numberOfPiles: number;
 	packSize: number;
+	fairRochesterOrder?: boolean;
 	draftedDeckSize: number;
 	started: boolean;
 	finished: boolean;
@@ -95,6 +98,7 @@ export interface DraftInit {
 	numberOfPlayers: number;
 	numberOfPiles: number;
 	packSize: number;
+	fairRochesterOrder?: boolean;
 	draftedDeckSize: number;
 }
 
@@ -110,6 +114,7 @@ export function init(init: DraftInit, cards: EngineCard[]): DraftState {
 		numberOfPlayers: init.numberOfPlayers,
 		numberOfPiles: init.numberOfPiles || 3,
 		packSize: init.packSize || 15,
+		...(method === 'rochester' && init.fairRochesterOrder === true && { fairRochesterOrder: true }),
 		draftedDeckSize: init.draftedDeckSize,
 		started: true,
 		finished: false,
@@ -374,12 +379,19 @@ function rotatePacksAndAdvanceRound(s: DraftState): DraftEvent[] {
 	if (allPacksEmpty) {
 		if (s.currentRound < s.rounds.length - 1) {
 			s.currentRound++;
-			for (let i = 0; i < s.numberOfPlayers; i++) s.currentPackIndex[i] = i;
 		} else {
 			s.finished = true;
 			// finishDraft() returns before the packs-rotated broadcast in the client.
 			return [{ event: 'draft-finished', payload: {} }];
 		}
+	}
+	if (s.fairRochesterOrder) {
+		const pick = s.draftedDecks[0].length - s.currentRound * s.packSize;
+		for (let i = 0; i < s.numberOfPlayers; i++) {
+			s.currentPackIndex[i] = fairPackIndex(i, s.numberOfPlayers, s.currentRound, pick);
+		}
+	} else if (allPacksEmpty) {
+		for (let i = 0; i < s.numberOfPlayers; i++) s.currentPackIndex[i] = i;
 	} else {
 		// Odd rounds clockwise, even rounds counter-clockwise.
 		const direction = s.currentRound % 2 === 0 ? 1 : -1;

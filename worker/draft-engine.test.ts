@@ -47,6 +47,41 @@ describe('winston', () => {
 });
 
 describe('rochester', () => {
+	it.each([
+		[true, [0, 1, 2, 2, 1, 0, 1, 2]],
+		[false, [0, 1, 2, 0, 1, 2, 0, 2]],
+		[undefined, [0, 1, 2, 0, 1, 2, 0, 2]]
+	] as const)(
+		'applies the configured order through a short final pack (%s)',
+		(enabled, offsets) => {
+			const participants = ['a', 'b', 'c'];
+			let state = init(
+				{
+					...base,
+					participants,
+					numberOfPlayers: 3,
+					packSize: 6,
+					draftedDeckSize: 8,
+					draftMethod: 'rochester',
+					fairRochesterOrder: enabled
+				},
+				cards(24)
+			);
+			for (const offset of offsets) {
+				for (const seat of [2, 1, 0]) {
+					const pack = (seat + offset) % 3;
+					expect(state.currentPackIndex[seat]).toBe(pack);
+					const cardIndex = state.rounds[state.currentRound][pack][0].index;
+					expect(applyAction(state, { action: 'pick', cardIndex }, participants[seat]).ok).toBe(
+						true
+					);
+					state = JSON.parse(JSON.stringify(state));
+				}
+			}
+			expect(state.finished).toBe(true);
+			expect(state.draftedDecks.map((deck) => deck.length)).toEqual([8, 8, 8]);
+		}
+	);
 	it('advances, rejects a repeat pick and a bad index, and reaches finished', () => {
 		const s = init({ ...base, draftMethod: 'rochester' }, cards(8));
 		expect(s.rounds).toHaveLength(2);

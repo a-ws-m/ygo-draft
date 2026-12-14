@@ -67,6 +67,8 @@ export const POST = async ({ request, locals }) => {
 		return fail(400, 'number_of_players must be at least 2 for non-asynchronous drafts');
 	if (d.show_all_decks !== undefined && typeof d.show_all_decks !== 'boolean')
 		return fail(400, 'show_all_decks must be a boolean');
+	if (d.fair_rochester_order !== undefined && typeof d.fair_rochester_order !== 'boolean')
+		return fail(400, 'fair_rochester_order must be a boolean');
 	// Optional label: a non-string is rejected; otherwise trimmed and capped at 60.
 	if (d.name !== undefined && d.name !== null && typeof d.name !== 'string')
 		return fail(400, 'name must be a string');
@@ -187,6 +189,7 @@ export const POST = async ({ request, locals }) => {
 		draftedDeckSize: d.drafted_deck_size ?? null,
 		picksPerPack: d.picks_per_pack ?? 1,
 		showAllDecks: d.show_all_decks ?? false,
+		fairRochesterOrder: d.fair_rochester_order ?? false,
 		name: draftName || null,
 		sourceCubeId: d.source_cube_id ?? null
 	});

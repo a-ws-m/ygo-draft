@@ -81,7 +81,8 @@ export async function createDraft(
 	allowOverlap: boolean = false, // New parameter for allowing overlap in player packs
 	sourceCubeId?: string, // Public cube this draft launches from, when opened from one
 	showAllDecks: boolean = false, // Show every player's deck on the results screen
-	name?: string // Optional draft label
+	name?: string, // Optional draft label
+	fairRochesterOrder: boolean = false
 ): Promise<string> {
 	try {
 		// Expand the cube into individual cards based on their quantity
@@ -164,6 +165,7 @@ export async function createDraft(
 			drafted_deck_size: drafted_deck_size ?? null,
 			picks_per_pack: draftMethod === 'asynchronous' ? picksPerPack : undefined,
 			show_all_decks: showAllDecks,
+			fair_rochester_order: fairRochesterOrder,
 			// `undefined` is dropped by JSON.stringify, so the body is unchanged when absent.
 			name: name || undefined,
 			source_cube_id: sourceCubeId

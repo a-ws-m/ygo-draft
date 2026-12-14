@@ -80,6 +80,7 @@
 	let extraDeckAtEnd = $state(false); // Changed default to false
 	let allowOverlap = $state(false); // New state for allowing overlap in player packs
 	let showAllDecks = $state(false); // Show every participant's deck on the results screen (off by default)
+	let fairRochesterOrder = $state(false);
 	let draftName = $state(''); // Optional label shown in the waiting room / results
 	let useRarityDistribution = $state(false); // New state for rarity distribution option
 	let commonPerPack = $derived(draftMethod == 'asynchronous' ? 10 : 7);
@@ -504,7 +505,9 @@
 				// Show every participant's deck on the results screen
 				showAllDecks,
 				// Optional draft label
-				draftName.trim() || undefined
+				draftName.trim() || undefined,
+				// Balance early and late Rochester pack visits across seats
+				draftMethod === 'rochester' && fairRochesterOrder
 			);
 
 			// Store draft settings in sessionStorage for additional backup
@@ -559,6 +562,7 @@
 		useRarityDistribution: boolean;
 		allowOverlap?: boolean;
 		showAllDecks: boolean;
+		fairRochesterOrder?: boolean;
 		name?: string;
 		raritySettings?: {
 			commonPerPack: number;
@@ -594,6 +598,7 @@
 			useRarityDistribution,
 			allowOverlap: draftMethod === 'asynchronous' ? allowOverlap : undefined,
 			showAllDecks,
+			fairRochesterOrder: draftMethod === 'rochester' ? fairRochesterOrder : undefined,
 			name: draftName || undefined,
 			raritySettings: useRarityDistribution
 				? {
@@ -644,6 +649,7 @@
 		if (isBool(s.useRarityDistribution)) useRarityDistribution = s.useRarityDistribution;
 		if (isBool(s.allowOverlap)) allowOverlap = s.allowOverlap;
 		if (isBool(s.showAllDecks)) showAllDecks = s.showAllDecks;
+		if (isBool(s.fairRochesterOrder)) fairRochesterOrder = s.fairRochesterOrder;
 		if (typeof s.name === 'string') draftName = s.name;
 
 		const rarity = s.raritySettings;
@@ -901,6 +907,49 @@
 		<div>
 			<label for="pack-size" class={labelClass}> Pack Size </label>
 			<Input id="pack-size" type="number" bind:value={packSize} min="1" oninput={validateOptions} />
+		</div>
+		<div>
+			<Checkbox
+				id="fair-rochester-order"
+				bind:checked={fairRochesterOrder}
+				label="Fair Rochester order"
+			/>
+			<details class="mt-gutter-xs max-w-prose">
+				<summary
+					aria-label="Why use fair Rochester order?"
+					class="text-on-surface-variant hover:text-on-surface text-label-sm gap-gutter-xs inline-flex cursor-pointer list-none items-center font-bold focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none"
+					>?</summary
+				>
+				<div
+					class="bg-surface-lowest border-ink rounded-base p-gutter-md text-body-sm mt-gutter-xs max-w-full border-2"
+				>
+					<p>
+						You still pick at the same time. Over {numberOfPlayers} picks, you visit every pack. The
+						next block runs in reverse, so an early visit is paired with a late one. Your opening pack
+						changes each round. A short final pack can end before everyone visits it.
+					</p>
+					<p class="mt-gutter-sm">
+						With four packs, your visits might be A, B, C, D, then D, C, B, A.
+					</p>
+					<p class="mt-gutter-sm">
+						Two-player inspiration: Cooper and Dutle,
+						<a
+							href="https://arxiv.org/abs/1110.1137"
+							target="_blank"
+							rel="noreferrer"
+							class="text-primary underline"><em>Greedy Galois Games</em></a
+						>
+						(2011). Related multi-symbol research: Bolker et al.,
+						<a
+							href="https://arxiv.org/abs/1304.6756"
+							target="_blank"
+							rel="noreferrer"
+							class="text-primary underline"
+							><em>The Prouhet-Tarry-Escott Problem and Generalized Thue-Morse Sequences</em></a
+						> (2016). The all-seat schedule here is our own reflected rotation.
+					</p>
+				</div>
+			</details>
 		</div>
 
 		<!-- Rarity Distribution Component -->

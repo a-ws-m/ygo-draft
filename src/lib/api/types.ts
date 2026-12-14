@@ -18,6 +18,8 @@ export interface DraftRow {
 	picks_per_pack: number | null;
 	/** Creator option: show every participant's deck on the results screen. */
 	show_all_decks: boolean;
+	/** Whether Rochester uses the deterministic fair seat/pack order. */
+	fair_rochester_order: boolean;
 	/** Optional creator-supplied label, ≤60 chars. NULL when left blank. */
 	name: string | null;
 	/** Public cube this draft was launched from, if any. */
@@ -56,6 +58,8 @@ export interface DraftInput {
 	status?: string;
 	/** Show every participant's deck on the results screen. Defaults to false. */
 	show_all_decks?: boolean;
+	/** Balance early and late pack visits across seats in Rochester. Defaults to false. */
+	fair_rochester_order?: boolean;
 	/** Optional label (trimmed, ≤60 chars server-side); empty/absent → NULL. */
 	name?: string;
 	/** Public cube this draft launches from, if any. Validated on create. */

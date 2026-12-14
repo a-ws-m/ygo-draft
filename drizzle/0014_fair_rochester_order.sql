@@ -1,0 +1,1 @@
+ALTER TABLE `drafts` ADD `fair_rochester_order` integer DEFAULT false NOT NULL;

@@ -134,6 +134,7 @@ export class DraftRoom extends DurableObject {
 
 		const draft = await this.env.DB.prepare(
 			`SELECT draft_method, number_of_players, number_of_piles, pack_size,
+			        fair_rochester_order,
 			        drafted_deck_size, pool_size, participants
 			   FROM drafts WHERE id = ?`
 		)
@@ -143,6 +144,7 @@ export class DraftRoom extends DurableObject {
 				number_of_players: number | null;
 				number_of_piles: number | null;
 				pack_size: number | null;
+				fair_rochester_order: number | null;
 				drafted_deck_size: number | null;
 				pool_size: number | null;
 				participants: string | null;
@@ -165,7 +167,8 @@ export class DraftRoom extends DurableObject {
 				packSize: draft.pack_size ?? 15,
 				// Mirrors the draft page: fall back to an even split of the pool.
 				draftedDeckSize:
-					draft.drafted_deck_size ?? Math.floor((draft.pool_size ?? 0) / numberOfPlayers)
+					draft.drafted_deck_size ?? Math.floor((draft.pool_size ?? 0) / numberOfPlayers),
+				fairRochesterOrder: draft.fair_rochester_order === 1
 			},
 			cards
 		);
