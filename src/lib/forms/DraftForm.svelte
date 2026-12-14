@@ -958,33 +958,29 @@
 						<div class="gap-gutter-sm flex flex-col">
 							<h4 class="font-body text-title-md text-on-surface">Fair Rochester order</h4>
 							<p class={mutedClass}>
-								Picking stays simultaneous; this only changes the order you see packs in. Over a
-								block of {numberOfPlayers} picks you visit every pack once, and the order is chosen so
-								the early and late visits to each pack are shared out evenly across seats. No seat is
-								consistently first or last, and the pack you open with changes each round.
+								Everyone still picks at the same time. In each complete block of {numberOfPlayers} picks,
+								you visit every pack once. Your opening pack shifts each round.
 							</p>
 							<p class={mutedClass}>
-								With four packs your visits go A, B, C, D, then D, C, B, A. An uncommon pack size
-								falls back to that plain reversed rotation. If the pool doesn’t divide evenly, the
-								last round’s packs are short and a pack can run out before everyone has seen it.
+								For player counts and pack lengths in our schedule table, we use a precomputed order
+								that balances early and late access to each pack. For other combinations, the order
+								reverses after each block. A short final round uses its own pack length.
 							</p>
 							<p class={mutedClass}>
-								Inspired by Cooper and Dutle’s two-player analysis in
+								Our starting question came from Cooper and Dutle’s study of two-player turn order,
 								<a
 									href="https://arxiv.org/abs/1110.1137"
 									target="_blank"
 									rel="noreferrer"
 									class="text-primary underline"><em>Greedy Galois Games</em></a
-								>
-								(2011), and the related multi-symbol work in Bolker et al.,
+								>. For related work on balancing the effect of position in an ordered block, see
+								Yeh, Bradley and Notz,
 								<a
-									href="https://arxiv.org/abs/1304.6756"
+									href="https://doi.org/10.1080/01621459.1985.10478214"
 									target="_blank"
 									rel="noreferrer"
-									class="text-primary underline"
-									><em>The Prouhet-Tarry-Escott Problem and Generalized Thue-Morse Sequences</em></a
-								>
-								(2016).
+									class="text-primary underline"><em>Nearly Trend-Free Block Designs</em></a
+								>.
 							</p>
 						</div>
 					</div>
