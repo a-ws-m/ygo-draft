@@ -321,58 +321,62 @@ unchanged; the resulting cube is the source of truth.
 `floor(K/3)`, capacity top-up, `alpha=1`, distinct-first, no cap, filler.
 Standard default; Light broad/shallow; Heavy narrow/deep.
 
-**UI.** Add an `ArchetypeCollation.svelte` control (or a `DraftForm` section)
-with a checkbox and a Light/Standard/Heavy selector; Standard default. Put a
-tippy hint on the control using the existing `#lib/ui/Tooltip.svelte` pattern
-(a sibling of the check/label, as in the other `DraftForm` tooltips):
+**Status: implemented** on `feat/archetype-collation` — `7447064` (module,
+`draftCreator` integration, tests) and `569558f` (UI, warning); see the shipped
+notes below.
 
-> Feature a supported subset of archetypes in the pool. Light is broad and
-> shallow; Standard is balanced; Heavy is narrow and deep. Distinct cards are
-> prioritised; each featured archetype is a support cluster, and dominant themes
-> stay close to their cube share.
+**UI.** `ArchetypeCollation.svelte` adds the "Archetype focus" checkbox and
+Light/Standard/Heavy selector (Standard default) with the Tooltip hint, shown
+for every draft mode. The shipped hint reads: "Archetype focus builds the pool
+around a chosen set of archetypes. Each featured archetype gets enough cards to
+build around, so a player who commits early is less likely to be starved. Light
+shows more archetypes with fewer cards each; Standard balances breadth and
+depth; Heavy shows fewer archetypes with more cards each. Distinct cards come
+first, and dominant archetypes stay as prominent as they are in the cube."
+`DraftForm` owns `useArchetypeCollation`/`archetypeLevel`, sessionStorage, the
+rarity mutual-exclusion validation and the payload; `draftCreator` applies it in
+`processCardPool` for every method; `createDraft` takes the trailing
+`archetypeCollation` argument.
 
-`DraftForm` owns `useArchetypeCollation`/`archetypeLevel`, sessionStorage,
-validation and the payload; `processCardPool` applies it to every method.
+**Sparse-archetype warning.** Shipped as a non-blocking
+`Alert variant="warning"` in the existing warning area (not `optionErrorMessage`;
+Start stays enabled) when `archetypeCollationStatus` reports `saturated` or
+`allFeatured`. The few-archetype copy is: "This cube has few enough archetype
+cards that {Light/Standard/Heavy} will feature every archetype rather than a
+subset. Choose Light for more variety, or turn Archetype focus off." A cube
+with no eligible archetypes gets a distinct "Archetype focus has nothing to
+feature" message. The block also shows the eligible copies/archetypes. GOAT at
+Standard P>=180 and Edison/dino at P>=360 are the common cases; 2-player
+P=120/140 do not trigger.
 
-**Sparse-archetype warning.** Use a non-blocking `Alert variant="warning"` in
-the existing warning area (near the custom-rarity warning,
-`DraftForm.svelte:1195`), **not** `optionErrorMessage` (which blocks the start).
-Trigger when `eligibleCopies < level.f * poolSize` (the cube saturates the
-budget) or `K >= eligibleArchetypes` (the level features every eligible
-archetype, so there is no subset). Message:
+**Rarity and extra deck.** Archetype and rarity are mutually exclusive in v1
+(`RarityDistribution` disables its checkbox while archetype focus is on, and
+validation catches a restored conflict). Archetype focus composes with "move
+extra deck to end": the pool is selected first, extra-deck cards move last.
 
-> This cube has few enough archetype cards that {level} will present every
-> eligible archetype rather than a subset. Choose Light for more variety, or
-> turn Archetype focus off.
+**Pool size.** `K=B/(m*kFactor)` and the floors scale with P. The shipped tests
+cover P=24/60/120/140/180/240/360/480, including the 2-player 120/140 cases and
+the tiny-pool cap.
 
-GOAT at Standard P>=180 and Edison/dino at P>=360 are the common cases. The
-warning explains the pool-size breakpoint and gives the recommendation; it does
-not block draft creation.
-
-**Rarity and extra deck.** Make archetype collation and rarity mutually
-exclusive in v1 (the existing `RarityDistribution`/`extraDeckAtEnd` pattern);
-compose with "move extra deck to end" by selecting first, then moving
-extra-deck cards last. Compose with rarity only after a defined order is
-designed.
-
-**Pool size.** `K=B/(2m)` and the floors scale with P; the 120/140/180/240/360/480 sweep is the
-initial matrix; 120 and 140 are the typical 2-player pools. Add P=60/720 where the cube supply allows; the sparse warning
-covers the saturation/all-featured breakpoints.
-
-**Tests.** Pure `selectArchetypePool` module with an injectable RNG:
+**Tests and gate.** Pure `selectArchetypePool` with injectable RNG:
 support/distinct/starvation, one-card/one-distinct, all-one-archetype,
-all-filler, P=60/120/140/180/240/360/480/720, every draft mode, deterministic seed,
-and the warning condition. UI: sessionStorage, payload, mutual exclusion,
-warning placement; server: no change.
+all-filler, P sweep, deterministic seed, the status/warning conditions, the
+`draftCreator` payload/precedence. 19 tests; the full unit suite 146;
+`svelte-check` 0/0; Svelte autofixer clean; prettier/eslint; `pnpm build`;
+`pnpm test:realtime` ALL PASS (locally seeded, no upstream scrape). No server
+change; the UI has no unit test.
 
-**Rollout.** Opt-in, web-first. Discord is a follow-up: `payloadCube` currently
-uses `apiData.type` only for extra-deck; the archetype option needs
-`apiData.archetype` passed. No seed is persisted; no server-side re-derivation.
+**Rollout.** Opt-in, web-first. Discord is a follow-up: `payloadCube` needs
+`apiData.archetype`. No seed is persisted; no server-side re-derivation.
+Follow-ups: per-level `Tabs` testids; the Playwright screenshot baseline if the
+setup-page control shifts it.
 
-**Open decisions.** The one real tuning question is Standard/Heavy
-depth-vs-fidelity (test `m=5` or `K=B/(2.25–2.5m)` for a lower TV while keeping
-commitment). Rarity exclusivity, Standard default, the GOAT hint and the
-commit 6/3 target are product choices.
+**Resolved decisions.** The Standard/Heavy depth-vs-fidelity tuning is settled:
+Standard `m=5, kFactor=2.25` (default), Heavy `m=6, kFactor=2.25`, Light
+`m=3, kFactor=2` (see the tuning section). The product choices (rarity
+exclusivity, Standard default, the GOAT hint, the 6/3 commitment target) are
+accepted. The E7 table-drift note is already in `E7-FINDINGS.md`.
 
 **Non-goals.** Option 2 in the app; a hard per-archetype cap; server-side
-re-derivation; persisted seeds; rarity composition in v1.
+re-derivation; persisted seeds; rarity composition in v1; physical pack
+collation (future).

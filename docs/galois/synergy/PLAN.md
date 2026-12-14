@@ -301,27 +301,23 @@ TV 0.128; 2-player 120/140 Standard K=6/8 with 68–69% commitment and TV
 pool-size validation and promotion plan:
 [`ARCHETYPE-COLLATION.md`](./ARCHETYPE-COLLATION.md).
 
-Promotion plan:
+Implemented on `feat/archetype-collation` (`7447064` module/integration,
+`569558f` UI/warning):
 
-- **UI:** `ArchetypeCollation.svelte` (checkbox + Light/Standard/Heavy) in
-  `DraftForm`; a `Tooltip` tippy on the control explaining the levels, support
-  clusters and distinct-card priority; sessionStorage, validation and payload;
-  web-first, all modes.
+- **UI:** `ArchetypeCollation.svelte` (checkbox + Light/Standard/Heavy + Tooltip)
+  in `DraftForm`; sessionStorage, validation and payload; all modes. Standard
+  default; rarity mutually exclusive; composes with extra-deck-at-end.
 - **Sparse-cube warning:** non-blocking `Alert variant="warning"` in the existing
   warning area (not `optionErrorMessage`) when the cube saturates the level budget
-  or all eligible archetypes are featured; recommend Light/off. GOAT at Standard
-  P>=180 and Edison/dino at P>=360 are the common cases.
-- **Rarity/extra deck:** archetype collation and rarity mutually exclusive v1;
-  compose with extra-deck-at-end by selecting first, then moving extra-deck cards
-  last.
-- **Pool size:** `K`/floors scale with P. P=120 and P=140 are the typical 2-player
-  pools; the sweep covers 120/140/180/240/360/480; add P=60/720 in tests. The
-  warning covers the saturation/all-featured breakpoints.
-- **Tests:** pure `selectArchetypePool` with injectable RNG; support/distinct/
-  starvation; one-card/all-one/all-filler; P sweep; every mode; warning;
-  UI/session/payload.
-- **Rollout:** opt-in, web-first; Discord follow-up (`apiData.archetype` must be
-  passed); no persisted seed; no server re-derivation.
+  or all eligible archetypes are featured; recommends Light/off; a distinct
+  zero-archetype message. Start stays enabled. GOAT at Standard P>=180 and
+  Edison/dino at P>=360 are the common cases; 2-player P=120/140 do not trigger.
+- **Tests/verification:** 19 collation/draftCreator tests; full 146 unit tests;
+  svelte-check 0/0; Svelte autofixer; prettier/eslint; `pnpm build`;
+  `pnpm test:realtime` ALL PASS (locally seeded, no upstream scrape).
+- **Follow-ups:** Discord (`payloadCube` needs `apiData.archetype`); per-level
+  `Tabs` testids; Playwright screenshots if the new setup control shifts the
+  visual baseline. The E7 table-drift note is in `E7-FINDINGS.md`.
 
 **Future: physical pack collation.** The original dispersion/coherence layer —
 which cards go into which physical packs — remains future. It is still the bigger
