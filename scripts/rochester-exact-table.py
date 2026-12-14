@@ -1,5 +1,9 @@
 """Generate the exact Rochester offset table.
 
+LEGACY: superseded by `scripts/rochester-cpsat-table.py` on 2026-12-14. Retained
+for reference; the generated HiGHS table and run log are archived under
+`docs/galois/highs/`.
+
 For every admitted (seats, pack size, pick depth) shape, solve the fairness MIP
 (the same model as scripts/rochester-solver-benchmark.py) with the `highs`
 executable and emit the winning offsets as a TypeScript constant. Reflection is

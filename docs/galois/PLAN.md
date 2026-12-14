@@ -18,8 +18,39 @@ Fair order remains opt-in. Master already uses the locally generated exact table
 
 1. Partition the D pick times into aligned N-pick blocks and a possible partial block. Each pack must go to a different seat on each pick, with no repeated seat in any block for that pack. For D ≤ N, assign the first D distinct offsets directly, including zeros in the score totals for seats that miss a pack.
 2. Score only t = 0,…,D−1, using K−t and (K−t)². These weights measure remaining options in the physical pack. The discarded tail gets no picks or score. Minimize the worst within-pack linear gap first, then the squared gap. Keep top-one, top-two and rarity-sensitive curves as separate benchmark diagnostics.
-3. In the existing bundle MIP enumerate over D positions, compute bundle coefficients from K, and derive a safe radix from the new squared totals. Preserve the aligned-block constraints, deterministic options, integer rescoring and preference for reflection on ties. Generate cutoff entries for 1 ≤ D ≤ K within admitted seat/pack shapes and generator limits. Unsupported shapes use the first D reflected offsets. For a round beginning at seat offset r use (seat + r + offset[t]) mod N.
+3. Solve the offsets directly with CP-SAT (OR-Tools), not the old bundle MIP. `offset[t]` is an integer `0..N-1`; each aligned N-pick block is `AllDifferent`, with block/seat cardinality rows. Score per-seat totals with `K−t` and `(K−t)²`; the gaps are `max−min`. L2 and lag-1 precedence are tie-breaks after the two gaps. The gap stages must be OPTIMAL; tie stages may be FEASIBLE. Generate cutoff entries for 1 ≤ D ≤ K within admitted seat/pack shapes and generator limits. Unsupported shapes use the first D reflected offsets. For a round beginning at seat offset r use (seat + r + offset[t]) mod N. The old HiGHS generator is archived under `docs/galois/highs/` for reference.
 4. Pass opening size and planned depth explicitly to the scheduler. Index the offsets from zero at each round start. For zero-based round r, the number of completed picks per seat before it starts is r × q + min(r,m); remaining physical cards cannot tell the engine how many picks are authorized. Use the table in the shipped path; schedules are precomputed, never solved at runtime.
+
+### Solver (CP-SAT)
+
+`scripts/rochester-cpsat-table.py` is the active generator. It writes
+`src/lib/utils/rochester-exact-table.ts` and runs with `uv`:
+
+```bash
+uv run --with ortools==9.15.6755 --with tqdm python scripts/rochester-cpsat-table.py \
+    --out rochester-exact-table.ts --compare old.ts --hint old.ts --workers 4
+```
+
+The model is a direct offset assignment: every aligned block is a permutation,
+per-seat sums give the linear and squared gaps, L2 is the cyclic second moment of
+the linear sums, and lag-1 precedence counts non-zero `(offset[t]−offset[t+1]) mod N`
+classes. The objective is lexicographic: linear gap, squared gap, L2, full
+precedence, within-block precedence. The first two stages must prove OPTIMAL; the
+tie stages accept FEASIBLE and are fixed as upper bounds. `offset[0] = 0` breaks
+the global cyclic-shift symmetry. Shapes whose gap optimum only ties reflection
+are omitted, so `fairPackIndex` reflects them.
+
+With `--compare`, a shape keeps the previous table entry unless the new entry
+strictly improves the gap vector, or ties both gaps and strictly improves
+`(L2, full precedence, within-block)`. A solver failure keeps the old entry; a
+removed key is fatal. This makes the table swap monotone: no shape regresses.
+
+The 2026-12-14 run on `gamebox` (4 cores) solved all 2,730 attempted shapes in
+43 minutes: 1,657 emitted entries (1,640 retained + 17 newly solved, 0 removed),
+1,071 reflection-optimal, and 2 shapes (`3:29:28`, `3:30:29`) that failed the
+linear-gap certification and remain on the reflection fallback. It improved
+precedence on 1,026 retained shapes with no L2 regression, and corrected one
+HiGHS gap error: `4:22:22` moved from squared gap 12 to 4 at the same linear gap.
 
 ## Schedule persistence and draft state
 
@@ -35,4 +66,4 @@ Schedules are **precomputed**: the exact offsets are generated offline by the ta
 
 ## References
 
-- [Table generator](../../scripts/rochester-exact-table.py), [native benchmark](../../scripts/rochester-solver-benchmark.py) and [generated offsets](../../src/lib/utils/rochester-exact-table.ts).
+- [CP-SAT table generator](../../scripts/rochester-cpsat-table.py), [HiGHS archive](highs/README.md), [native benchmark](../../scripts/rochester-solver-benchmark.py) and [generated offsets](../../src/lib/utils/rochester-exact-table.ts).

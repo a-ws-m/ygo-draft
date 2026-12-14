@@ -4,8 +4,9 @@ Research plan for extending the Rochester "fair order" optimiser to card
 complementarities, using archetype as a proxy. This is a plan, not shipped
 behaviour: no runtime optimiser change lands until the experiments below justify
 it. The shipped optimiser is documented in [`../PLAN.md`](../PLAN.md); the
-fairness model lives in `src/lib/utils/rochester-order.ts` and the generator in
-`scripts/rochester-exact-table.py`.
+fairness model lives in `src/lib/utils/rochester-order.ts` and the active
+generator is `scripts/rochester-cpsat-table.py` (the HiGHS generator is archived
+under `docs/galois/highs/`).
 
 ## Status
 
@@ -22,10 +23,10 @@ fairness model lives in `src/lib/utils/rochester-order.ts` and the generator in
   breaking fairness. Collation is the bigger lever for combo outcomes; order is
   comparable to collation for worst-seat value. E7 did find a free static
   refinement (`precTier`: same gaps/L2 as exact, better lag-1 precedence) that
-  closes the *artificial* balanced-packs residual, so a narrow E4 is now a
+  closes the _artificial_ balanced-packs residual, so a narrow E4 is now a
   low-risk candidate — but no realised benefit on real deals is measurable yet.
 - This plan supersedes the "complementarity flips the ranking" narrative as a
-  *claim*: the effect is real but is mostly pack heterogeneity.
+  _claim_: the effect is real but is mostly pack heterogeneity.
 
 ## Two facts that anchor everything
 
@@ -94,12 +95,12 @@ worse than reflection" as a hard floor. Report `W` alongside every `F` result.
 
 ## What the order optimiser can and cannot do
 
-| Lever | Verdict |
-|---|---|
-| **Order objective** | Legitimate, but only as a **lexicographic tie-break** inside the additive-optimal set. Add two content-blind refinements: **L2 variance** `Σ_b (W_{i,b} − W_{j,b})²` (the statistically correct heterogeneity target, not max−min) and **precedence balance** (make the off-diagonal of `C_ij = Σ_ℓ w_ℓ A_ij^(ℓ)` uniform, so no seat systematically drafts behind another). Precedence is the max-entropy choice against unknown preference overlap and is the Thue–Morse note's key contribution. E7 tested this: `precTier` cuts full lag-1 imbalance 7→1 (D=14) and 4→2 (D=13) with identical `(lin, sq, L2)`; it closes the artificial balanced-packs residual but does not change the ordinary-deal ranking. |
-| **Collation** (which cards go in which physical pack) | Out of scope for the order optimiser today; a separate, opt-in feature (E6). It is the bigger lever — the existing sim shows collation effects on pair counts far exceed order effects — but it changes pack contents and has information-leak cost. |
-| **Robustness** | The only correct framing for a shipped table: not-worse across a stated family of content models, never a claimed optimum. |
-| **Nothing** | A live option. If order effects are within noise under a realistic value model, ship documentation and keep the table. |
+| Lever                                                 | Verdict                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Order objective**                                   | Legitimate, but only as a **lexicographic tie-break** inside the additive-optimal set. Add two content-blind refinements: **L2 variance** `Σ_b (W_{i,b} − W_{j,b})²` (the statistically correct heterogeneity target, not max−min) and **precedence balance** (make the off-diagonal of `C_ij = Σ_ℓ w_ℓ A_ij^(ℓ)` uniform, so no seat systematically drafts behind another). Precedence is the max-entropy choice against unknown preference overlap and is the Thue–Morse note's key contribution. E7 tested this: `precTier` cuts full lag-1 imbalance 7→1 (D=14) and 4→2 (D=13) with identical `(lin, sq, L2)`; it closes the artificial balanced-packs residual but does not change the ordinary-deal ranking. |
+| **Collation** (which cards go in which physical pack) | Out of scope for the order optimiser today; a separate, opt-in feature (E6). It is the bigger lever — the existing sim shows collation effects on pair counts far exceed order effects — but it changes pack contents and has information-leak cost.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **Robustness**                                        | The only correct framing for a shipped table: not-worse across a stated family of content models, never a claimed optimum.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| **Nothing**                                           | A live option. If order effects are within noise under a realistic value model, ship documentation and keep the table.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 Never: runtime content sensitivity (reading the deal), archetype-specific tables
 (overfitting by construction), or efficiency-motivated tweaks (double-dip
@@ -125,7 +126,7 @@ values yields the pack's `(t+1)`-th **order statistic**. Equalising `Σ f(t)`
 exposure therefore does not equalise order-statistic value across packs, and the
 static per-pack gap is not monotone in realised `meanWeak` (exact has linear gap 1
 vs snake's 12, yet a worse worst-seat outcome). Any content-blind order can only be
-fair *relative to an assumed value model*; the docs must state which model the
+fair _relative to an assumed value model_; the docs must state which model the
 table is fair for, and the order cannot be "unfair" in a model-free sense.
 
 ## Pack heterogeneity
@@ -221,7 +222,7 @@ squared `9/22`, L2 `2`, with full lag-1 precedence imbalance `1/1` (`D=14`) and
 `2/3` (`D=13`) versus `exact`'s `7/6` and `4/4`. `prec`/`precGap` cost gap units.
 
 - **Planted pairs**: same-pack completion is unchanged (0 at `k ≥ 2`, structural);
-  cross-pack completion *falls* at `k=2` from 0.5028 (`exact`) to 0.4283
+  cross-pack completion _falls_ at `k=2` from 0.5028 (`exact`) to 0.4283
   (`prec`/`precGap`) and 0.4190 (`precTier`). Precedence balance trades pair
   completion for worst-seat value.
 - **Ordinary deals**: all three sit at `exact`'s `meanWeak` (±0.012, CIs mostly
@@ -244,12 +245,13 @@ realised benefit on real deals is not measurable with the current proxy.
 E7 supplies the narrow case: `precTier` keeps the shipped `(linear, squared, L2)`
 tier and only improves lag-1 precedence. Extend the generator's lexicographic
 tuple `(linear, squared)` → `L2 variance` → `precedence balance` → prefer
-reflection on full ties, and re-solve for the full shape range with HiGHS
-(each entry must keep its current `(lin, sq, L2)` tier or strictly improve;
-precedence is a tie-break only). A full Williams design needs `N(N−1)` ordered
+reflection on full ties, and re-solve for the full shape range with CP-SAT (the
+2026-12-14 replacement; see `docs/galois/PLAN.md §Solver`). Each entry must keep
+its current `(lin, sq, L2)` tier or strictly improve; precedence is a tie-break
+only. A full Williams design needs `N(N−1)` ordered
 pairs and will not fit `D = 13/14` exactly, so the generator's tie-break is the
 practical version. Acceptance: the
-regenerated table beats *both* default and reflection on `meanWeak` with
+regenerated table beats _both_ default and reflection on `meanWeak` with
 Holm-corrected CIs across ≥3 cubes at strength 0 and ≥0 at strength 1, and never
 loses to reflection on any static diagnostic. Anything less → do not ship it.
 
@@ -262,13 +264,14 @@ keep the table and document the value model it is provably fair for, or (b) chan
 the objective to cross-pack compensation `Var(Σ_b Q_b W_{i,b})` under an explicit
 pack-quality model — no longer content-blind, and belonging with collation (E6).
 
-Solver execution: the build machine has 28 cores. The generator already fans
-shapes across `os.cpu_count()` and keeps each HiGHS solve single-threaded
-(`threads = 1`, `parallel = off`) because MIP parallelism does not help this
-model; keep that structure and raise the number of concurrent shape/candidate
-solves instead. Any new per-shape search (for example the precedence tie-break
-over the additive-optimal set) should shard candidate bundles across cores rather
-than add HiGHS threads.
+Solver execution (updated): the 2026-12-14 CP-SAT run used the 4-core
+`gamebox`, fanned shapes across 4 processes, and kept each CP-SAT solve
+single-worker with deterministic-time caps. It solved all 2,730 attempted shapes
+in 43 minutes: 1,657 entries (1,640 retained + 17 newly solved, 0 removed),
+1,026 precedence improvements with no L2 regression, one gap correction
+(`4:22:22`, squared 12 → 4), and two still unsolved (`3:29:28`, `3:30:29`). The
+old HiGHS structure and run log are retained under `docs/galois/highs/` for
+reference.
 
 ### E5 — External validity spot-check
 
