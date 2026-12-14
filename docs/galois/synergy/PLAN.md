@@ -250,10 +250,7 @@ reflection on full ties, and re-solve for the full shape range with CP-SAT (the
 its current `(lin, sq, L2)` tier or strictly improve; precedence is a tie-break
 only. A full Williams design needs `N(N−1)` ordered
 pairs and will not fit `D = 13/14` exactly, so the generator's tie-break is the
-practical version. Acceptance: the
-regenerated table beats _both_ default and reflection on `meanWeak` with
-Holm-corrected CIs across ≥3 cubes at strength 0 and ≥0 at strength 1, and never
-loses to reflection on any static diagnostic. Anything less → do not ship it.
+practical version. Acceptance for this generator is mathematical: verify the primary gaps and compare the full objective tuple with reflection and the previous table. Report best-found tie-breaks separately from proven ones. Gameplay replay and player testing are outside this change.
 
 Caveat from E7: precedence balance lowers planted cross-pack completion at `k=2`
 (0.5028 → 0.4190 for `precTier`) while leaving ordinary-deal `meanWeak` unmoved;

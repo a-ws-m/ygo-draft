@@ -29,9 +29,11 @@ Fair order remains opt-in. Master already uses the locally generated exact table
 ```bash
 uv run --with ortools==9.15.6755 --with tqdm python scripts/rochester-cpsat-table.py \
     --out src/lib/utils/rochester-exact-table.ts \
-    --compare docs/galois/highs/rochester-exact-table-highs.ts \
-    --hint docs/galois/highs/rochester-exact-table-highs.ts --workers 4
+    --compare src/lib/utils/rochester-exact-table.ts \
+    --hint src/lib/utils/rochester-exact-table.ts --workers 4
 ```
+
+For a fresh build with no archived files, use `uv run scripts/rochester-exact-table.py --out rochester-exact-table.ts`. Both entry points use the same pinned CP-SAT implementation. The default cohort attempts every N < D ≤ K up to the configured pack-size ceiling; no bundle-enumeration cutoff applies. Use `--max-length 10` for a smaller first run. The primary stages fix the first Latin block by symmetry, seed themselves with the better primary score from ordinary and cyclic reflection, and release the label restriction before optimizing secondary criteria. Search limits can leave shapes unresolved; consult the manifest. Identical offsets to an incremental build are not guaranteed.
 
 The model is a direct offset assignment: every aligned block is a permutation,
 per-seat sums give the linear and squared gaps, L2 is the cyclic second moment of
@@ -39,13 +41,9 @@ the linear sums, and lag-1 precedence counts non-zero `(offset[t]−offset[t+1])
 classes. The objective is lexicographic: linear gap, squared gap, L2, full
 precedence, within-block precedence. The first two stages must prove OPTIMAL; the
 tie stages accept FEASIBLE and are fixed as upper bounds. `offset[0] = 0` breaks
-the global cyclic-shift symmetry. Shapes whose gap optimum only ties reflection
-are omitted, so `fairPackIndex` reflects them.
+the global cyclic-shift symmetry. Reflection, the comparison baseline and solver witnesses are rescored on the full tuple. Reflection wins ties, followed by the baseline. Only strict improvements over reflection are stored. Primary-stage failure preserves the better available fallback. The sibling manifest records the table digest, solver version, selected source, objective tuple and status/value/lower bound for every attempted stage. Later bounds are conditional on earlier constraints. A feasible tie-break is a best-found result. Verify the table digest when consuming the manifest. Validation precedes atomic table replacement.
 
-With `--compare`, a shape keeps the previous table entry unless the new entry
-strictly improves the gap vector, or ties both gaps and strictly improves
-`(L2, full precedence, within-block)`. A solver failure keeps the old entry; a
-removed key is fatal. This makes the table swap monotone: no shape regresses.
+The [bounded candidate](cpsat/candidate.ts) and its [per-shape manifest](cpsat/candidate.manifest.json) compare against the shipped CP-SAT table at commit `ed2e26f`. The run covered 2,730 shapes using 12 processes, deterministic-time limits of 0.05 per stage and wall limits of 5 seconds per stage. Use the command above with a candidate output path and `--workers 12 --gap-det-time .05 --tie-det-time .05 --gap-wall-time 5 --tie-wall-time 5 --checkpoint-every 0` to repeat the search. Of 868 strict full-tuple improvements, all were on secondary criteria. The run certified both primary stages on 2,235 shapes and all five stages on 1,188. The remaining shapes retain the best eligible baseline or reflection when a primary stage is unresolved. The runtime uses this verified table. Run the publication regression tests with `uv run --with ortools==9.15.6755 --with tqdm python scripts/test-rochester-cpsat.py`.
 
 The 2026-12-14 run on `gamebox` (4 cores) solved all 2,730 attempted shapes in
 43 minutes: 1,657 emitted entries (1,640 retained + 17 newly solved, 0 removed),
