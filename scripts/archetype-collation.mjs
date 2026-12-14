@@ -327,13 +327,15 @@ function poolMetrics(pool, prep, result, P, m) {
 	const distinctSupportOk = featured.every(
 		(a) => distinctFor(a) >= Math.min(cardsBy.get(a) ?? 0, DISTINCT_MIN)
 	);
-	const trap = [...counts.entries()].filter(([, n]) => n === 1).length;
-	const distinctTrap = featured.filter(
-		(a) =>
-			(nBy.get(a) ?? 0) >= DISTINCT_MIN &&
-			(cardsBy.get(a) ?? 0) >= DISTINCT_MIN &&
-			distinctFor(a) < DISTINCT_MIN
-	).length;
+	const poolEligible = prep.eligible.filter((a) => (counts.get(a.archetype) ?? 0) > 0);
+	const starved = poolEligible.filter(
+		(a) => (counts.get(a.archetype) ?? 0) < Math.min(a.copies, m)
+	);
+	const distinctStarved = poolEligible.filter(
+		(a) => distinctFor(a.archetype) < Math.min(a.cards, DISTINCT_MIN)
+	);
+	const starvation = poolEligible.length ? starved.length / poolEligible.length : 0;
+	const distinctStarvation = poolEligible.length ? distinctStarved.length / poolEligible.length : 0;
 
 	const featuredCounts = featured.map((a) => counts.get(a) ?? 0);
 	const featuredCube = featured.map((a) => copyBy.get(a) ?? 0);
@@ -367,8 +369,8 @@ function poolMetrics(pool, prep, result, P, m) {
 		K: featured.length,
 		support: supportOk ? 1 : 0,
 		distinctSupport: distinctSupportOk ? 1 : 0,
-		trap,
-		distinctTrap,
+		starvation,
+		distinctStarvation,
 		tv,
 		topRatio,
 		commit: featured.length ? commitment / featured.length : 1,
@@ -410,9 +412,9 @@ function runOption(prep, P, option, level, seeds) {
 	if (drafts.some((d) => d.support !== 1)) throw new Error(`${option} violated the support floor`);
 	if (drafts.some((d) => d.distinctSupport !== 1))
 		throw new Error(`${option} violated the distinct-card floor`);
-	if (drafts.some((d) => d.trap !== 0)) throw new Error(`${option} produced a singleton trap`);
-	if (drafts.some((d) => d.distinctTrap !== 0))
-		throw new Error(`${option} produced a duplicate-only trap`);
+	if (drafts.some((d) => d.starvation !== 0)) throw new Error(`${option} left a starved archetype`);
+	if (drafts.some((d) => d.distinctStarvation !== 0))
+		throw new Error(`${option} left a distinct-starved archetype`);
 
 	let js = 0;
 	let churn = 0;
@@ -429,8 +431,8 @@ function runOption(prep, P, option, level, seeds) {
 		K: mean(drafts.map((d) => d.K)),
 		support: mean(drafts.map((d) => d.support)),
 		distinctSupport: mean(drafts.map((d) => d.distinctSupport)),
-		trap: mean(drafts.map((d) => d.trap)),
-		distinctTrap: mean(drafts.map((d) => d.distinctTrap)),
+		starvation: mean(drafts.map((d) => d.starvation)),
+		distinctStarvation: mean(drafts.map((d) => d.distinctStarvation)),
 		tv: mean(drafts.map((d) => d.tv)),
 		topRatio: mean(drafts.map((d) => d.topRatio)),
 		commit: mean(drafts.map((d) => d.commit)),
@@ -459,13 +461,13 @@ function main() {
 	console.log('');
 	console.log(
 		`Level: f=${level.f}, m=${level.m}, sigma=${level.sigma}, K_FACTOR=${K_FACTOR}. ` +
-			'`support`/`trap` are asserted construction guarantees; `TV`/`top ratio` are ' +
+			'`support`/`distinct support` are asserted guarantees; `starvation`/`distinct starvation` are realized under-support rates relative to the cube (0% here); `TV`/`top ratio` are ' +
 			'cube fidelity; `commit` is the share of featured archetypes with at least ' +
 			`min(copies, ${COMMIT_MIN}) cards; \`churn\` is 1 - mean Jaccard of featured sets; \`JS\` is mixture distance.`
 	);
 	console.log('');
 	console.log(
-		'| cube | P | option | tagged | K | support | distinct support | trap | distinct trap | TV | top ratio | commit | churn | dom rel | JS |'
+		'| cube | P | option | tagged | K | support | distinct support | starvation | distinct starve | TV | top ratio | commit | churn | dom rel | JS |'
 	);
 	console.log('|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
 
@@ -484,8 +486,8 @@ function main() {
 				const r = runOption(prep, P, option, level, seeds);
 				console.log(
 					`| ${name} | ${P} | ${option} | ${pct(r.taggedPct)} | ${r.K.toFixed(1)} | ` +
-						`${pct(r.support)} | ${pct(r.distinctSupport)} | ${pct(r.trap)} | ` +
-						`${pct(r.distinctTrap)} | ${r.tv.toFixed(3)} | ${r.topRatio.toFixed(3)} | ` +
+						`${pct(r.support)} | ${pct(r.distinctSupport)} | ${pct(r.starvation)} | ` +
+						`${pct(r.distinctStarvation)} | ${r.tv.toFixed(3)} | ${r.topRatio.toFixed(3)} | ` +
 						`${pct(r.commit)} | ${r.churn.toFixed(3)} | ${pct(r.dominantRel)} | ${r.js.toFixed(3)} |`
 				);
 			}

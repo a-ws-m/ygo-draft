@@ -21,8 +21,14 @@ further archetypes when the selected set cannot hold the budget. Above the
 support floors, shares are proportional to the featured cube sizes
 (`alpha=1`); there is no hard cap. Filler fills the remainder.
 
-Metrics: `support`/`distinct support` and `trap`/`distinct trap` are asserted
-construction guarantees; `TV` is total variation between pool and featured-cube
+Metrics: `support`/`distinct support` are asserted guarantees.
+`starvation`/`distinct starvation` are realized under-support rates: a
+pool-present eligible archetype is starved only if it has fewer than
+`min(cube copies, m)` copies (or fewer than `min(cube distinct, 3)` distinct
+cards), i.e. the cube could have supplied more and the pool withheld it. A
+one-card/one-distinct cube archetype is filler and is not counted; a 2-copy
+cube archetype with both copies in the pool is not starved, while one with only
+one copy is. `TV` is total variation between pool and featured-cube
 shares; `top ratio` is the cube's top archetype's pool share divided by its
 featured-cube share; `commit` includes copies and distinct cards; `churn` is
 1 - mean Jaccard of featured sets; `dom rel` is the share of drafts featuring
@@ -42,10 +48,10 @@ K_FACTOR=1 node scripts/archetype-collation.mjs <local D1 sqlite> 100
 
 ## Coverage baseline — Standard (`K_FACTOR=1`)
 
-Level: f=0.65, m=4, sigma=0.6, K_FACTOR=1. `support`/`trap` are asserted construction guarantees; `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
+Level: f=0.65, m=4, sigma=0.6, K_FACTOR=1. `support`/`distinct support` are asserted guarantees; `starvation`/`distinct starvation` are realized under-support rates relative to the cube (0% here); `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
 
-| cube |   P | option | tagged |   K | support | distinct support | trap | distinct trap |  TV | top ratio | commit | churn | dom rel |  JS |
-| ---- | --: | ------ | -----: | --: | ------: | ---------------: | ---: | ------------: | --: | --------: | -----: | ----: | ------: | --: |
+| cube |   P | option | tagged |   K | support | distinct support | starvation | distinct starve |  TV | top ratio | commit | churn | dom rel |  JS |
+| ---- | --: | ------ | -----: | --: | ------: | ---------------: | ---------: | --------------: | --: | --------: | -----: | ----: | ------: | --: |
 
 <!-- goat-cube: 31 eligible, 117 tagged copies, A_eff=23.9 -->
 
@@ -84,10 +90,10 @@ Level: f=0.65, m=4, sigma=0.6, K_FACTOR=1. `support`/`trap` are asserted constru
 
 ## Depth — Standard (`K_FACTOR=2`, default)
 
-Level: f=0.65, m=4, sigma=0.6, K_FACTOR=2. `support`/`trap` are asserted construction guarantees; `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
+Level: f=0.65, m=4, sigma=0.6, K_FACTOR=2. `support`/`distinct support` are asserted guarantees; `starvation`/`distinct starvation` are realized under-support rates relative to the cube (0% here); `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
 
-| cube |   P | option | tagged |   K | support | distinct support | trap | distinct trap |  TV | top ratio | commit | churn | dom rel |  JS |
-| ---- | --: | ------ | -----: | --: | ------: | ---------------: | ---: | ------------: | --: | --------: | -----: | ----: | ------: | --: |
+| cube |   P | option | tagged |   K | support | distinct support | starvation | distinct starve |  TV | top ratio | commit | churn | dom rel |  JS |
+| ---- | --: | ------ | -----: | --: | ------: | ---------------: | ---------: | --------------: | --: | --------: | -----: | ----: | ------: | --: |
 
 <!-- goat-cube: 31 eligible, 117 tagged copies, A_eff=23.9 -->
 
@@ -126,10 +132,10 @@ Level: f=0.65, m=4, sigma=0.6, K_FACTOR=2. `support`/`trap` are asserted constru
 
 ## Depth — Light (`K_FACTOR=2`)
 
-Level: f=0.5, m=3, sigma=0.4, K_FACTOR=2. `support`/`trap` are asserted construction guarantees; `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
+Level: f=0.5, m=3, sigma=0.4, K_FACTOR=2. `support`/`distinct support` are asserted guarantees; `starvation`/`distinct starvation` are realized under-support rates relative to the cube (0% here); `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
 
-| cube |   P | option | tagged |   K | support | distinct support | trap | distinct trap |  TV | top ratio | commit | churn | dom rel |  JS |
-| ---- | --: | ------ | -----: | --: | ------: | ---------------: | ---: | ------------: | --: | --------: | -----: | ----: | ------: | --: |
+| cube |   P | option | tagged |   K | support | distinct support | starvation | distinct starve |  TV | top ratio | commit | churn | dom rel |  JS |
+| ---- | --: | ------ | -----: | --: | ------: | ---------------: | ---------: | --------------: | --: | --------: | -----: | ----: | ------: | --: |
 
 <!-- goat-cube: 31 eligible, 117 tagged copies, A_eff=23.9 -->
 
@@ -168,10 +174,10 @@ Level: f=0.5, m=3, sigma=0.4, K_FACTOR=2. `support`/`trap` are asserted construc
 
 ## Depth — Heavy (`K_FACTOR=2`)
 
-Level: f=0.8, m=6, sigma=0.9, K_FACTOR=2. `support`/`trap` are asserted construction guarantees; `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
+Level: f=0.8, m=6, sigma=0.9, K_FACTOR=2. `support`/`distinct support` are asserted guarantees; `starvation`/`distinct starvation` are realized under-support rates relative to the cube (0% here); `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
 
-| cube |   P | option | tagged |   K | support | distinct support | trap | distinct trap |  TV | top ratio | commit | churn | dom rel |  JS |
-| ---- | --: | ------ | -----: | --: | ------: | ---------------: | ---: | ------------: | --: | --------: | -----: | ----: | ------: | --: |
+| cube |   P | option | tagged |   K | support | distinct support | starvation | distinct starve |  TV | top ratio | commit | churn | dom rel |  JS |
+| ---- | --: | ------ | -----: | --: | ------: | ---------------: | ---------: | --------------: | --: | --------: | -----: | ----: | ------: | --: |
 
 <!-- goat-cube: 31 eligible, 117 tagged copies, A_eff=23.9 -->
 
@@ -210,7 +216,7 @@ Level: f=0.8, m=6, sigma=0.9, K_FACTOR=2. `support`/`trap` are asserted construc
 
 ## Findings
 
-- **Construction guarantees hold.** `support = 100%`, `distinct support = 100%`, `trap = 0`, `distinct trap = 0` on every cube, level, and option. Distinct-first sampling gives each featured archetype as many different cards as the cube and budget allow; the commitment check requires copies _and_ distinct cards.
+- **Construction guarantees hold.** `support = 100%`, `distinct support = 100%`, `starvation = 0%`, `distinct starvation = 0%` on every cube, level, and option. Starvation is relative: a pool-present eligible archetype is starved only if it has fewer than `min(cube copies, m)` copies (or fewer than `min(cube distinct, 3)` distinct cards), i.e. the cube could have supplied more and the pool withheld it. A one-card/one-distinct cube archetype is filler and is not counted; a 2-copy cube archetype with both copies in the pool is not starved, while one with only one copy is. Distinct-first sampling gives each featured archetype as many different cards as the cube and budget allow; the commitment check requires copies _and_ distinct cards.
 - **Coverage vs depth.** At Standard P=180, Option 1 with `K=B/m` is too shallow: K 26–29, TV 0.21–0.30, top ratio 0.19–0.52, commitment 24–54%. With `K=B/(2m)` it is K=14, TV 0.07–0.11, top ratio 0.88–1.00, commitment 59–86%. Depth is the default; coverage remains available as `K_FACTOR=1` for comparison.
 - **Core set.** Always featuring the top `floor(K/3)` archetypes raises dominant reliability (both of the two largest featured) to **100%** on every cube/level. Without the core, the K=14 runs left the top pair at 69–81%. The supporting cast still churns.
 - **GOAT** has only 117 eligible copies. Standard/Heavy are saturated and all-in at P=180/360 (TV 0, JS 0); Light P=180 gives a real subset (K≈19.6, 50% tagged, JS 0.119), while P=360 is all-in. Document GOAT as the consistency-mode cube, not a bug.
