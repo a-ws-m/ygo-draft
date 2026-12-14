@@ -7,8 +7,13 @@
  * Plain Node ESM — imports the pure `cardsHash`/`cubeAggregates` from
  * `src/lib/server/cube-hash.ts` (no DB import there) so the stored `cards_hash`
  * matches what the app's duplicate check computes. Card ids + their
- * `api_data.misc_info[0].tcg_date` are read from **local** D1 with read-only
+ * `api_data.misc_info[0].tcg_date` are read from **local** D1 with
  * `wrangler d1 execute --json` queries (chunked to D1's 100-param cap).
+ *
+ * Ids absent from the local `cards` table are backfilled from YGOProDeck in ONE
+ * request (`backfillCards`, the same row shape the app stores) and inserted
+ * locally, so a cube CSV that references new ids seeds with real dates. A cube
+ * whose ids are all present makes no upstream request at all.
  *
  * Writes ONE idempotent SQL file (`INSERT … ON CONFLICT(id) DO UPDATE`) and
  * prints its path + the remote apply command. Applying it is left to the
@@ -77,6 +82,8 @@ const CUBES = [
 
 const D1_ID_CHUNK = 100; // D1 caps a statement at 100 bound params.
 const D1_STMT_CHUNK = 40000; // D1 caps a SQL statement at 100 KB; split the JSON blob well under that.
+const YGO_API = 'https://db.ygoprodeck.com/api/v7/cardinfo.php';
+const YGO_INSERT_CHUNK = 10; // rows per local insert statement (api_data JSON is bulky).
 
 /**
  * Parse a cube CSV to an ordered id list. The files are UTF-8 BOM'd with
@@ -117,12 +124,47 @@ function fetchTcgDates(ids) {
 	return dates;
 }
 
+/**
+ * Fetch missing cards from YGOProDeck in one request and insert them into local
+ * `cards` with the app's row shape (`src/routes/api/cards/+server.ts` stores the
+ * whole card object as `api_data`). Returns the ids still absent afterwards —
+ * an upstream failure or an unknown id leaves them out; the caller reports them
+ * and the cube seeds with NULL dates, as before.
+ */
+async function backfillCards(ids) {
+	const res = await fetch(`${YGO_API}?id=${ids.join(',')}&misc=yes`, {
+		signal: AbortSignal.timeout(15_000)
+	});
+	if (!res.ok) {
+		console.warn(`YGOProDeck ${res.status}; seeding without ${ids.join(', ')}`);
+		return ids;
+	}
+	const body = await res.json().catch(() => null);
+	const rows = Array.isArray(body?.data) ? body.data : [];
+	// No bisection: one request per run (the API asks to be hit sparingly). An
+	// unknown id in the batch fails it whole, reported as still-missing.
+	const got = new Set();
+	for (let i = 0; i < rows.length; i += YGO_INSERT_CHUNK) {
+		const values = rows
+			.slice(i, i + YGO_INSERT_CHUNK)
+			.map((c) => `(${c.id}, ${sqlStr(c.name)}, ${sqlStr(c.type)}, ${sqlStr(JSON.stringify(c))})`);
+		const stmt = `INSERT INTO cards (id, name, type, api_data) VALUES ${values.join(', ')} ON CONFLICT(id) DO NOTHING;`;
+		const r = spawnSync(
+			'pnpm',
+			['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--command', stmt],
+			{ encoding: 'utf8' }
+		);
+		if (r.status !== 0) throw new Error(`card insert failed: ${r.stderr || r.stdout}`);
+		for (const c of rows.slice(i, i + YGO_INSERT_CHUNK)) got.add(c.id);
+	}
+	return ids.filter((id) => !got.has(id));
+}
+
 const sqlStr = (v) =>
 	v === null || v === undefined ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`;
 const sqlNum = (v) => (v === null || v === undefined ? 'NULL' : String(v));
 
-async function buildRow(cube) {
-	const ids = parseCubeCsv(cube.filename);
+async function buildRow(cube, ids, dates) {
 	if (ids.length !== cube.cardCount)
 		throw new Error(`${cube.id}: parsed ${ids.length} ids, expected ${cube.cardCount}`);
 	if (ids.some((id) => !Number.isInteger(id) || id <= 0))
@@ -130,7 +172,6 @@ async function buildRow(cube) {
 
 	const cards = ids.map((card_id, index) => ({ card_id, index, custom_rarity: null }));
 	const hash = await cardsHash(cards);
-	const dates = fetchTcgDates([...new Set(ids)]);
 	const agg = cubeAggregates(cards, dates);
 	const missing = [...new Set(ids)].filter((id) => !dates.has(id));
 
@@ -168,8 +209,23 @@ function chunks(s, size) {
 }
 
 async function main() {
+	const parsed = CUBES.map((cube) => ({ cube, ids: parseCubeCsv(cube.filename) }));
+	const union = [...new Set(parsed.flatMap((p) => p.ids))];
+
+	const dates = fetchTcgDates(union);
+	const absent = union.filter((id) => !dates.has(id));
+	if (absent.length) {
+		// Backfill locally, then re-read dates so the new rows' tcg_date counts.
+		console.log(`cards: fetching ${absent.length} missing id(s) from YGOProDeck…`);
+		const failed = await backfillCards(absent);
+		if (failed.length) console.warn(`cards: still missing ${failed.join(', ')}`);
+		if (failed.length < absent.length) {
+			for (const [id, d] of fetchTcgDates(absent)) dates.set(id, d);
+		}
+	}
+
 	const rows = [];
-	for (const cube of CUBES) rows.push(await buildRow(cube));
+	for (const { cube, ids } of parsed) rows.push(await buildRow(cube, ids, dates));
 
 	const cols =
 		'id, name, description, author_id, author_name, visibility, status, ' +
