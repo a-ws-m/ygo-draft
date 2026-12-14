@@ -1,10 +1,16 @@
 // node scripts/rochester-synergy.mjs <cube.csv> <local D1 sqlite> [deal count]
+// env: SYNERGY_FN=pair|quad|threshold, BALANCED_PACKS=1, SEED_BASE=<int>
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import Papa from 'papaparse';
 import { fairOffsets } from '../src/lib/utils/rochester-order.ts';
 
 const [file, database, count = '2000'] = process.argv.slice(2);
+const synergyFn = process.env.SYNERGY_FN ?? 'pair';
+if (!['pair', 'quad', 'threshold'].includes(synergyFn))
+	throw Error(`SYNERGY_FN must be pair|quad|threshold, got ${synergyFn}`);
+const balancedPacks = process.env.BALANCED_PACKS === '1';
+const seedBase = Number(process.env.SEED_BASE ?? 0);
 const db = new DatabaseSync(database, { readOnly: true });
 const query = db.prepare('SELECT api_data FROM cards WHERE id=?');
 const groups = new Map();
@@ -31,6 +37,8 @@ const cards = Papa.parse(readFileSync(file, 'utf8'), { skipEmptyLines: true }).d
 	}
 );
 db.close();
+const tagged = cards.filter((c) => c.g).length;
+const groupCount = new Set(cards.filter((c) => c.g).map((c) => c.g)).size;
 const sigma = Math.sqrt(
 	cards.reduce((s, c) => s + c.v ** 2, 0) / cards.length -
 		(cards.reduce((s, c) => s + c.v, 0) / cards.length) ** 2
@@ -52,8 +60,16 @@ for (const name of ['default', 'exact', 'exact-remapped', 'reflected', 'cyclic-r
 		})
 	);
 }
+// bonus for a same-group pick: n = distinct ids of the group already held,
+// held = whether this exact card id is already held.
+function matchBonus(n, held, bonus) {
+	if (synergyFn === 'quad') return bonus * n; // C(n,2) marginal
+	if (synergyFn === 'threshold') return n === 1 ? bonus : 0; // completes the second card only
+	return n === 1 && !held ? bonus : 0; // pair: first distinct match only
+}
 function play(piles, rounds, bonus, look, rotation) {
 	const seen = Array.from({ length: 4 }, () => new Map()),
+		held = Array.from({ length: 4 }, () => new Map()),
 		scores = [0, 0, 0, 0];
 	let pairs = 0,
 		discardedTagged = 0;
@@ -62,8 +78,12 @@ function play(piles, rounds, bonus, look, rotation) {
 		for (const [t, offset] of order.entries())
 			for (let s = 0; s < 4; s++) {
 				const pack = packs[(s + offset + rotation) % 4],
-					tags = seen[s];
-				const gain = (c) => c.v + (c.g && tags.get(c.g) > 0 && tags.get(c.g) !== c.id ? bonus : 0);
+					tags = seen[s],
+					own = held[s];
+				const gain = (c) => {
+					const set = c.g ? own.get(c.g) : undefined;
+					return c.v + (c.g ? matchBonus(set?.size ?? 0, set?.has(c.id) ?? false, bonus) : 0);
+				};
 				let best = -Infinity,
 					index = 0;
 				for (let i = 0; i < pack.length; i++) {
@@ -74,10 +94,12 @@ function play(piles, rounds, bonus, look, rotation) {
 						for (const other of pack)
 							if (other !== c) {
 								let extra = gain(other);
-								if (c.g && c.g === other.g)
-									extra =
-										other.v +
-										((!tags.has(c.g) || tags.get(c.g) === c.id) && other.id !== c.id ? bonus : 0);
+								if (c.g && c.g === other.g) {
+									const set = own.get(c.g);
+									const n = (set?.size ?? 0) + (set?.has(c.id) ? 0 : 1);
+									const holdsOther = (set?.has(other.id) ?? false) || other.id === c.id;
+									extra = other.v + matchBonus(n, holdsOther, bonus);
+								}
 								next = Math.max(next, extra);
 							}
 						value += next;
@@ -96,6 +118,9 @@ function play(piles, rounds, bonus, look, rotation) {
 						pairs++;
 						tags.set(c.g, -1);
 					}
+					let set = own.get(c.g);
+					if (!set) own.set(c.g, (set = new Set()));
+					set.add(c.id);
 				}
 			}
 		discardedTagged += packs.flat().filter((c) => c.g).length;
@@ -114,27 +139,61 @@ function play(piles, rounds, bonus, look, rotation) {
 		...scores
 	];
 }
+// static diagnostics are rotation-invariant: rotation only relabels seats/packs
+const curves = {
+	linear: (m) => m,
+	squared: (m) => m * m,
+	concave: (m) => m / (m + 1),
+	top1: (m) => (m === 15 ? 1 : 0)
+};
 const diagnostics = Object.fromEntries(
 	Object.entries(schedules).map(([name, rounds]) => [
 		name,
 		rounds.map((order) => {
-			const totals = [1, 2].map((power) =>
+			const totals = (f) =>
 				[0, 1, 2, 3].map((seat) =>
-					order.reduce((sum, offset, t) => sum + (offset === seat ? (15 - t) ** power : 0), 0)
+					order.reduce((sum, offset, t) => sum + (offset === seat ? f(15 - t) : 0), 0)
+				);
+			const gap = (f) => {
+				const v = totals(f);
+				return Math.max(...v) - Math.min(...v);
+			};
+			const weights = [0, 1, 2, 3].map((seat) =>
+				[0, 1, 2, 3].map((b) =>
+					order.reduce((sum, offset, t) => sum + ((seat + offset) % 4 === b ? 15 - t : 0), 0)
 				)
 			);
+			let l2 = 0;
+			for (let i = 0; i < 4; i++)
+				for (let j = i + 1; j < 4; j++)
+					l2 = Math.max(
+						l2,
+						weights[i].reduce((s, w, b) => s + (w - weights[j][b]) ** 2, 0)
+					);
+			const prec = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+			for (let b = 0; b < order.length; b += 4) {
+				const block = order.slice(b, b + 4);
+				for (let k = 0; k + 1 < block.length; k++)
+					for (let p = 0; p < 4; p++) prec[(p - block[k] + 8) % 4][(p - block[k + 1] + 8) % 4]++;
+			}
+			const off = prec.flatMap((row, i) => row.filter((_, j) => i !== j));
 			for (let i = 0; i < order.length; i += 4)
 				if (new Set(order.slice(i, i + 4)).size !== order.slice(i, i + 4).length)
 					throw Error('Invalid Latin block');
 			return {
-				gaps: totals.map((v) => Math.max(...v) - Math.min(...v)),
+				gaps: [gap(curves.linear), gap(curves.squared)],
+				gapsConcave: gap(curves.concave),
+				gapsTop1: gap(curves.top1),
+				l2,
+				precedenceImbalance: Math.max(...off) - Math.min(...off),
 				repeats: order.filter((v, i) => i > 0 && v === order[i - 1]).length
 			};
 		})
 	])
 );
 const trials = new Map();
-for (let seed = 1; seed <= Number(count); seed++) {
+for (let i = 1; i <= Number(count); i++) {
+	const seed = seedBase * 1_000_000 + i;
 	let state = seed;
 	const random = () => hash(++state + Math.imul(seed, 1000003)) / 2 ** 32;
 	function shuffle(a) {
@@ -153,22 +212,31 @@ for (let seed = 1; seed <= Number(count); seed++) {
 	}
 	const clustered = draw.slice().sort((a, b) => a.g - b.g);
 	const packOrder = shuffle(Array.from({ length: 12 }, (_, i) => i));
+	// one seat<->pack rotation per deal, from the deal RNG rather than the seed integer
+	const rotation = Math.floor(random() * 4);
 	const scenarios = {
 		ordinary: draw,
 		permuted: shuffled,
 		clustered,
 		dispersed: Array.from({ length: 180 }, (_, i) => clustered[(i % 15) * 12 + Math.floor(i / 15)])
 	};
-	for (const [mode, cards] of Object.entries(scenarios)) {
+	for (const [mode, scenario] of Object.entries(scenarios)) {
+		// balanced pack values: copy first, the scenarios share card objects
+		const source = balancedPacks ? scenario.map((c) => ({ ...c })) : scenario;
 		const packs = Array.from({ length: 12 }, (_, p) =>
-			cards.slice(packOrder[p] * 15, packOrder[p] * 15 + 15)
+			source.slice(packOrder[p] * 15, packOrder[p] * 15 + 15)
 		);
+		if (balancedPacks)
+			for (const pack of packs) {
+				const values = shuffle(Array.from({ length: 15 }, (_, i) => (i + 1) / 15));
+				pack.forEach((c, i) => (c.v = values[i]));
+			}
 		for (const strength of mode === 'ordinary' ? [0, 0.5, 1, 2] : [1])
 			for (const look of [false, true])
 				for (const [name, rounds] of Object.entries(schedules)) {
 					const key = [mode, strength, Number(look), name].join(',');
 					if (!trials.has(key)) trials.set(key, []);
-					trials.get(key).push(play(packs, rounds, strength * sigma, look, seed % 4));
+					trials.get(key).push(play(packs, rounds, strength * sigma, look, rotation));
 				}
 	}
 }
@@ -178,19 +246,27 @@ function quantile(xs, p) {
 function mean(xs) {
 	return xs.reduce((a, b) => a + b, 0) / xs.length;
 }
-console.log(
+console.error(
 	JSON.stringify({
 		file,
 		cards: cards.length,
-		tagged: cards.filter((c) => c.g).length,
+		tagged,
+		taggedFraction: tagged / cards.length,
+		sEff: groupCount,
+		groups: groupCount,
 		missing,
 		rarities,
-		diagnostics,
-		deals: Number(count)
+		depths,
+		schedules: Object.keys(schedules),
+		deals: Number(count),
+		seedBase,
+		synergyFn,
+		balancedPacks,
+		diagnostics
 	})
 );
 console.log(
-	'mode,strength,lookahead,schedule,meanWeak,p05Weak,meanGap,p95Gap,meanTotal,meanPairs,meanSplitUncompleted,meanDiscardedTagged,seatMeanRange,pairedWeakVsExact,lo95,hi95,heldoutWeakDelta'
+	'mode,strength,lookahead,schedule,meanWeak,p05Weak,meanGap,p95Gap,meanTotal,meanPairs,meanSplitUncompleted,meanDiscardedTagged,seatMeanRange,pairedWeakVsExact,lo95,hi95,splitHalfWeakDelta'
 );
 for (const [key, rows] of trials) {
 	const baseline = trials.get(key.replace(/[^,]+$/, 'exact'));
