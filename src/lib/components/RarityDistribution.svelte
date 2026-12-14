@@ -21,6 +21,7 @@
 		ultraRareRate = $bindable(10),
 		packSize,
 		extraDeckAtEnd,
+		useArchetypeCollation = false,
 		validateOptions,
 		checkForCardsWithoutRarity
 	} = $props();
@@ -43,9 +44,14 @@
 		id="use-rarity-distribution"
 		bind:checked={useRarityDistribution}
 		onchange={checkForCardsWithoutRarity}
-		disabled={extraDeckAtEnd}
+		disabled={extraDeckAtEnd || useArchetypeCollation}
 		label="Use pack rarity distribution"
 	/>
+	{#if useArchetypeCollation}
+		<p class="mt-gutter-xs font-body text-label-sm text-on-surface-variant">
+			Archetype focus and pack rarity are mutually exclusive.
+		</p>
+	{/if}
 </div>
 
 <!-- Rarity Distribution Settings -->

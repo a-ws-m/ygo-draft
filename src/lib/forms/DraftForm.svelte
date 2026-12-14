@@ -9,6 +9,9 @@
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
 	import DraftMethodsModal from '#lib/components/DraftMethodsModal.svelte';
 	import RarityDistribution from '#lib/components/RarityDistribution.svelte';
+	import ArchetypeCollation from '#lib/components/ArchetypeCollation.svelte';
+	import { archetypeCollationStatus } from '#lib/utils/archetypeCollation.ts';
+	import type { ArchetypeCollationLevel } from '#lib/utils/archetypeCollation.ts';
 	import CardList from '#lib/components/CardList.svelte';
 	import RaritySelect from '#lib/components/RaritySelect.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -84,6 +87,9 @@
 	let fairRochesterOrder = $state(false);
 	let draftName = $state(''); // Optional label shown in the waiting room / results
 	let useRarityDistribution = $state(false); // New state for rarity distribution option
+	// Archetype focus applies to every draft method; rarity is its v1 alternative.
+	let useArchetypeCollation = $state(false);
+	let archetypeLevel = $state<ArchetypeCollationLevel>('standard');
 	let commonPerPack = $derived(draftMethod == 'asynchronous' ? 10 : 7);
 	let rarePerPack = $derived(draftMethod == 'asynchronous' ? 7 : 5);
 	let superRarePerPack = $state(2);
@@ -119,6 +125,18 @@
 		hasCustomRarities
 			? cardsWithoutCustomRarity
 			: cube.filter((card) => !card?.custom_rarity && !card?.apiData?.rarity)
+	);
+
+	// Non-blocking: a saturated cube still drafts, just without a featured subset.
+	const COLLATION_LEVEL_LABELS: Record<ArchetypeCollationLevel, string> = {
+		light: 'Light',
+		standard: 'Standard',
+		heavy: 'Heavy'
+	};
+	let archetypeStatus = $derived(
+		useArchetypeCollation && isCubeValid
+			? archetypeCollationStatus(cube, poolSize, archetypeLevel)
+			: null
 	);
 
 	// The modal renders a FROZEN snapshot taken when it opens, so fixing a card
@@ -339,6 +357,12 @@
 			return;
 		}
 
+		// The controls disable each other, so this only fires for restored settings.
+		if (useRarityDistribution && useArchetypeCollation) {
+			optionErrorMessage = 'Use either rarity distribution or archetype focus, not both.';
+			return;
+		}
+
 		// Then check other validations
 		if (!allowOverlap && poolSize > totalCards) {
 			optionErrorMessage = 'Pool size cannot exceed the total number of cards in the cube.';
@@ -514,7 +538,9 @@
 				// Announce the draft in the project's Discord #lfg channel
 				advertise,
 				// Balance early and late Rochester pack visits across seats
-				draftMethod === 'rochester' && fairRochesterOrder
+				draftMethod === 'rochester' && fairRochesterOrder,
+				// Archetype focus applies to every draft method
+				useArchetypeCollation ? archetypeLevel : null
 			);
 
 			// Store draft settings in sessionStorage for additional backup
@@ -566,6 +592,8 @@
 		picksPerPack?: number;
 		extraDeckAtEnd: boolean;
 		useRarityDistribution: boolean;
+		useArchetypeCollation: boolean;
+		archetypeLevel?: ArchetypeCollationLevel;
 		allowOverlap?: boolean;
 		showAllDecks: boolean;
 		fairRochesterOrder?: boolean;
@@ -586,6 +614,8 @@
 	const DRAFT_METHODS = ['rochester', 'winston', 'grid', 'asynchronous'];
 	const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 	const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
+	const isCollationLevel = (v: unknown): v is ArchetypeCollationLevel =>
+		v === 'light' || v === 'standard' || v === 'heavy';
 
 	function saveDraftSettings() {
 		const settings: DraftSettings = {
@@ -601,6 +631,8 @@
 			picksPerPack: draftMethod === 'asynchronous' ? picksPerPack : undefined,
 			extraDeckAtEnd,
 			useRarityDistribution,
+			useArchetypeCollation,
+			archetypeLevel,
 			allowOverlap: draftMethod === 'asynchronous' ? allowOverlap : undefined,
 			showAllDecks,
 			fairRochesterOrder: draftMethod === 'rochester' ? fairRochesterOrder : undefined,
@@ -651,6 +683,8 @@
 		if (isNum(s.picksPerPack)) picksPerPack = s.picksPerPack;
 		if (isBool(s.extraDeckAtEnd)) extraDeckAtEnd = s.extraDeckAtEnd;
 		if (isBool(s.useRarityDistribution)) useRarityDistribution = s.useRarityDistribution;
+		if (isBool(s.useArchetypeCollation)) useArchetypeCollation = s.useArchetypeCollation;
+		if (isCollationLevel(s.archetypeLevel)) archetypeLevel = s.archetypeLevel;
 		if (isBool(s.allowOverlap)) allowOverlap = s.allowOverlap;
 		if (isBool(s.showAllDecks)) showAllDecks = s.showAllDecks;
 		if (isBool(s.fairRochesterOrder)) fairRochesterOrder = s.fairRochesterOrder;
@@ -669,6 +703,9 @@
 			if (isNum(r.superRareRate)) superRareRate = r.superRareRate;
 			if (isNum(r.ultraRareRate)) ultraRareRate = r.ultraRareRate;
 		}
+
+		// Restored options can conflict (e.g. rarity + archetype focus); surface it.
+		validateOptions();
 	}
 
 	onMount(restoreDraftSettings);
@@ -1003,6 +1040,7 @@
 			bind:ultraRareRate
 			{packSize}
 			{extraDeckAtEnd}
+			{useArchetypeCollation}
 			{validateOptions}
 			{checkForCardsWithoutRarity}
 		/>
@@ -1116,10 +1154,20 @@
 			bind:ultraRareRate
 			{packSize}
 			{extraDeckAtEnd}
+			{useArchetypeCollation}
 			{validateOptions}
 			{checkForCardsWithoutRarity}
 		/>
 	{/if}
+
+	<!-- Archetype focus applies to every draft method. It composes with
+	     "extra deck at end" (selection first, extra deck last) but not with
+	     rarity distribution in v1. -->
+	<ArchetypeCollation
+		bind:useArchetypeCollation
+		bind:archetypeLevel
+		disabled={useRarityDistribution}
+	/>
 
 	<!-- Extra Deck at End Option -->
 	<Checkbox
@@ -1226,6 +1274,36 @@
 				<p>Custom rarities will be used for card distribution in Rochester draft.</p>
 			</Alert>
 		{/if}
+	{/if}
+
+	<!-- Archetype focus on a small cube: not blocking, it just features
+	     everything, so it sits with the warnings and leaves Start enabled. -->
+	{#if archetypeStatus && (archetypeStatus.saturated || archetypeStatus.allFeatured)}
+		<Alert
+			variant="warning"
+			title={archetypeStatus.eligibleArchetypes === 0
+				? 'Archetype focus has nothing to feature'
+				: 'Archetype focus has little to choose from'}
+		>
+			{#if archetypeStatus.eligibleArchetypes === 0}
+				<p>
+					This cube has no archetypes with at least two different cards, so Archetype focus will not
+					change the pool. Turn it off.
+				</p>
+			{:else}
+				<p>
+					This cube has few enough archetype cards that {COLLATION_LEVEL_LABELS[archetypeLevel]} will
+					feature every archetype rather than a subset. Choose Light for more variety, or turn Archetype
+					focus off.
+				</p>
+				<p>
+					{archetypeStatus.eligibleCopies} archetype
+					{archetypeStatus.eligibleCopies === 1 ? 'card' : 'cards'} across
+					{archetypeStatus.eligibleArchetypes}
+					{archetypeStatus.eligibleArchetypes === 1 ? 'archetype' : 'archetypes'}.
+				</p>
+			{/if}
+		</Alert>
 	{/if}
 
 	<!-- Submit Button. Auth is required only for the action. -->
