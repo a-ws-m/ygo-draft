@@ -35,6 +35,8 @@ uv run --with ortools==9.15.6755 --with tqdm python scripts/rochester-cpsat-tabl
 
 For a fresh build with no archived files, use `uv run scripts/rochester-exact-table.py --out rochester-exact-table.ts`. Both entry points use the same pinned CP-SAT implementation. The default cohort attempts every N < D ≤ K up to the configured pack-size ceiling; no bundle-enumeration cutoff applies. Use `--max-length 10` for a smaller first run. The primary stages fix the first Latin block by symmetry, seed themselves with the better primary score from ordinary and cyclic reflection, and release the label restriction before optimizing secondary criteria. Search limits can leave shapes unresolved; consult the manifest. Identical offsets to an incremental build are not guaranteed.
 
+Use `--resume-manifest` with `--compare` to continue a compatible run: the generator verifies the table digest, rescores the witness, and reuses only the consecutive OPTIMAL stages whose values and bounds match. It skips fully proven shapes. Use `--reachable-only` to restrict a new output to legal deck targets, and optionally `--include-short-depths` to investigate tie-breaks for D ≤ N. Short depths have analytically fixed primary gaps; the runtime policy for these shapes remains identity unless promoted separately.
+
 The model is a direct offset assignment: every aligned block is a permutation,
 per-seat sums give the linear and squared gaps, L2 is the cyclic second moment of
 the linear sums, and lag-1 precedence counts non-zero `(offset[t]−offset[t+1]) mod N`

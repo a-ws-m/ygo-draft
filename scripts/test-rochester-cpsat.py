@@ -34,7 +34,7 @@ class PublicationTests(unittest.TestCase):
             self.assertTrue(all(s['status'] == 'OPTIMAL' for s in row['stages'].values()))
 
     def test_cold_search_matches_unrestricted_enumeration(self):
-        for n,k,d in [(3,8,5),(4,7,6),(3,9,7)]:
+        for n,k,d in [(3,8,5),(4,7,6),(3,9,7),(4,8,3),(4,8,4),(4,8,1)]:
             with self.subTest(shape=(n,k,d)):
                 blocks = [list(permutations(range(n), min(n,d-t))) for t in range(0,d,n)]
                 expected = min(gen['objective'](sum(parts, ()), n, k) for parts in product(*blocks))

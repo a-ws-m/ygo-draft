@@ -119,8 +119,8 @@ def solve_shape(shape, hint=None, gap_det=GAP_DET_TIME, tie_det=TIE_DET_TIME,
     inherited, prefix = resume or (None, {})
     if len(prefix) == len(STAGES):
         return shape, inherited, scores(inherited, n, K), 'reused', prefix
-    if D <= n:
-        return shape, None, None, 'identity', {}
+    if not (2 <= n and 1 <= D <= K):
+        raise ValueError(f'invalid shape: {shape}')
     model = cp_model.CpModel()
     o = [model.NewIntVar(0, n - 1, f'o{t}') for t in range(D)]
     for start in range(0, D, n):
@@ -162,7 +162,7 @@ def solve_shape(shape, hint=None, gap_det=GAP_DET_TIME, tie_det=TIE_DET_TIME,
     # Relabelling offsets leaves both primary gaps invariant. During their
     # certification only, search one representative per permutation orbit.
     canonical = model.NewBoolVar('canonical_first_block')
-    for t in range(n):
+    for t in range(min(n,D)):
         model.Add(o[t] == t).OnlyEnforceIf(canonical)
     model.AddAssumption(canonical)
     ref = reflected(D, n)
@@ -206,9 +206,11 @@ def solve_shape(shape, hint=None, gap_det=GAP_DET_TIME, tie_det=TIE_DET_TIME,
             power = 1 if name == 'L' else 2
             value = scores(best,n,K)[power-1]
             bound = int(sum(w**power for w in wl) % n != 0)
+            if D <= n:
+                bound = value  # all valid assignments permute the same distinct pick weights
             if value == bound:
                 model.Add(objective == value)
-                stages[name] = dict(status='OPTIMAL', value=value, bound=bound, proof='integer lower bound')
+                stages[name] = dict(status='OPTIMAL', value=value, bound=bound, proof='distinct picks' if D <= n else 'integer lower bound')
                 return 'OPTIMAL', value
         model.ClearHints()
         if best is not None:
@@ -416,6 +418,17 @@ def resume_prefixes(table, manifest_path, baseline):
     return resumes
 
 
+def reachable_depths(n, k):
+    """Depths requested by legal 8+ card decks and a 24..15000 card cube pool."""
+    depths = set()
+    for target in range(8, k * (15000 // (k*n)) + 1):
+        rounds = (target + k - 1) // k
+        if n*k*rounds >= 24:
+            depths.add(target // rounds)
+            depths.add((target + rounds - 1) // rounds)
+    return depths
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', type=Path, default=Path('rochester-exact-table.ts'))
@@ -430,6 +443,10 @@ def main():
     ap.add_argument('--checkpoint-every', type=int, default=200)
     ap.add_argument('--shapes', default=None, help='comma-separated n:K:D for a quick test')
     ap.add_argument('--max-length', type=int, default=MAX_LENGTH)
+    ap.add_argument('--reachable-only', action='store_true',
+                    help='restrict a fresh research cohort to depths produced by legal deck targets')
+    ap.add_argument('--include-short-depths', action='store_true',
+                    help='also optimize secondary objectives for D <= N (research cohort)')
     args = ap.parse_args()
 
     if args.shapes:
@@ -438,8 +455,9 @@ def main():
         shapes = [
             (n, K, D)
             for n in SEATS
-            for K in range(n + 1, args.max_length + 1)
-            for D in range(n + 1, K + 1)
+            for K in range(n if args.include_short_depths else n+1, args.max_length + 1)
+            for D in (sorted(reachable_depths(n,K)) if args.reachable_only else range(1,K+1))
+            if args.include_short_depths or D > n
         ]
     shapes.sort(key=lambda s: (-s[0], -s[2], -s[1]))  # hardest first
 
