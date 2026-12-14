@@ -958,15 +958,15 @@
 						<div class="gap-gutter-sm flex flex-col">
 							<h4 class="font-body text-title-md text-on-surface">Fair Rochester order</h4>
 							<p class={mutedClass}>
-								Picking stays simultaneous; this only changes the order you see packs in. Over
-								{numberOfPlayers} picks you visit every pack once, then the next block runs those visits
-								in reverse, so a pack you saw early you see late. The pack you open with also changes
-								each round, so no seat always gets the first pick from the same pack.
+								Picking stays simultaneous; this only changes the order you see packs in. Over a
+								block of {numberOfPlayers} picks you visit every pack once, and the order is chosen so
+								the early and late visits to each pack are shared out evenly across seats. No seat is
+								consistently first or last, and the pack you open with changes each round.
 							</p>
 							<p class={mutedClass}>
-								With four packs your visits go A, B, C, D, then D, C, B, A. If the pool doesn’t
-								divide evenly, the last round’s packs are short and a pack can run out before
-								everyone has seen it.
+								With four packs your visits go A, B, C, D, then D, C, B, A. An uncommon pack size
+								falls back to that plain reversed rotation. If the pool doesn’t divide evenly, the
+								last round’s packs are short and a pack can run out before everyone has seen it.
 							</p>
 							<p class={mutedClass}>
 								Inspired by Cooper and Dutle’s two-player analysis in

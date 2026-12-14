@@ -113,11 +113,11 @@ export const guides: Guide[] = [
 			{ kind: 'h2', text: 'Optional fair Rochester order' },
 			{
 				kind: 'p',
-				text: 'Select “Fair Rochester order” in draft setup to pair early and late visits to each pack. Everyone still picks one card at the same time. Over one block you visit every pack once, and the next block runs those visits in reverse, so a pack you saw early you see late. With four players and packs A through D, your visits go A, B, C, D, then D, C, B, A. You see D twice in a row because the order reverses once everyone has visited every pack once.'
+				text: 'Select “Fair Rochester order” in draft setup to balance who sees each pack first. Everyone still picks one card at the same time. Over a block of picks you visit every pack once, and the order is chosen so the early and late visits to each pack are shared out evenly across seats, so no seat is consistently first or last. With four players and packs A through D, your visits start A, B, C, D, then D, C, B, A.'
 			},
 			{
 				kind: 'p',
-				text: 'Your opening pack shifts each round, so the same seat does not always open the same pack. If you draft 40 cards from 15-card packs, the rounds contain 15, 15, and 10 picks per player. The final round ends after the tenth pick, even if that leaves the last set of visits incomplete. Leave the checkbox off for the usual adjacent-player rotation.'
+				text: 'Your opening pack shifts each round, so the same seat does not always open the same pack. If you draft 40 cards from 15-card packs, the rounds contain 15, 15, and 10 picks per player. The final round ends after the tenth pick, even if that leaves the last set of visits incomplete. An uncommon pack size falls back to the plain reversed rotation, and leaving the checkbox off keeps the usual adjacent-player rotation.'
 			},
 			{ kind: 'h2', text: 'Strategy tips' },
 			{

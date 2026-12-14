@@ -6,8 +6,8 @@ import { fairPackIndex } from '../src/lib/utils/rochester-order.ts';
 
 const ROUND_SIZES = [15, 15, 10];
 
-function packIndex(seat, players, round, pick, fair) {
-	if (fair) return fairPackIndex(seat, players, round, pick);
+function packIndex(seat, players, round, pick, size, fair) {
+	if (fair) return fairPackIndex(seat, players, round, pick, size);
 	const direction = round % 2 === 0 ? 1 : -1;
 	return (((seat + direction * pick) % players) + players) % players;
 }
@@ -31,7 +31,7 @@ function simulate(players, roundSizes, fair) {
 		const squared = Array.from({ length: players }, () => Array(players).fill(0));
 		for (let pick = 0; pick < size; pick++) {
 			for (let seat = 0; seat < players; seat++) {
-				const pack = packIndex(seat, players, round, pick, fair);
+				const pack = packIndex(seat, players, round, pick, size, fair);
 				linear[pack][seat] += valueAt(pick, size, false);
 				squared[pack][seat] += valueAt(pick, size, true);
 			}

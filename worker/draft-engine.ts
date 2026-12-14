@@ -398,8 +398,17 @@ function rotatePacksAndAdvanceRound(s: DraftState): DraftEvent[] {
 	}
 	if (s.fairRochesterOrder) {
 		const pick = s.draftedDecks[0].length - s.currentRound * s.packSize;
+		// The round's pack size. Every pack in a round holds the same count, so the
+		// current length plus the picks made this round is what the round started with.
+		const roundLength = (s.rounds[s.currentRound]?.[0]?.length ?? 0) + pick;
 		for (let i = 0; i < s.numberOfPlayers; i++) {
-			s.currentPackIndex[i] = fairPackIndex(i, s.numberOfPlayers, s.currentRound, pick);
+			s.currentPackIndex[i] = fairPackIndex(
+				i,
+				s.numberOfPlayers,
+				s.currentRound,
+				pick,
+				roundLength
+			);
 		}
 	} else if (allPacksEmpty) {
 		for (let i = 0; i < s.numberOfPlayers; i++) s.currentPackIndex[i] = i;
