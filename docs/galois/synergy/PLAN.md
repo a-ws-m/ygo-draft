@@ -11,12 +11,15 @@ fairness model lives in `src/lib/utils/rochester-order.ts` and the generator in
 
 - Shipped: precomputed exact `(N, K, D)` offset table, minimax within-pack
   linear gap then squared gap, reflection fallback.
-- Explored but uncommitted before this plan: `scripts/rochester-synergy.mjs`
-  (Monte-Carlo over archetype-bonus value models), `scripts/rochester-planted-pair.py`
-  (exact planted-pair enumeration), and per-cube result CSVs in this directory.
+- Research tooling (committed): `scripts/rochester-synergy.mjs` (Monte-Carlo over
+  archetype-bonus value models) and `scripts/rochester-planted-pair.py` (exact
+  planted-pair enumeration), with per-cube result CSVs in this directory.
+- **E0 and E1 are complete** (see [`E1-FINDINGS.md`](./E1-FINDINGS.md)). The
+  strength-0 default-over-exact delta is pack-level value heterogeneity, not
+  complementarity; complementarity is the smaller strength-1 residual that
+  survives balanced packs. No runtime optimiser change was made.
 - This plan supersedes the "complementarity flips the ranking" narrative as a
-  *claim*: that effect is a real observation but not yet attributable to
-  complementarity.
+  *claim*: the effect is real but is mostly pack heterogeneity.
 
 ## Two facts that anchor everything
 
@@ -50,19 +53,20 @@ four cubes. But that is **not yet a synergy result**:
 - The two independent simulations disagree on the sign of the cyclic-vs-balanced
   disparity, i.e. the ranking is **content-model dependent**.
 
-**Correction (verified by re-running).** The earlier suspicion that the CSVs are
-stale because strength-0 lookahead rows are bit-identical is wrong. Re-running
-the current script reproduces the identical rows at 300 deals. With additive
-value and a double-dip, lookahead can only swap the order of the top two cards
-from the same pack for the same seat: the removed set, the seat's two-pick total,
-and all later packs are unchanged. Identical look rows at strength 0 are a genuine
-property, not a stale artifact. E0 keeps the remaining real fixes; it does not
-need to "regenerate because stale".
-
-The genuine E0 concerns are: `rotation = seed % 4` couples the seat↔pack mapping
-to the deal RNG (`rochester-synergy.mjs:171`); the JSON header omits the tagged
-fraction and effective archetype count that E3 needs; and `heldoutWeakDelta` is a
-split-half of the same trials, not a holdout.
+**E0/E1 result (done; see [`E1-FINDINGS.md`](./E1-FINDINGS.md)).** The strength-0
+delta is **entirely pack-level value heterogeneity**, established structurally
+rather than statistically. With every pack given the same value multiset
+(`BALANCED_PACKS=1`), every schedule ties exactly at strength 0: `delta = 0.0000`,
+`meanGap = 0.0000` in all 12 rows, because a greedy pick at tick `t` is that pack's
+`(t+1)`-th largest value and equal multisets make that constant across packs. The
+delta persists under `SEED_BASE=1`, so it is not a seed artifact. Drawing rotation
+per deal is a pure seat relabel and changes no paired delta (h2 is not a
+mechanism); the earlier "stale CSV" suspicion is fully retired. At strength 1 the
+delta survives balanced packs but shrinks (goat 0.128→0.053, edison 0.115→0.077);
+that residual is the complementarity channel, and `quad` synergy roughly doubles
+it on edison (the only duplicate-id cube). All static diagnostics (linear,
+squared, concave, L2, precedence) rank `exact` above `default`, while realised
+`meanWeak` ranks `default` above `exact` on every cube and strength.
 
 ## What "fairest" means under complementarity
 
@@ -109,6 +113,15 @@ values and roughly right for the heavy-tailed real cubes where bombs dominate.
 Keep (linear, squared) as primary/secondary for heavy-tailed real values, but add
 the alternative curves to scoring so the mismatch is visible.
 
+E1 exposes the deeper issue: the shipped objective models pick `t` as a fixed
+fraction `f(t)` of pack quality, while greedy drafting with heterogeneous card
+values yields the pack's `(t+1)`-th **order statistic**. Equalising `Σ f(t)`
+exposure therefore does not equalise order-statistic value across packs, and the
+static per-pack gap is not monotone in realised `meanWeak` (exact has linear gap 1
+vs snake's 12, yet a worse worst-seat outcome). Any content-blind order can only be
+fair *relative to an assumed value model*; the docs must state which model the
+table is fair for, and the order cannot be "unfair" in a model-free sense.
+
 ## Pack heterogeneity
 
 The current objective is already the heterogeneity equaliser (per-pack `W` spread
@@ -129,38 +142,34 @@ on it alone would be backwards.
 Experiments are ordered; later ones only run if earlier ones leave the question
 open. Each names its falsifier. Pre-register the primary metric (see below).
 
-### E0 — Harness hygiene (blocking, small)
+### E0 — Harness hygiene (done)
 
-Fix `rotation` to draw from the per-deal RNG instead of `seed % 4`; record tagged
-fraction and effective archetype count `S_eff` in the JSON header; rename
-`heldoutWeakDelta` to `splitHalfWeakDelta`; regenerate the four cube CSVs.
-Falsifier: does the strength-0 and strength-1 ranking change once seat↔pack is no
-longer coupled to the deal seed? If it does, every prior paired delta is suspect.
+Rotation now draws from the per-deal RNG, tagged fraction and `S_eff` are recorded
+in a stderr JSON header (stdout is pure CSV), `heldoutWeakDelta` is renamed
+`splitHalfWeakDelta`, and the four cube CSVs are regenerated. Outcome: rotation is
+a pure seat relabel, so all paired deltas are unchanged; the fix is hygiene, not a
+mechanism.
 
-### E1 — Explain the strength-0 delta (blocking for any synergy claim)
+### E1 — Explain the strength-0 delta (done)
 
-The +0.124 default-over-exact weak-seat delta at strength 0 has no channel under
-the variance model. Test three hypotheses:
-
-- **h1 curve mismatch** — score the static diagnostics under concave `m/(m+1)`
-  and heavy-tailed curves; does a sim-free static score reproduce the sign?
-- **h2 seed coupling** — the E0 rotation fix, across ≥10 seed bases, paired.
-- **h3 greedy dynamics** — rerun with deterministic order-statistic values (zero
-  sampling noise) and with `C(n,2)` / threshold synergy functions.
-
-Acceptance: one mechanism reproduces the sign across ≥3 value distributions. If
-h1 explains both strength 0 and strength 1, the "complementarity flips the
-ranking" claim collapses into a fixable f-curve mismatch.
+Three hypotheses were tested: h1 curve mismatch (static curves vs realised sign),
+h2 seed coupling (per-deal rotation + `SEED_BASE=1`), h3 greedy dynamics
+(`BALANCED_PACKS`, `SYNERGY_FN`). Outcome: the strength-0 delta is the
+pack-heterogeneity channel; h1 and h2 are refuted; the complementarity channel is
+the strength-1 residual that survives balanced packs. Details in
+[`E1-FINDINGS.md`](./E1-FINDINGS.md).
 
 ### E2 — Planted ground truth at the real shape (model-free falsifier)
 
 Extend `rochester-planted-pair.py` to 4 seats, `K = 15`, `D ∈ {13, 14}`, with
 adversarial placements: same-pack adjacent, same-pack far, cross-pack
-adjacent-tick, cross-round. Planted pairs make the optimal drafter computable, so
-no greedy proxy is needed. Sweep the suit/archetype regimes `S ∈ {2, 4, 8, 16}`
-and density `K/S`. Metrics: per-seat completion probability, split rate,
-min-seat completion, discarded components. Schedules: default, reflection, exact,
-a no-double-dip variant, a Williams-style candidate.
+adjacent-tick, cross-round. Run with equal pack value multisets (the E1
+`BALANCED_PACKS` construction) so pack heterogeneity cannot masquerade as a
+complementarity effect. Planted pairs make the optimal drafter computable, so no
+greedy proxy is needed. Sweep the suit/archetype regimes `S ∈ {2, 4, 8, 16}` and
+density `K/S`. Metrics: per-seat completion probability, split rate, min-seat
+completion, discarded components. Schedules: default, reflection, exact, a
+no-double-dip variant, a Williams-style candidate.
 
 ### E3 — Cube cross-section and order-vs-collation decomposition
 
@@ -182,6 +191,13 @@ practical version of the trend-free Williams idea; a full Williams design needs
 regenerated table beats *both* default and reflection on `meanWeak` with
 Holm-corrected CIs across ≥3 cubes at strength 0 and ≥0 at strength 1, and never
 loses to reflection on any static diagnostic. Anything less → do not ship it.
+
+If E1's finding holds, re-solving inside the *within-pack positional* objective may
+be futile: that objective is not monotone in realised `meanWeak`. The honest
+alternatives are (a) keep the table and document the value model it is provably
+fair for, or (b) change the objective to minimise cross-pack compensation
+dispersion `Var(Σ_b Q_b W_{i,b})` under an explicit pack-quality model — which is
+no longer content-blind and belongs with collation (E6), not the order table.
 
 Solver execution: the build machine has 28 cores. The generator already fans
 shapes across `os.cpu_count()` and keeps each HiGHS solve single-threaded
