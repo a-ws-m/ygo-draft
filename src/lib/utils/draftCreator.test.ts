@@ -12,6 +12,24 @@ const card = (id: number, type = 'Effect Monster', quantity = 1) => ({
 /** `n` distinct main-deck cards. */
 const mainDeck = (n: number) => Array.from({ length: n }, (_, i) => card(i + 1));
 
+/** One cube row with an archetype; `quantity` copies of `id`. */
+const archetypeCard = (id: number, archetype: string, quantity = 1, type = 'Effect Monster') => ({
+	id,
+	quantity,
+	apiData: { type, archetype }
+});
+
+/** Deterministic seeded RNG for the collation tests. */
+function mulberry32(seed: number): () => number {
+	let a = seed >>> 0;
+	return () => {
+		a = (a + 0x6d2b79f5) | 0;
+		let t = Math.imul(a ^ (a >>> 15), 1 | a);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
 const asc = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 describe('buildDraftPayload', () => {
@@ -173,5 +191,82 @@ describe('buildDraftPayload', () => {
 			expect(count('Rare')).toBe(distribution.rarePerPack);
 			expect(count('Super Rare')).toBe(distribution.superRarePerPack);
 		}
+	});
+
+	it('collates by archetype: exactly pool_size, ids and custom_rarity preserved, extra deck last', () => {
+		// alpha: 8 copies over 2 distinct; beta: 6 over 2; three filler, one of them Fusion.
+		const cube = [
+			{ ...archetypeCard(101, 'alpha', 4), custom_rarity: 'Ultra Rare' },
+			archetypeCard(102, 'alpha', 4),
+			archetypeCard(103, 'beta', 3),
+			archetypeCard(104, 'beta', 3),
+			card(105),
+			card(106),
+			card(107, 'Fusion Monster')
+		];
+		const opts = {
+			draftMethod: 'rochester',
+			poolSize: 17,
+			numberOfPlayers: 2,
+			packSize: 8,
+			extraDeckAtEnd: true,
+			archetypeCollation: 'standard' as const,
+			random: mulberry32(9)
+		};
+
+		const { draft, cubes } = buildDraftPayload(cube, opts);
+
+		expect(draft.pool_size).toBe(17);
+		expect(cubes).toHaveLength(17);
+		expect(cubes.map((c) => c.index).sort((a, b) => a - b)).toEqual(asc(17));
+		expect(new Set(cubes.map((c) => c.index)).size).toBe(17);
+
+		const counts = new Map<number, number>();
+		for (const entry of cubes) counts.set(entry.card_id, (counts.get(entry.card_id) ?? 0) + 1);
+		expect(counts).toEqual(
+			new Map([
+				[101, 4],
+				[102, 4],
+				[103, 3],
+				[104, 3],
+				[105, 1],
+				[106, 1],
+				[107, 1]
+			])
+		);
+		expect(
+			cubes.filter((c) => c.card_id === 101).every((c) => c.custom_rarity === 'Ultra Rare')
+		).toBe(true);
+		expect(cubes[cubes.length - 1].card_id).toBe(107); // extra deck moved last
+		expect(cubes.slice(0, -1).some((c) => c.card_id === 107)).toBe(false);
+
+		// Same seed, same pool.
+		const second = buildDraftPayload(cube, { ...opts, random: mulberry32(9) });
+		expect(second.cubes.map((c) => c.card_id)).toEqual(cubes.map((c) => c.card_id));
+	});
+
+	it('prefers archetype collation over a rarity distribution when both are given', () => {
+		// Rarity-rate shaping with no rarity data on the cards would throw; archetype wins.
+		const cube = [card(1, 'Effect Monster', 4), card(2, 'Effect Monster', 4), card(3), card(4)];
+		const { cubes } = buildDraftPayload(cube, {
+			draftMethod: 'rochester',
+			poolSize: 10,
+			numberOfPlayers: 2,
+			packSize: 5,
+			rarityDistribution: {
+				commonPerPack: 0,
+				rarePerPack: 0,
+				superRarePerPack: 0,
+				ultraRarePerPack: 0,
+				useRarityRates: true,
+				commonRate: 100,
+				rareRate: 0,
+				superRareRate: 0,
+				ultraRareRate: 0
+			},
+			archetypeCollation: 'light',
+			random: mulberry32(1)
+		});
+		expect(cubes).toHaveLength(10);
 	});
 });

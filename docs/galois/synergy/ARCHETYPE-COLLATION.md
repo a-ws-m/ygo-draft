@@ -14,8 +14,8 @@ sampling is distinct-first. The commitment metric requires both
 `min(copies, 6)` cards and `min(cards_a, 3)` distinct cards.
 
 `K = floor(B / (m * kFactor))`. The tuned level presets are Light
-`f=.50, m=3, kFactor=2`, Standard `f=.65, m=5, kFactor=2.25` (default), and
-Heavy `f=.80, m=6, kFactor=2.25`; `K_FACTOR=1` remains a research coverage
+`f=.50, m=3, kFactor=2, sigma=.4`, Standard `f=.65, m=5, kFactor=2.25, sigma=.6` (default), and
+Heavy `f=.80, m=6, kFactor=2.25, sigma=.9`; `K_FACTOR=1` remains a research coverage
 override. The top
 `floor(K/3)` archetypes by cube size are always featured (the core set); the
 remaining seats are weighted by jittered cube size. A capacity top-up adds
@@ -55,9 +55,9 @@ POOLS=120,140,180,240,360,480 node scripts/archetype-collation.mjs <local D1 sql
 
 Chosen presets:
 
-- **Light:** `f=.50, m=3, kFactor=2` (broad/shallow; unchanged).
-- **Standard:** `f=.65, m=5, kFactor=2.25` (default).
-- **Heavy:** `f=.80, m=6, kFactor=2.25` (deep/commit; opt-in).
+- **Light:** `f=.50, m=3, kFactor=2, sigma=.4` (broad/shallow; unchanged).
+- **Standard:** `f=.65, m=5, kFactor=2.25, sigma=.6` (default).
+- **Heavy:** `f=.80, m=6, kFactor=2.25, sigma=.9` (deep/commit; opt-in).
 
 `K = floor(B / (m * kFactor))`. The tuned Standard raises the copy floor from 4 to 5 and lowers K (2.25 vs 2); the tuned Heavy keeps `m=6` but lowers K. The level tables below are the pre-tuning baseline; the chosen numbers are here.
 
@@ -317,7 +317,7 @@ Demigamers HERO is 18.4%.
 `buildDraftPayload`/`processCardPool` builds the pool; the server validation is
 unchanged; the resulting cube is the source of truth.
 
-**Algorithm.** Option 1: support floors `m=3/5/6`, depth `K=B/(m*kFactor)` with `kFactor=2/2.25/2.25`, core
+**Algorithm.** Option 1: support floors `m=3/5/6`, jitter `sigma=.4/.6/.9`, depth `K=B/(m*kFactor)` with `kFactor=2/2.25/2.25`, core
 `floor(K/3)`, capacity top-up, `alpha=1`, distinct-first, no cap, filler.
 Standard default; Light broad/shallow; Heavy narrow/deep.
 

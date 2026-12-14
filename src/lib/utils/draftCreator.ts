@@ -1,5 +1,6 @@
 import * as api from '#lib/api/index.ts';
 import type { CubeInput, DraftInput } from '#lib/api/index.ts';
+import { selectArchetypePool, type ArchetypeCollationLevel } from './archetypeCollation.ts';
 
 /**
  * Shuffles an array in place using the Fisher-Yates algorithm.
@@ -57,6 +58,7 @@ interface ExpandedCube {
  * @param showAllDecks - Whether the results screen shows every player's deck
  * @param name - Optional draft label (trimmed/capped server-side)
  * @param advertise - Whether to announce the draft in the Discord #lfg channel
+ * @param archetypeCollation - Optional archetype-aware collation level (overrides rarity shaping)
  * @returns A promise that resolves with the draft ID.
  */
 export async function createDraft(
@@ -84,7 +86,8 @@ export async function createDraft(
 	showAllDecks: boolean = false, // Show every player's deck on the results screen
 	name?: string, // Optional draft label
 	advertise?: boolean, // Announce the draft in the Discord #lfg channel
-	fairRochesterOrder = false
+	fairRochesterOrder = false,
+	archetypeCollation: ArchetypeCollationLevel | null = null
 ): Promise<string> {
 	try {
 		const { draft, cubes } = buildDraftPayload(cube, {
@@ -101,7 +104,8 @@ export async function createDraft(
 			showAllDecks,
 			fairRochesterOrder,
 			name,
-			sourceCubeId
+			sourceCubeId,
+			archetypeCollation
 		});
 
 		const id = await api.createDraft(draft, cubes, advertise);
@@ -132,6 +136,8 @@ export interface DraftPayloadInput {
 	fairRochesterOrder?: boolean;
 	name?: string;
 	sourceCubeId?: string;
+	archetypeCollation?: ArchetypeCollationLevel | null;
+	random?: () => number;
 }
 
 /**
@@ -162,7 +168,9 @@ export function buildDraftPayload(
 		showAllDecks = false,
 		fairRochesterOrder,
 		name,
-		sourceCubeId
+		sourceCubeId,
+		archetypeCollation = null,
+		random = Math.random
 	} = opts;
 
 	// Expand the cube into individual cards based on their quantity
@@ -194,7 +202,9 @@ export function buildDraftPayload(
 				1, // Single player for individual pool
 				playerPoolSize,
 				extraDeckAtEnd,
-				draftMethod
+				draftMethod,
+				archetypeCollation,
+				random
 			);
 
 			// Assign player index and global index to each card
@@ -222,7 +232,9 @@ export function buildDraftPayload(
 			numberOfPlayers,
 			poolSize,
 			extraDeckAtEnd,
-			draftMethod
+			draftMethod,
+			archetypeCollation,
+			random
 		);
 
 		// Assign shuffled indexes to the cards
@@ -263,6 +275,8 @@ export function buildDraftPayload(
  * @param poolSize - Maximum size to limit the card pool
  * @param extraDeckAtEnd - Whether to move extra deck cards to the end
  * @param draftMethod - The drafting method being used
+ * @param archetypeCollation - Optional archetype-aware collation (wins over rarity shaping)
+ * @param random - RNG used by the archetype collation (injectable for tests)
  * @returns Processed card pool
  */
 function processCardPool(
@@ -272,12 +286,20 @@ function processCardPool(
 	numberOfPlayers: number,
 	poolSize: number,
 	extraDeckAtEnd: boolean,
-	draftMethod: string
+	draftMethod: string,
+	archetypeCollation: ArchetypeCollationLevel | null = null,
+	random: () => number = Math.random
 ): any[] {
 	let processedPool = cardPool;
 
-	// Apply rarity distribution or shuffle
-	if ((draftMethod === 'rochester' || draftMethod === 'asynchronous') && rarityDistribution) {
+	// Archetype and rarity collation are mutually exclusive; archetype wins if both are set.
+	if (archetypeCollation) {
+		processedPool = selectArchetypePool(processedPool, poolSize, archetypeCollation, random);
+		console.log(`Collated cards by archetype (${archetypeCollation}) for ${draftMethod} draft.`);
+	} else if (
+		(draftMethod === 'rochester' || draftMethod === 'asynchronous') &&
+		rarityDistribution
+	) {
 		processedPool = organizeCardsByRarity(
 			processedPool,
 			rarityDistribution,
