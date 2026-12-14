@@ -14,10 +14,13 @@ fairness model lives in `src/lib/utils/rochester-order.ts` and the generator in
 - Research tooling (committed): `scripts/rochester-synergy.mjs` (Monte-Carlo over
   archetype-bonus value models) and `scripts/rochester-planted-pair.py` (exact
   planted-pair enumeration), with per-cube result CSVs in this directory.
-- **E0 and E1 are complete** (see [`E1-FINDINGS.md`](./E1-FINDINGS.md)). The
-  strength-0 default-over-exact delta is pack-level value heterogeneity, not
-  complementarity; complementarity is the smaller strength-1 residual that
-  survives balanced packs. No runtime optimiser change was made.
+- **E0–E3 are complete** (`E1-FINDINGS.md`, `E2-FINDINGS.md`, `E3-FINDINGS.md`).
+  The strength-0 default-over-exact delta is pack-level value heterogeneity, not
+  complementarity. The complementarity residual is not recoverable by any fair
+  (Latin-block) order change: `exact` ties `reflected`/`cyclic` and same-pack
+  completion would require breaking fairness. Collation is the bigger lever for
+  combo outcomes; order is comparable to collation for worst-seat value. No
+  runtime optimiser change was made, and E4 is not justified.
 - This plan supersedes the "complementarity flips the ranking" narrative as a
   *claim*: the effect is real but is mostly pack heterogeneity.
 
@@ -159,17 +162,29 @@ pack-heterogeneity channel; h1 and h2 are refuted; the complementarity channel i
 the strength-1 residual that survives balanced packs. Details in
 [`E1-FINDINGS.md`](./E1-FINDINGS.md).
 
-### E2 — Planted ground truth at the real shape (model-free falsifier)
+### E2 — Planted ground truth at the real shape (done)
 
-Extend `rochester-planted-pair.py` to 4 seats, `K = 15`, `D ∈ {13, 14}`, with
-adversarial placements: same-pack adjacent, same-pack far, cross-pack
-adjacent-tick, cross-round. Run with equal pack value multisets (the E1
-`BALANCED_PACKS` construction) so pack heterogeneity cannot masquerade as a
-complementarity effect. Planted pairs make the optimal drafter computable, so no
-greedy proxy is needed. Sweep the suit/archetype regimes `S ∈ {2, 4, 8, 16}` and
-density `K/S`. Metrics: per-seat completion probability, split rate, min-seat
-completion, discarded components. Schedules: default, reflection, exact, a
-no-double-dip variant, a Williams-style candidate.
+See [`E2-FINDINGS.md`](./E2-FINDINGS.md). Deterministic enumeration of all 16110
+placements of a complementary pair in 4-seat / `K=15` / depths `14/13/13`, with
+every other card a value-0 filler (so only complementarity can act), across 5
+schedules and `k ∈ {1,2,4}` interested seats.
+
+- **Latin-block fairness is structurally incompatible with same-pack pair
+  completion.** The first aligned 4-pick block hands each pack to all four seats;
+  for `k ≥ 2` the first two interested takers are distinct, so a pair in one pack
+  is always split (completion 0). `reflected`/`exact` have boundary double-dips and
+  still split. The `double-dip` stress schedule completes them, but it violates the
+  aligned-block constraint and is not shippable.
+- **`exact` is bit-identical to `reflected` and `cyclic` in every cell.** It beats
+  `default` only on `k=2` cross-round placements (0.5833 vs 0.4722), traced to
+  `default` reversing round 1. At `k=4` all four fair schedules tie (0.1676).
+- Same-round-different-pack and across-round placements are schedule-independent at
+  `k=4`; waste is 0 everywhere for `k ≥ 1`.
+
+So the complementarity residual visible in E1 is not recoverable by any
+fair (Latin-block) order change: `exact` offers no gain over the simplest fair
+schedules, and same-pack completion would require breaking fairness. This does
+**not** justify an E4 table re-solve.
 
 ### E3 — Cube cross-section and order-vs-collation decomposition (done)
 
