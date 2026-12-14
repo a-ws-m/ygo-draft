@@ -4,6 +4,10 @@ node_modules
 # F0 baseline screenshots (pnpm test:screens); regenerable, never committed
 /e2e/__screens__
 
+# Lighthouse profiles (pnpm test:lighthouse); raw reports are regenerable.
+# The tracked write-up lives in docs/lighthouse/.
+/lighthouse/
+
 # Output
 .output
 .vercel
