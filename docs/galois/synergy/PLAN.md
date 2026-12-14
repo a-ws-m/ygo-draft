@@ -171,15 +171,22 @@ density `K/S`. Metrics: per-seat completion probability, split rate, min-seat
 completion, discarded components. Schedules: default, reflection, exact, a
 no-double-dip variant, a Williams-style candidate.
 
-### E3 — Cube cross-section and order-vs-collation decomposition
+### E3 — Cube cross-section and order-vs-collation decomposition (done)
 
-(i) Regress the default-vs-exact paired delta on per-cube covariates (tagged
-fraction, `S_eff`, archetype-size distribution, `K/S_eff`) across the four cubes ×
-strengths. (ii) Two-way variance decomposition of `meanWeak`/`meanPairs` into
-order × collation × interaction using the existing ordinary/permuted/clustered/
-dispersed scenarios. Expected: collation ≫ order; delta flat in synergy activity.
-This sizes which lever deserves future work and whether archetype structure
-(GOAT-few vs Edison-many vs untagged) predicts anything.
+See [`E3-FINDINGS.md`](./E3-FINDINGS.md). The full schedule × collation layout at
+strength 1 shows the two levers target different metrics:
+
+- Worst-seat value (`meanWeak`) and seat spread (`meanGap`): the order effect is
+  comparable to or larger than the collation effect on three of four cubes;
+  collation wins `meanWeak` only on Edison.
+- Combo outcomes (`meanPairs`, `meanSplitUncompleted`): collation dominates by
+  2–8× on every cube.
+- The default-vs-exact delta is flat (0.1075–0.1302) while `taggedFraction` ranges
+  0.22–0.50 and `sEff` ranges 48–284, with no monotone relation — consistent with
+  E1 that the order effect is not archetype-density-driven.
+
+So "collation is the bigger lever" holds for archetype enablement, not for
+worst-seat fairness; neither lever is universally dominant.
 
 ### E4 — Robust table re-solve (conditional)
 
