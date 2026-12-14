@@ -50,6 +50,9 @@ from pathlib import Path
 
 from ortools.sat.python import cp_model
 
+MODEL = "latin-offset-linear-squared-l2-nonzero-lag1-v1"
+STAGES = ("L", "S", "L2", "full_p", "within_p")
+
 SEATS = range(2, 11)
 MAX_LENGTH = 30
 GAP_DET_TIME = 30.0
@@ -111,8 +114,11 @@ def refine_labels(order, n, k):
 
 
 def solve_shape(shape, hint=None, gap_det=GAP_DET_TIME, tie_det=TIE_DET_TIME,
-                gap_wall=GAP_WALL_TIME, tie_wall=TIE_WALL_TIME):
+                gap_wall=GAP_WALL_TIME, tie_wall=TIE_WALL_TIME, resume=None):
     n, K, D = shape
+    inherited, prefix = resume or (None, {})
+    if len(prefix) == len(STAGES):
+        return shape, inherited, scores(inherited, n, K), 'reused', prefix
     if D <= n:
         return shape, None, None, 'identity', {}
     model = cp_model.CpModel()
@@ -163,6 +169,8 @@ def solve_shape(shape, hint=None, gap_det=GAP_DET_TIME, tie_det=TIE_DET_TIME,
     seeds = [ref, [(v + t // (2*n)) % n for t, v in enumerate(ref)]]
     if hint is not None:
         seeds.append(hint)
+    if inherited is not None:
+        seeds.append(inherited)
     seed = min(seeds, key=lambda order: scores(order, n, K))
     labels = {v:i for i,v in enumerate(seed[:n])}
     best = [labels[v] for v in seed]
@@ -181,6 +189,27 @@ def solve_shape(shape, hint=None, gap_det=GAP_DET_TIME, tie_det=TIE_DET_TIME,
 
     def run(objective, det, wall):
         nonlocal best
+        name = objective.Name()
+        if name in prefix:
+            stages[name] = prefix[name]
+            value = prefix[name]['value']
+            model.Add(objective == value)
+            # The saved witness satisfies the certified prefix. For the two
+            # primary stages normalize its labels to satisfy the assumption.
+            if name in ('L', 'S'):
+                normalize = {v:i for i,v in enumerate(inherited[:n])}
+                best = [normalize[x] for x in inherited]
+            else:
+                best = list(inherited)
+            return 'OPTIMAL', value
+        if name in ('L', 'S'):
+            power = 1 if name == 'L' else 2
+            value = scores(best,n,K)[power-1]
+            bound = int(sum(w**power for w in wl) % n != 0)
+            if value == bound:
+                model.Add(objective == value)
+                stages[name] = dict(status='OPTIMAL', value=value, bound=bound, proof='integer lower bound')
+                return 'OPTIMAL', value
         model.ClearHints()
         if best is not None:
             for t, v in enumerate(best):
@@ -212,22 +241,23 @@ def solve_shape(shape, hint=None, gap_det=GAP_DET_TIME, tie_det=TIE_DET_TIME,
         return name, None
 
     # Gap certification on the small base model.
-    status, _ = run(L, gap_det, gap_wall)
+    status, l_star = run(L, gap_det, gap_wall)
     if status != 'OPTIMAL':
         return shape, None, None, f'L:{status}', stages
-    l_star = int(solver.Value(L))
+
 
     if l_star == seed_l:
         model.Add(S <= seed_s)
-    status, _ = run(S, gap_det, gap_wall)
+    status, s_star = run(S, gap_det, gap_wall)
     if status != 'OPTIMAL':
         return shape, None, None, f'S:{status}', stages
-    s_star = int(solver.Value(S))
+
 
     model.ClearAssumptions()
     model.Add(canonical == 0)  # cyclic distances depend on label assignment
 
-    best = refine_labels(best, n, K)
+    witnesses.extend(order for order in seeds if scores(order, n, K) == (l_star, s_star))
+    best = refine_labels(min([best, *witnesses], key=lambda w: metrics(w,n,K)), n, K)
     witnesses.append(best)
 
     # L2, added only after the gaps are fixed.
@@ -360,10 +390,37 @@ def verify(results, old):
             )
 
 
+def resume_prefixes(table, manifest_path, baseline):
+    manifest = json.loads(manifest_path.read_text())
+    digest = hashlib.sha256(table.read_bytes()).hexdigest()
+    if digest != manifest['table_sha256']:
+        raise ValueError('resume manifest does not match baseline table')
+    # The first published manifest predates the explicit model identifier.
+    if manifest.get('model') != MODEL and digest != '5d4a32b80fa2a2306e1605e9084a041783086be5ba1510165cd4469f9671152c':
+        raise ValueError('incompatible resume model')
+    resumes = {}
+    for key, record in manifest['shapes'].items():
+        shape = n,k,d = tuple(map(int,key.split(':')))
+        order = baseline.get(shape, reflected(d,n))
+        values = objective(order,n,k)
+        if values != tuple(record['scores']):
+            raise ValueError(f'resume witness mismatch for {key}')
+        prefix = {}
+        for name, value in zip(STAGES, values):
+            stage = record['stages'].get(name, {})
+            if stage.get('status') != 'OPTIMAL' or stage['value'] != value or stage['bound'] != value:
+                break
+            prefix[name] = stage
+        if prefix:
+            resumes[shape] = order, prefix
+    return resumes
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', type=Path, default=Path('rochester-exact-table.ts'))
     ap.add_argument('--compare', type=Path, default=None)
+    ap.add_argument('--resume-manifest', type=Path, help='reuse matching certified prefixes from --compare')
     ap.add_argument('--hint', type=Path, default=None)
     ap.add_argument('--workers', type=int, default=min(4, os.cpu_count() or 1))
     ap.add_argument('--gap-det-time', type=float, default=GAP_DET_TIME)
@@ -388,6 +445,9 @@ def main():
 
     hints = parse_table(args.hint) if args.hint else {}
     old = parse_table(args.compare) if args.compare else {}
+    if args.resume_manifest and not args.compare:
+        ap.error("--resume-manifest requires --compare")
+    resumes = resume_prefixes(args.compare, args.resume_manifest, old) if args.resume_manifest else {}
     verify(hints, {})
     verify(old, {})
     if args.shapes is None and set(old).difference(shapes):
@@ -401,7 +461,7 @@ def main():
         futures = {
             pool.submit(
                 solve_shape, s, hints.get(s), args.gap_det_time, args.tie_det_time,
-                args.gap_wall_time, args.tie_wall_time,
+                args.gap_wall_time, args.tie_wall_time, resumes.get(s),
             ): s
             for s in shapes
         }
@@ -455,7 +515,7 @@ def publish(path, results, records, baseline):
         if (record['source'] == 'reflection') != ((n,k,d) not in results):
             raise ValueError(f'manifest source mismatch: {key}')
     table = render_table(results)
-    manifest = dict(ortools=ortools.__version__, table_sha256=hashlib.sha256(table.encode()).hexdigest(),
+    manifest = dict(model=MODEL, ortools=ortools.__version__, table_sha256=hashlib.sha256(table.encode()).hexdigest(),
                     shapes=records)
     atomic_write(path.with_suffix('.manifest.json'), json.dumps(manifest, sort_keys=True, indent=2)+'\n')
     atomic_write(path, table)

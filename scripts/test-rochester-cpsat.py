@@ -42,6 +42,27 @@ class PublicationTests(unittest.TestCase):
                 self.assertEqual(gen['objective'](order,n,k), expected)
                 self.assertTrue(all(s['status']=='OPTIMAL' for s in stages.values()))
 
+    def test_resume_reuses_only_matching_optimal_prefix(self):
+        key = (4, 5, 5)
+        _, order, _, _, stages = gen['solve_shape'](key)
+        values = gen['objective'](order,4,5)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, 'table.ts')
+            records = {'4:5:5': dict(source='solver', scores=values, stages=stages)}
+            gen['publish'](path, {key:order}, records, {})
+            manifest = path.with_suffix('.manifest.json')
+            resume = gen['resume_prefixes'](path, manifest, {key:order})[key]
+            self.assertEqual(gen['solve_shape'](key,resume=resume)[3], 'reused')
+            data = json.loads(manifest.read_text())
+            data['shapes']['4:5:5']['stages']['L2']['status'] = 'FEASIBLE'
+            manifest.write_text(json.dumps(data))
+            resume = gen['resume_prefixes'](path, manifest, {key:order})[key]
+            self.assertEqual(list(resume[1]), ['L','S'])
+            self.assertEqual(gen['objective'](gen['solve_shape'](key,resume=resume)[1],4,5),values)
+            path.write_text('changed')
+            with self.assertRaises(ValueError):
+                gen['resume_prefixes'](path,manifest,{key:order})
+
     def test_failed_verification_preserves_table(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp, 'offsets.ts')
