@@ -266,9 +266,11 @@ Solver execution (updated): the 2026-12-14 CP-SAT run used the 4-core
 single-worker with deterministic-time caps. It solved all 2,730 attempted shapes
 in 43 minutes: 1,657 entries (1,640 retained + 17 newly solved, 0 removed),
 1,026 precedence improvements with no L2 regression, one gap correction
-(`4:22:22`, squared 12 → 4), and two still unsolved (`3:29:28`, `3:30:29`). The
-old HiGHS structure and run log are retained under `docs/galois/highs/` for
-reference.
+(`4:22:22`, squared 12 → 4), and two still unsolved (`3:29:28`, `3:30:29`). A
+later refined merge (see `../PLAN.md §Solver`) brings the runtime table to 2,551
+rows, with 330 further full-tuple improvements, 0 regressions, and the best-known
+`10:11:11` at `(8,116,170,0,0)`. The old HiGHS structure and run log are retained
+under `docs/galois/highs/` for reference.
 
 ### E5 — External validity spot-check
 

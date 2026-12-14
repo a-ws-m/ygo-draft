@@ -45,7 +45,11 @@ precedence, within-block precedence. The first two stages must prove OPTIMAL; th
 tie stages accept FEASIBLE and are fixed as upper bounds. `offset[0] = 0` breaks
 the global cyclic-shift symmetry. Reflection, the comparison baseline and solver witnesses are rescored on the full tuple. Reflection wins ties, followed by the baseline. Only strict improvements over reflection are stored. Primary-stage failure preserves the better available fallback. The sibling manifest records the table digest, solver version, selected source, objective tuple and status/value/lower bound for every attempted stage. Later bounds are conditional on earlier constraints. A feasible tie-break is a best-found result. Verify the table digest when consuming the manifest. Validation precedes atomic table replacement.
 
-The [bounded candidate](cpsat/candidate.ts) and its [per-shape manifest](cpsat/candidate.manifest.json) compare against the shipped CP-SAT table at commit `ed2e26f`. The run covered 2,730 shapes using 12 processes, deterministic-time limits of 0.05 per stage and wall limits of 5 seconds per stage. Use the command above with a candidate output path and `--workers 12 --gap-det-time .05 --tie-det-time .05 --gap-wall-time 5 --tie-wall-time 5 --checkpoint-every 0` to repeat the search. Of 868 strict full-tuple improvements, all were on secondary criteria. The run certified both primary stages on 2,235 shapes and all five stages on 1,188. The remaining shapes retain the best eligible baseline or reflection when a primary stage is unresolved. The runtime uses this verified table. Run the publication regression tests with `uv run --with ortools==9.15.6755 --with tqdm python scripts/test-rochester-cpsat.py`.
+The [bounded candidate](cpsat/candidate.ts) and its [per-shape manifest](cpsat/candidate.manifest.json) compare against the shipped CP-SAT table at commit `ed2e26f`. The run covered 2,730 shapes using 12 processes, deterministic-time limits of 0.05 per stage and wall limits of 5 seconds per stage. Use the command above with a candidate output path and `--workers 12 --gap-det-time .05 --tie-det-time .05 --gap-wall-time 5 --tie-wall-time 5 --checkpoint-every 0` to repeat the search. Of 868 strict full-tuple improvements, all were on secondary criteria. The run certified both primary stages on 2,235 shapes and all five stages on 1,188. The remaining shapes retain the best eligible baseline or reflection when a primary stage is unresolved.
+
+A later **refined merge** combines the 74-second cold-run witnesses with the promoted table and reusable proof prefixes. It emits **2,551 rows**: 330 strict full-tuple improvements over the promoted table, 2,195 equal, **0 regressions**, and 26 newly emitted shapes. It certifies all five stages on **1,381** shapes and promotes the best known `10:11:11` witness, `(8,116,170,0,0)`, replacing `(8,116,180,2,2)`. The runtime table and `src/lib/utils/rochester-exact-table.manifest.json` are this refined merge; [`cpsat/candidate.*`](cpsat/candidate.ts) remains the earlier 2,525-row artifact.
+
+The `--reachable-only --include-short-depths` research pass produced 217 additional rows (213 `D ≤ N`, 4 `K > 30`). They are archived as [`cpsat/extra.ts`](cpsat/extra.ts) and [`cpsat/extra.manifest.json`](cpsat/extra.manifest.json) for inspection; they are **not** promoted, and the runtime policy for `D ≤ N` remains identity. Run the publication regression tests with `uv run --with ortools==9.15.6755 --with tqdm python scripts/test-rochester-cpsat.py`.
 
 The 2026-12-14 run on `gamebox` (4 cores) solved all 2,730 attempted shapes in
 43 minutes: 1,657 emitted entries (1,640 retained + 17 newly solved, 0 removed),
@@ -53,6 +57,7 @@ The 2026-12-14 run on `gamebox` (4 cores) solved all 2,730 attempted shapes in
 linear-gap certification and remain on the reflection fallback. It improved
 precedence on 1,026 retained shapes with no L2 regression, and corrected one
 HiGHS gap error: `4:22:22` moved from squared gap 12 to 4 at the same linear gap.
+This was the first CP-SAT run; the refined merge above supersedes its table.
 
 ## Schedule persistence and draft state
 

@@ -52,6 +52,10 @@ of the 19 HiGHS-skipped shapes, with **0 removed**. Against the old table it has
 gap 1), and 1,026 precedence improvements with no L2 regression. The two
 remaining unsolved shapes are `3:29:28` and `3:30:29`.
 
+The current runtime table is the later **refined merge**: 2,551 rows, 330 further
+full-tuple improvements over the promoted table, 0 regressions, and 1,381 fully
+certified shapes. See `../PLAN.md §Solver`.
+
 ## Reproduce
 
 The old generator needs the `highs` binary and `tqdm`:
