@@ -739,9 +739,9 @@ async function pick(interaction: DiscordInteraction, parsed: ParsedCustomId): Pr
 		const name = picked
 			? (await getCardMeta(db, [picked.id], result.state.draftId)).get(picked.id)?.name
 			: undefined;
-		return ephemeralMessage(
-			`Picked${name ? ` **${name}**` : ''}. Press **Open your pack** again for your next pick.`
-		);
+		// The next pack now arrives by DM automatically, so there is nothing to
+		// re-open — just confirm the pick.
+		return ephemeralMessage(`Picked${name ? ` **${name}**` : ''}.`);
 	}
 	// Success: acknowledge without touching the message — E's sync push rewrites it.
 	return Response.json({ type: InteractionResponseType.DEFERRED_UPDATE_MESSAGE });
