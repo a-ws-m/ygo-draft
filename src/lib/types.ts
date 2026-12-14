@@ -31,4 +31,10 @@ export interface DraftCard {
 }
 
 /** A connected user shown in the lobby presence list. */
-export type PresenceUser = { id: string; name: string };
+export type PresenceUser = {
+	id: string;
+	name: string;
+	/** Profile picture fields, when the account has one (see `Avatar.svelte`). */
+	pfp_card_id?: number | null;
+	pfp_crop?: unknown;
+};

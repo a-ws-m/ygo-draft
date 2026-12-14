@@ -19,6 +19,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
 	import ProfileEditor from '#lib/components/ProfileEditor.svelte';
+	import NotificationDevice from '#lib/components/NotificationDevice.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import Card from '#lib/ui/Card.svelte';
@@ -280,7 +281,10 @@
 			</div>
 		{:else if tab === 'account'}
 			{#if signedIn}
-				<ProfileEditor />
+				<div class="gap-gutter-lg flex w-full max-w-2xl flex-col">
+					<ProfileEditor />
+					<NotificationDevice />
+				</div>
 			{:else}
 				<div class="gap-gutter-lg flex w-full max-w-2xl flex-col">
 					{#if wantsConnect}

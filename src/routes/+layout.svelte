@@ -22,6 +22,8 @@
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
 	import SignInAction from '#lib/components/SignInAction.svelte';
 	import { heartbeat } from '#lib/api/friends.ts';
+	import { registerServiceWorker } from '#lib/push-client.ts';
+	import { armChime } from '#lib/utils/chime.ts';
 
 	let { children } = $props();
 	let showPrivacyPolicy = $state(false);
@@ -84,6 +86,16 @@
 		if (typeof window !== 'undefined') {
 			initDarkMode();
 		}
+
+		// PWA shell: register the pass-through service worker (push + installability).
+		// Idempotent and silent — the page works without it.
+		void registerServiceWorker();
+
+		// Browsers only start audio after a gesture, so arm the "your turn" chime on
+		// the first interaction; it stays silent until then.
+		const arm = () => armChime();
+		window.addEventListener('pointerdown', arm, { once: true });
+		window.addEventListener('keydown', arm, { once: true });
 
 		// Stale-tab recovery: reload once if a lazy chunk from an old build 404s.
 		initChunkReloadRecovery();

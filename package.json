@@ -60,6 +60,7 @@
 		"wrangler": "^4.173.1"
 	},
 	"dependencies": {
+		"@block65/webcrypto-web-push": "^2.0.0",
 		"@cf-wasm/photon": "^0.4.1",
 		"@tailwindcss/typography": "^0.5.20",
 		"better-auth": "^1.7.30",

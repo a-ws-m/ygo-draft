@@ -323,6 +323,35 @@ export const friendships = sqliteTable(
  * a user counts as **online** when `last_seen_at` is within 120 s. Cascades on
  * account delete.
  */
+/**
+ * Web Push subscriptions, one row per device (a browser profile's
+ * `PushSubscription`). `endpoint` is unique — it identifies the device, so a
+ * re-subscribe upserts and an endpoint can be reassigned to whoever signs in on
+ * that device. `endpoint` is a **capability URL** (whoever holds it can push to
+ * that device), so it is never logged or echoed to a client. Cascades on account
+ * delete. `expiration_time` is unix seconds, or NULL when the browser sent none.
+ */
+export const pushSubscriptions = sqliteTable(
+	'push_subscriptions',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		endpoint: text('endpoint').notNull().unique(),
+		p256dh: text('p256dh').notNull(),
+		auth: text('auth').notNull(),
+		expirationTime: integer('expiration_time', { mode: 'timestamp' }),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.default(sql`(unixepoch())`)
+			.notNull(),
+		updatedAt: integer('updated_at', { mode: 'timestamp' })
+			.default(sql`(unixepoch())`)
+			.notNull()
+	},
+	(t) => [index('push_subscriptions_user_idx').on(t.userId)]
+);
+
 export const presence = sqliteTable('presence', {
 	userId: text('user_id')
 		.primaryKey()

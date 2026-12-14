@@ -1,0 +1,14 @@
+{
+	"name": "YGO Draft",
+	"short_name": "YGO Draft",
+	"description": "Draft a Yu-Gi-Oh! cube with friends in winston, rochester or grid order — live over a WebSocket.",
+	"scope": "/",
+	"start_url": "/",
+	"display": "standalone",
+	"theme_color": "#fcf9f4",
+	"background_color": "#fcf9f4",
+	"icons": [
+		{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+		{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+	]
+}

@@ -6,8 +6,10 @@ import { currentPackFor } from '../../../worker/draft-engine.ts';
 export const store = $state({
 	draftId: '',
 	rosterUsers: [] as PresenceUser[], // Waiting-room roster: D1 participants ∪ sockets (membership)
+	presenceUsers: [] as PresenceUser[], // Live sockets, display only (who is online now)
 	watchersCount: 0, // Live web sockets, display only — never a membership signal
 	participantNames: {} as Record<string, string>, // Stored-participant names (incl. disconnected seats)
+	participantUsers: {} as Record<string, PresenceUser>, // Stored-participant profiles (incl. avatars)
 	currentPileIndex: 0,
 	draftReady: false,
 	participants: [] as string[],
@@ -73,8 +75,10 @@ export function resetDraftStore() {
 	// Reset all store properties
 	store.draftId = '';
 	store.rosterUsers = [];
+	store.presenceUsers = [];
 	store.watchersCount = 0;
 	store.participantNames = {};
+	store.participantUsers = {};
 	store.currentPileIndex = 0;
 	store.draftReady = false;
 	store.participants = [];
@@ -115,5 +119,14 @@ export function getCurrentPack(playerIndex: number) {
 export function playerName(id: string): string {
 	return (
 		store.participantNames[id] || store.rosterUsers.find((u) => u.id === id)?.name || id.slice(0, 8)
+	);
+}
+
+/** A player's display profile (name + avatar), from the freshest frame that named them. */
+export function userProfile(id: string): PresenceUser | undefined {
+	return (
+		store.participantUsers[id] ??
+		store.presenceUsers.find((u) => u.id === id) ??
+		store.rosterUsers.find((u) => u.id === id)
 	);
 }

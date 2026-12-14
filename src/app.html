@@ -3,7 +3,18 @@
 	<head>
 		<meta charset="utf-8" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
+		<!-- PWA shell: installable (so iOS can receive Web Push at all) with no
+		     offline data promises — see static/sw.js. `theme_color` here and in
+		     the manifest stays the light base: a manifest cannot follow the
+		     cookie-selected theme, so dark themes disagree in the browser chrome. -->
+		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
+		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
+		<meta name="theme-color" content="#fcf9f4" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
 		<!-- Theme boot: set `.dark` before first paint so a stored/OS dark theme
 		     never flashes light. Mirrors resolveDarkMode in

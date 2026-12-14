@@ -15,6 +15,12 @@ export { DraftRoom };
 
 const DRAFT_SOCKET = /^\/api\/drafts\/([^/]+)\/socket$/;
 
+// Files routed through this Worker (`assets.run_worker_first` in wrangler.jsonc) so
+// their caching can be set here. A browser caches a service-worker script for up to
+// 24 hours, so a stale worker would hide a deploy from every existing install; the
+// manifest is included so an install/metadata change lands promptly.
+const FRESH_ASSET_PATHS = new Set(['/sw.js', '/manifest.webmanifest']);
+
 // Cron triggers, mirrored in wrangler.jsonc `triggers.crons`. Kept as literals so
 // the handler branches on the exact expressions the platform dispatches.
 const CARD_REFRESH_CRON = '0 3 * * *'; // daily 03:00 UTC
@@ -76,7 +82,16 @@ export default {
 			headers.set('x-draft-user-id', ticket.userId);
 			return env.DRAFT_ROOM.getByName(draftId).fetch(new Request(request, { headers }));
 		}
-		return svelteKitWorker.fetch(request, env, ctx);
+		const response = await svelteKitWorker.fetch(request, env, ctx);
+		if (!FRESH_ASSET_PATHS.has(url.pathname)) return response;
+		// Clone rather than mutate: an asset response's headers may be immutable.
+		const headers = new Headers(response.headers);
+		headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+		return new Response(response.body, {
+			status: response.status,
+			statusText: response.statusText,
+			headers
+		});
 	},
 
 	/**

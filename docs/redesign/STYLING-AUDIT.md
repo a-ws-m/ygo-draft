@@ -325,24 +325,24 @@ class="card bg-base-200 shadow-sm transition-shadow duration-200 hover:shadow-md
 
 19 distinct values across 4 files (Playwright `e2e/multiplayer.spec.ts` consumes them; `e2e/demo.test.ts` only asserts `h1` visible — **no e2e selector uses a CSS class**, so class-level restyles are safe):
 
-| testid                                                     | location                           |
-| ---------------------------------------------------------- | ---------------------------------- |
-| `wire-state` (hidden span)                                 | `draft/+page.svelte:337`           |
-| `reconnecting`                                             | `draft/+page.svelte:341`           |
-| `draft-ready` (hidden, text `ready`/`waiting`)             | `draft/+page.svelte:377`           |
-| `presence-count` (×2: lobby badge 418, in-draft badge 509) | `draft/+page.svelte`               |
-| `start-draft`                                              | `draft/+page.svelte:455`           |
-| `start-anyway`                                             | `draft/+page.svelte:475`           |
-| `start-anyway-confirm`                                     | `draft/+page.svelte:327`           |
-| `spectating`                                               | `draft/+page.svelte:498`           |
-| `turn-banner` (×3 variants)                                | `draft/+page.svelte:519, 531, 549` |
-| `results`                                                  | `draft/+page.svelte:564`           |
-| `result-deck-{index}` (template)                           | `draft/+page.svelte:573`           |
-| `winston-accept` / `winston-decline`                       | `WinstonDraftView.svelte:35, 42`   |
-| `grid-column-{colIndex}` / `grid-row-{rowIndex}`           | `GridDraftView.svelte:165, 184`    |
-| `grid-cancel` / `grid-confirm`                             | `GridDraftView.svelte:303, 304`    |
-| `card-{card.index ?? index}` (only when `clickable`)       | `CardList.svelte:516`              |
-| `card-confirm`                                             | `CardList.svelte:641`              |
+| testid                                                     | location                         |
+| ---------------------------------------------------------- | -------------------------------- |
+| `wire-state` (hidden span)                                 | `draft/+page.svelte:337`         |
+| `reconnecting`                                             | `draft/+page.svelte:341`         |
+| `draft-ready` (hidden, text `ready`/`waiting`)             | `draft/+page.svelte:377`         |
+| `presence-count` (×2: lobby badge 418, in-draft badge 509) | `draft/+page.svelte`             |
+| `start-draft`                                              | `draft/+page.svelte:455`         |
+| `start-anyway`                                             | `draft/+page.svelte:475`         |
+| `start-anyway-confirm`                                     | `draft/+page.svelte:327`         |
+| `spectating`                                               | `draft/+page.svelte:498`         |
+| `turn-banner` (spectator banner only)                      | `draft/+page.svelte:580`         |
+| `results`                                                  | `draft/+page.svelte:564`         |
+| `result-deck-{index}` (template)                           | `draft/+page.svelte:573`         |
+| `winston-accept` / `winston-decline`                       | `WinstonDraftView.svelte:35, 42` |
+| `grid-column-{colIndex}` / `grid-row-{rowIndex}`           | `GridDraftView.svelte:165, 184`  |
+| `grid-cancel` / `grid-confirm`                             | `GridDraftView.svelte:303, 304`  |
+| `card-{card.index ?? index}` (only when `clickable`)       | `CardList.svelte:516`            |
+| `card-confirm`                                             | `CardList.svelte:641`            |
 
 Also semantic hooks used by tests/AT: `role="alert"`, `role="status"`, `role="menu"/"menuitem"`, `hidden` spans, `<h1>` per page. Text-based assertions: `'Draft room is full'`, `'You'`.
 

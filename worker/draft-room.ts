@@ -15,7 +15,14 @@ import {
 	syncWinstonPileDm
 } from '../src/lib/discord/sync.ts';
 import type { DraftSummary } from '../src/lib/discord/render.ts';
+import type { PresenceUser } from '../src/lib/types.ts';
 import { createDb, type Db } from '../src/lib/server/db/index.ts';
+import { pushTurnNotifications } from '../src/lib/server/draft-push.ts';
+import {
+	vapidFromEnv,
+	type PushSubscriptionRow,
+	type VapidConfig
+} from '../src/lib/server/push.ts';
 import {
 	applyAction,
 	currentPackFor,
@@ -59,6 +66,12 @@ const DM_FAIL_KEY = (userId: string) => `dmfail:${userId}`;
 // The last DM signature sent to a player, so a push that leaves their pack/pile/turn
 // unchanged does not re-DM them (every pick would otherwise spam every player).
 const DM_SIG_KEY = (userId: string) => `dmsig:${userId}`;
+// The turn signature last pushed to a player ("it's your turn"), so a repeated
+// action cannot send the same notice twice. Cleared with the room's storage.
+const PUSH_SIG_KEY = (userId: string) => `pushsig:${userId}`;
+// The draft's human label (name, else cube name), stored at start so the push
+// body can name the draft after a hibernation.
+const DRAFT_NAME_KEY = 'draftName';
 // A failed room-message push arms a short retry so a transient Discord/D1 blip
 // heals itself with no user action. Bounded by `PUSH_MAX_ATTEMPTS` so it can
 // never loop forever; both keys are cleared on the next success.
@@ -92,9 +105,9 @@ const PUSH_MAX_ATTEMPTS = 3;
  *   client -> DO  { type: 'action', action: 'pick' | 'decline' | 'grid-select',
  *                   cardIndex?, selectionType?, index? }
  *                 { type: 'snapshot-request' }
- *   DO -> client  { type: 'roster', users: { id, name }[] }    (waiting only: participants ∪ sockets)
- *                 { type: 'presence', users: { id, name }[] }  (always: connected sockets only)
- *                 { type: 'names', users: { id, name }[] }     (every stored participant)
+ *   DO -> client  { type: 'roster', users: PresenceUser[] }    (waiting only: participants ∪ sockets)
+ *                 { type: 'presence', users: PresenceUser[] }  (always: connected sockets only)
+ *                 { type: 'names', users: PresenceUser[] }     (every stored participant)
  *                 { type: 'state', state: WireState | null }   (cards are { id, index }, hydrated client-side)
  *                 { type: 'event', event, payload }
  *                 { type: 'error', message }        (acting socket only)
@@ -113,6 +126,10 @@ export class DraftRoom extends DurableObject {
 	private draftSummary?: DraftSummary;
 	/** This draft's persisted fair-order offsets (rochester only), loaded lazily. */
 	private rochSchedule?: RochesterSchedule;
+	/** VAPID keys, read once per DO lifetime (null = push disabled here). */
+	private vapidConfig?: VapidConfig | null;
+	/** The draft's label for push copy, loaded lazily after a hibernation. */
+	private draftName?: string;
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
@@ -144,6 +161,116 @@ export class DraftRoom extends DurableObject {
 		this.ctx.waitUntil(this.pushWinstonDm(state));
 		this.ctx.waitUntil(this.pushRochesterPacks(state));
 		this.ctx.waitUntil(this.pushGridTurnDm(state));
+	}
+
+	/**
+	 * Fire-and-forget "it's your turn" Web Push, for the players of this transition
+	 * who are away. Rides `waitUntil` so a push service's latency (or a VAPID
+	 * misconfiguration) can never delay or fail the draft action. `exclude` drops one
+	 * socket from the presence check — used on close, where the dying socket is not a
+	 * watcher anymore even if the runtime still lists it.
+	 */
+	private pushTurn(state: WireState, actorId: string, exclude?: WebSocket): void {
+		this.ctx.waitUntil(this.runTurnPush(state, actorId, exclude));
+	}
+
+	/** Never throws: a push failure is logged (counts only) and otherwise ignored. */
+	private async runTurnPush(state: WireState, actorId: string, exclude?: WebSocket): Promise<void> {
+		try {
+			if (!state.started || state.finished) return;
+			// A connected socket means the tab is open somewhere — hidden or not. A
+			// hidden tab gets the page's own chime, so pushing on top of it would
+			// double-notify; only a truly absent player is worth a push.
+			const watching = new Set(this.users(exclude));
+			await this.loadDraftName(state.draftId);
+			const summary = await pushTurnNotifications(state, {
+				actorId,
+				active: (userId) => watching.has(userId),
+				subscriptions: (userId) => this.subscriptionsFor(userId),
+				lastSignature: (userId) => this.ctx.storage.get<string>(PUSH_SIG_KEY(userId)),
+				claim: (userId, signature) => this.ctx.storage.put(PUSH_SIG_KEY(userId), signature),
+				prune: async (subscriptionId) => {
+					await this.env.DB.prepare(`DELETE FROM push_subscriptions WHERE id = ?`)
+						.bind(subscriptionId)
+						.run();
+				},
+				notice: (s) => ({
+					title: 'Your turn',
+					body: `${this.draftLabel(s)} is waiting for your pick.`,
+					url: `/draft?id=${encodeURIComponent(s.draftId)}`,
+					// Display dedupe only: the service worker replaces a pending notice with
+					// the same tag. Not the push Topic header (32-char RFC limit).
+					tag: `draft-${s.draftId}`
+				}),
+				vapid: this.vapid()
+			});
+			// Counts and typed reasons only — an endpoint is a capability URL.
+			if (summary.pushed || summary.failed || summary.pruned) {
+				console.log(JSON.stringify({ event: 'turn-push', draftId: state.draftId, ...summary }));
+			}
+		} catch (err) {
+			console.error(
+				JSON.stringify({ event: 'turn-push-failed', draftId: state.draftId, err: String(err) })
+			);
+		}
+	}
+
+	/** VAPID config from this Worker's environment; null disables sending. */
+	private vapid(): VapidConfig | null {
+		if (this.vapidConfig === undefined) {
+			this.vapidConfig = vapidFromEnv(this.env as unknown as Record<string, unknown>);
+		}
+		return this.vapidConfig;
+	}
+
+	/** The stored devices for one user (the sender only needs the four fields). */
+	private async subscriptionsFor(userId: string): Promise<PushSubscriptionRow[]> {
+		const { results } = await this.env.DB.prepare(
+			`SELECT id, endpoint, p256dh, auth, expiration_time
+			   FROM push_subscriptions WHERE user_id = ?`
+		)
+			.bind(userId)
+			.all<{
+				id: number;
+				endpoint: string;
+				p256dh: string;
+				auth: string;
+				expiration_time: number | null;
+			}>();
+		return results.map((row) => ({
+			id: row.id,
+			endpoint: row.endpoint,
+			p256dh: row.p256dh,
+			auth: row.auth,
+			expirationTime: row.expiration_time ? new Date(row.expiration_time * 1000) : null
+		}));
+	}
+
+	/** A human label for the draft, read once per room: its name, else the cube's. */
+	private draftLabel(state: WireState): string {
+		return this.draftName ?? state.draftId;
+	}
+
+	/**
+	 * Load the push copy's draft label once: the stored one (written at `start`),
+	 * else the draft/cube name from D1 (a room started before this feature), else
+	 * the id. Kept out of `draftSummary`, which `start` alone fills.
+	 */
+	private async loadDraftName(draftId: string): Promise<void> {
+		if (this.draftName) return;
+		const stored = await this.ctx.storage.get<string>(DRAFT_NAME_KEY);
+		const row =
+			stored ||
+			(
+				await this.env.DB.prepare(
+					`SELECT COALESCE(d.name, c.name, '') AS name
+					   FROM drafts d LEFT JOIN public_cubes c ON c.id = d.source_cube_id
+					  WHERE d.id = ?`
+				)
+					.bind(draftId)
+					.first<{ name: string }>()
+			)?.name;
+		if (row) this.draftName = row;
 	}
 
 	/**
@@ -478,17 +605,27 @@ export class DraftRoom extends DurableObject {
 		else await this.broadcastRoster(exclude);
 	}
 
-	/** Resolve user ids to `{ id, name }` from D1, preserving the given order. */
-	private async namesFor(ids: string[]): Promise<{ id: string; name: string }[]> {
+	/** Resolve user ids to their display profile from D1, preserving the given order. */
+	private async namesFor(ids: string[]): Promise<PresenceUser[]> {
 		if (ids.length === 0) return [];
 		const placeholders = ids.map(() => '?').join(',');
 		const { results } = await this.env.DB.prepare(
-			`SELECT id, name FROM user WHERE id IN (${placeholders})`
+			`SELECT id, name, pfp_card_id, pfp_crop FROM user WHERE id IN (${placeholders})`
 		)
 			.bind(...ids)
-			.all<{ id: string; name: string }>();
-		const byId = new Map(results.map((r) => [r.id, r.name]));
-		return ids.map((id) => ({ id, name: byId.get(id) ?? id }));
+			.all<{
+				id: string;
+				name: string;
+				pfp_card_id: number | null;
+				pfp_crop: string | null;
+			}>();
+		const byId = new Map(results.map((r) => [r.id, r]));
+		return ids.map((id) => {
+			const row = byId.get(id);
+			return row
+				? { id, name: row.name, pfp_card_id: row.pfp_card_id, pfp_crop: row.pfp_crop }
+				: { id, name: id };
+		});
 	}
 
 	/** The draft's stored participant ids (Discord-declared joins), in D1 order. */
@@ -673,6 +810,9 @@ export class DraftRoom extends DurableObject {
 
 		// Persist before broadcasting (a broadcast must never outrun storage).
 		await this.ctx.storage.put(STATE_KEY, toWireState(state));
+		// The push copy names the draft; keep it across hibernation.
+		this.draftName = draft.name || draft.cube_name || undefined;
+		if (this.draftName) await this.ctx.storage.put(DRAFT_NAME_KEY, this.draftName);
 		// Arm the room's idle deadline (async drafts idle far longer than live ones).
 		await this.ctx.storage.put(
 			CHANNEL_DELETE_AT_KEY,
@@ -685,6 +825,8 @@ export class DraftRoom extends DurableObject {
 		// Refresh the room's Discord message (creates it on the first turn).
 		await this.getBinding(draftId);
 		this.pushSync(toWireState(state));
+		// Seat 0 is on the clock from the start; notify them if they are not here.
+		this.pushTurn(toWireState(state), '');
 		// The public announcement loses its Start button now that the draft began.
 		this.pushAnnouncementStarted();
 	}
@@ -744,6 +886,8 @@ export class DraftRoom extends DurableObject {
 		// Non-blocking Discord refresh (the finish path included).
 		await this.getBinding(state.draftId);
 		this.pushSync(toWireState(state));
+		// "It's your turn" push for the players of this transition who are away.
+		this.pushTurn(toWireState(state), userId);
 		return { ok: true, state: toWireState(state) };
 	}
 
@@ -837,6 +981,12 @@ export class DraftRoom extends DurableObject {
 		socket.close(1000, 'Closed');
 		await this.broadcastRosterOrPresence(socket);
 		this.ctx.waitUntil(this.syncWaitingRoom());
+		// A tab that dies on its owner's turn must still reach them: re-run the turn
+		// push now that the socket is gone (excluded explicitly — the runtime may not
+		// have dropped it from `getWebSockets()` yet). The signature claim makes this
+		// a no-op when that turn was already pushed.
+		const state = await this.currentState();
+		if (state) this.pushTurn(toWireState(state), '', socket);
 	}
 
 	webSocketError(socket: WebSocket): void {

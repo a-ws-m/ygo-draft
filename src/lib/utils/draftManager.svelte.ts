@@ -137,12 +137,14 @@ export function applyRoster(users: PresenceUser[]) {
  * membership signal. A Discord-only player has membership and no watcher here.
  */
 export function applyPresence(users: PresenceUser[]) {
+	draftStore.store.presenceUsers = users;
 	draftStore.store.watchersCount = users.length;
 }
 
 /** Names for the draft's stored participants, so disconnected seats still render a name. */
 export function applyNames(users: PresenceUser[]) {
 	draftStore.store.participantNames = Object.fromEntries(users.map((u) => [u.id, u.name]));
+	draftStore.store.participantUsers = Object.fromEntries(users.map((u) => [u.id, u]));
 }
 
 /** Events are informational only; `state` is authoritative. */

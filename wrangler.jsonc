@@ -11,7 +11,12 @@
 		// "404-page" (not "single-page-application"): the SPA fallback makes the
 		// platform serve index.html for unknown paths, which both clobbers the
 		// prerendered landing HTML and turns every 404 into a soft 200.
-		"not_found_handling": "404-page"
+		"not_found_handling": "404-page",
+		// Route the service worker and the manifest through the Worker so it can set
+		// their Cache-Control (there is no per-path header option in the assets
+		// config). A browser caches a service-worker script for up to 24 hours, so a
+		// stale worker would hide a deploy from every existing install.
+		"run_worker_first": ["/sw.js", "/manifest.webmanifest"]
 	},
 	// Cloudflare D1 (SQLite). Migrations live in ./drizzle and are applied with
 	// `wrangler d1 migrations apply ygo-draft --local|--remote`.
@@ -82,11 +87,22 @@
 	//    npx wrangler secret put GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET
 	//      (the Google pair is unused until credentials are provided — sign-in
 	//       stays disabled without them)
+	//    npx wrangler secret put VAPID_PRIVATE_KEY        (Web Push; see the vars note)
 	"vars": {
 		"BETTER_AUTH_URL": "https://ygo.moriarty-media.uk",
 		"TURNSTILE_SITEKEY": "0x4AAAAAAGqGFD66wvs0yp9e",
 		// `from` address for outbound mail (must be on an onboarded sending domain).
-		"EMAIL_FROM": "noreply@ygo.moriarty-media.uk"
+		"EMAIL_FROM": "noreply@ygo.moriarty-media.uk",
+		// Web Push (VAPID). The public key ships to the browser and is safe here; the
+		// private key is a Worker secret: `npx wrangler secret put VAPID_PRIVATE_KEY`.
+		// VAPID_SUBJECT must be a `mailto:` address (a localhost URI is rejected by
+		// Safari). Generate a pair once with `npx web-push generate-vapid-keys` and
+		// write the public value into all three copies — this var,
+		// `src/lib/push-client.ts` and `static/sw.js` — then put the private value in
+		// `.dev.vars` locally and in the secret for production. Rotating the pair
+		// invalidates every existing subscription.
+		"VAPID_PUBLIC_KEY": "REPLACE_WITH_VAPID_PUBLIC_KEY",
+		"VAPID_SUBJECT": "mailto:noreply@ygo.moriarty-media.uk"
 	},
 	// Disable the workers.dev host: it serves identical content to the custom
 	// domain, so leaving it indexed splits ranking signals.

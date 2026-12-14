@@ -15,6 +15,7 @@
 	import RochesterDraftView from '#lib/components/RochesterDraftView.svelte';
 	import WinstonDraftView from '#lib/components/WinstonDraftView.svelte';
 	import GridDraftView from '#lib/components/GridDraftView.svelte';
+	import DraftPresenceStrip from '#lib/components/DraftPresenceStrip.svelte';
 	import RulesModal from '#lib/components/RulesModal.svelte';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
@@ -29,6 +30,7 @@
 	import Loading from '#lib/ui/Loading.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import SeatBadge from '#lib/ui/SeatBadge.svelte';
+	import { chimeEnabled, playChime } from '#lib/utils/chime.ts';
 
 	let draftId = $state('');
 	let isLoading = $state(true);
@@ -60,26 +62,42 @@
 		draftStore.store.draftStarted && draftStore.store.participants.length > 0 && myIndex === -1
 	);
 
-	// Whose turn it is in the strict turn-based methods (winston/grid).
-	const currentPlayerId = $derived(
-		draftStore.store.participants[draftStore.store.currentPlayer] ?? ''
+	// Whether this viewer must act right now: winston/grid hand the turn to one
+	// seat, rochester is simultaneous (every seat that has not picked this rotation).
+	const isMyTurn = $derived(
+		draftStore.store.draftStarted &&
+			!draftStore.store.allFinished &&
+			myIndex >= 0 &&
+			(draftStore.store.draftMethod === 'rochester'
+				? !draftStore.store.selectedPlayers.includes(myIndex)
+				: draftStore.store.currentPlayer === myIndex)
 	);
-	const myTurn = $derived(myIndex >= 0 && draftStore.store.currentPlayer === myIndex);
 
-	// Rochester is simultaneous: show which players still owe a pick this rotation.
-	const waitingPlayers = $derived(
-		draftStore.store.participants
-			.map((id, index) => ({ id, index }))
-			.filter(({ index }) => !draftStore.store.selectedPlayers.includes(index))
-			.map(({ id }) => draftStore.playerName(id))
-	);
+	// Page-context nudge for a hidden tab. Web Push is skipped for a connected
+	// socket (see `DraftRoom.runTurnPush`), so this is the only alert while the user
+	// is elsewhere in the browser; a visible tab already shows the turn inline.
+	// Rising edge only, so a state frame that keeps the turn on me stays quiet.
+	let wasMyTurn = false;
+	$effect(() => {
+		const mine = isMyTurn;
+		const rising = mine && !wasMyTurn;
+		wasMyTurn = mine;
+		if (!rising || !document.hidden) return;
+		if (chimeEnabled(draftStore.store.userId)) playChime();
+	});
 
 	// Canonical, context-independent projection of the store for e2e convergence
 	// checks: drop the viewer's id and their own (per-player) drafted deck + the
-	// flags derived from them, so two clients compare byte-for-byte.
+	// flags derived from them, plus display-only presence metadata, so two clients
+	// compare byte-for-byte.
 	const wireState = $derived(
 		JSON.stringify(draftStore.store, (k, v) =>
-			k === 'userId' || k === 'draftedDeck' || k === 'playerFinished' || k === 'hasSelected'
+			k === 'userId' ||
+			k === 'draftedDeck' ||
+			k === 'playerFinished' ||
+			k === 'hasSelected' ||
+			k === 'presenceUsers' ||
+			k === 'participantUsers'
 				? undefined
 				: v
 		)
@@ -523,13 +541,18 @@
 		</div>
 	{:else}
 		<header
-			class="border-ink bg-surface gap-gutter-md px-gutter-md py-gutter-sm flex items-center justify-between border-b-2"
+			class="border-ink bg-surface gap-gutter-sm px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between border-b-2"
 		>
-			<p class="font-body text-body-md text-on-surface">
-				{displayName}
-				<span class="text-on-surface-variant">· Draft ID: {draftId}</span>
-			</p>
-			<div class="gap-gutter-sm flex items-center">
+			<div class="gap-gutter-md flex min-w-0 flex-wrap items-center">
+				<p class="font-body text-body-md text-on-surface min-w-0">
+					{displayName}
+					<span class="text-on-surface-variant">· Draft ID: {draftId}</span>
+				</p>
+				{#if draftStore.store.participants.length > 0}
+					<DraftPresenceStrip />
+				{/if}
+			</div>
+			<div class="gap-gutter-sm flex flex-wrap items-center">
 				{#if isSpectator}
 					<Badge variant="warning" size="lg" data-testid="spectating">
 						<Icon name="users" size="14" />
@@ -551,57 +574,16 @@
 			</div>
 		</header>
 
-		{#if draftStore.store.draftStarted && !draftStore.store.allFinished}
-			{#if isSpectator}
-				<div
-					class="border-outline-variant bg-surface-low rounded-base mx-gutter-md mt-gutter-md gap-gutter-sm px-gutter-md py-gutter-sm flex items-center border"
-					data-testid="turn-banner"
-				>
-					<Icon name="users" size="18" />
-					<span class="font-body text-body-md font-medium">
-						You're watching this draft. Controls are disabled.
-					</span>
-				</div>
-			{:else if draftStore.store.draftMethod === 'rochester'}
-				<div
-					class={[
-						'rounded-base mx-gutter-md mt-gutter-md gap-gutter-sm px-gutter-md py-gutter-sm flex items-center border',
-						waitingPlayers.length === 0 ||
-						(myIndex >= 0 && draftStore.store.selectedPlayers.includes(myIndex))
-							? 'border-outline-variant bg-surface-low text-on-surface'
-							: 'border-ink bg-secondary-container text-on-secondary-container'
-					]}
-					data-testid="turn-banner"
-				>
-					{#if waitingPlayers.length === 0}
-						<Icon name="clock" size="18" />
-						<span class="font-body text-body-md font-medium">Waiting for packs to rotate…</span>
-					{:else if myIndex >= 0 && !draftStore.store.selectedPlayers.includes(myIndex)}
-						<Icon name="play-circle" size="18" />
-						<span class="font-body text-body-md font-medium">Your turn — pick a card</span>
-					{:else}
-						<Icon name="clock" size="18" />
-						<span class="font-body text-body-md font-medium">
-							Waiting for {waitingPlayers.join(', ')}…
-						</span>
-					{/if}
-				</div>
-			{:else}
-				<div
-					class={[
-						'rounded-base mx-gutter-md mt-gutter-md gap-gutter-sm px-gutter-md py-gutter-sm flex items-center border',
-						myTurn
-							? 'border-ink bg-secondary-container text-on-secondary-container'
-							: 'border-outline-variant bg-surface-low text-on-surface'
-					]}
-					data-testid="turn-banner"
-				>
-					<Icon name={myTurn ? 'play-circle' : 'clock'} size="18" />
-					<span class="font-body text-body-md font-medium">
-						{myTurn ? 'Your turn' : `Waiting for ${draftStore.playerName(currentPlayerId)}…`}
-					</span>
-				</div>
-			{/if}
+		{#if draftStore.store.draftStarted && !draftStore.store.allFinished && isSpectator}
+			<div
+				class="border-outline-variant bg-surface-low rounded-base mx-gutter-md mt-gutter-md gap-gutter-sm px-gutter-md py-gutter-sm flex items-center border"
+				data-testid="turn-banner"
+			>
+				<Icon name="users" size="18" />
+				<span class="font-body text-body-md font-medium">
+					You're watching this draft. Controls are disabled.
+				</span>
+			</div>
 		{/if}
 	{/if}
 
