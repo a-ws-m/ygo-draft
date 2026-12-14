@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
 	import { handleCardSelection } from '#lib/utils/draftManager.svelte.ts';
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import CardDetails from '#lib/components/CardDetails.svelte';
@@ -45,16 +44,15 @@
 		return [];
 	});
 
-	// Initialize a timer to check turn state regularly
-	let turnCheckInterval: number;
-
 	// Function to create tooltips for card details
 	function tooltip(card: DraftCard) {
 		return (element: Element) => {
 			void card; // Trigger reactivity for card details
 
 			const tooltipInstance = tippy(element, {
-				content: element.querySelector('.card-details-content')?.innerHTML,
+				// Resolved at show time, not attach time: cells are keyed by
+				// position, so a reused cell must not pin the previous card's HTML.
+				content: '',
 				allowHTML: true,
 				maxWidth: 500,
 				interactive: false,
@@ -64,24 +62,16 @@
 				placement: 'auto',
 				duration: [200, 0],
 				animation: 'shift-away',
-				theme: 'ink'
+				theme: 'ink',
+				onShow(instance) {
+					instance.setContent(
+						instance.reference.querySelector('.card-details-content')?.innerHTML ?? ''
+					);
+				}
 			});
 			return tooltipInstance.destroy;
 		};
 	}
-
-	onMount(() => {
-		// Check turn state every second
-		turnCheckInterval = window.setInterval(() => {
-			// This will automatically update isMyTurn through the $derived binding
-		}, 1000);
-	});
-
-	onDestroy(() => {
-		if (turnCheckInterval) {
-			clearInterval(turnCheckInterval);
-		}
-	});
 
 	function selectRow(rowIndex: number) {
 		if (!isMyTurn) return;

@@ -1,13 +1,11 @@
 <script lang="ts">
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
+	import { lastAcceptedPileLabel } from '../../../worker/draft-engine.ts';
 	import Badge from '#lib/ui/Badge.svelte';
 
 	// Function to get display text for last accepted pile
 	function getLastAcceptedPileText(pileIndex: number): string {
-		if (pileIndex === draftStore.store.numberOfPiles) {
-			return 'Deck';
-		}
-		return (pileIndex + 1).toString();
+		return lastAcceptedPileLabel(pileIndex, draftStore.store.numberOfPiles);
 	}
 </script>
 

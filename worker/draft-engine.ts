@@ -1,9 +1,8 @@
 /**
- * Server-side draft engine — the winston/rochester/grid rules from
- * `src/lib/utils/draftStrategies.ts` + `winstonDraftLogic.ts`, decoupled from
- * Svelte `$state`/`#lib/stores/draftStore` into plain TS over a plain state
- * object. It uses a pure pack scheduler, so the `DraftRoom` Durable Object (and a
- * Node test) can load it directly.
+ * Server-side draft engine — the winston/rochester/grid rules as plain TS over a
+ * plain state object, decoupled from Svelte `$state`/`#lib/stores/draftStore`.
+ * It only imports the pure Rochester scheduler, so the `DraftRoom` Durable Object (and a Node test)
+ * can load it directly.
  *
  * Faithfulness: this mirrors the client strategies' picks, turn order, pack
  * rotation and grid refill. Divergences forced by removing per-client state:
@@ -30,6 +29,8 @@ export interface DraftAction {
 	cardIndex?: number;
 	selectionType?: 'row' | 'column';
 	index?: number;
+	/** Winston: the pile the pressed button was rendered for, so a stale button is rejected. */
+	expectedPile?: number;
 }
 
 export interface DraftEvent {
@@ -39,13 +40,15 @@ export interface DraftEvent {
 
 export interface DraftState {
 	draftId: string;
-	draftMethod: 'winston' | 'rochester' | 'grid';
+	draftMethod: 'winston' | 'rochester' | 'grid' | 'asynchronous';
 	participants: string[];
 	numberOfPlayers: number;
 	numberOfPiles: number;
 	packSize: number;
 	fairRochesterOrder?: boolean;
 	draftedDeckSize: number;
+	/** Whether the finished results show every player's deck (privacy gate for the recap). */
+	showAllDecks: boolean;
 	started: boolean;
 	finished: boolean;
 	currentPlayer: number;
@@ -100,6 +103,8 @@ export interface DraftInit {
 	packSize: number;
 	fairRochesterOrder?: boolean;
 	draftedDeckSize: number;
+	/** Defaults to false when omitted (web-created drafts pass it through explicitly). */
+	showAllDecks?: boolean;
 }
 
 export type ApplyResult = { ok: true; events: DraftEvent[] } | { ok: false; error: string };
@@ -116,6 +121,7 @@ export function init(init: DraftInit, cards: EngineCard[]): DraftState {
 		packSize: init.packSize || 15,
 		...(method === 'rochester' && init.fairRochesterOrder === true && { fairRochesterOrder: true }),
 		draftedDeckSize: init.draftedDeckSize,
+		showAllDecks: init.showAllDecks ?? false,
 		started: true,
 		finished: false,
 		currentPlayer: 0,
@@ -181,6 +187,11 @@ function initWinston(s: DraftState): void {
 function applyWinston(s: DraftState, action: DraftAction, playerIndex: number): ApplyResult {
 	// Winston is strictly turn-based, so the acting user must be the current player.
 	if (s.currentPlayer !== playerIndex) return { ok: false, error: 'Not your turn' };
+	// A Discord button carries the pile it was rendered for; a mismatch means the
+	// message is stale (old DM, re-posted room message) and must not act on the
+	// pile that happens to be current now. The web sends no `expectedPile`.
+	if (action.expectedPile !== undefined && action.expectedPile !== s.currentPileIndex)
+		return { ok: false, error: 'That button is stale — the pile moved on.' };
 	if (action.action === 'pick') return acceptPile(s, playerIndex);
 	if (action.action === 'decline') return declinePile(s, playerIndex);
 	return { ok: false, error: `Unsupported winston action: ${action.action}` };
@@ -512,4 +523,51 @@ function gridMoveToNextPlayer(
 			}
 		}
 	];
+}
+
+// ── Selectors (shared: web views + Discord renderers) ───────────────────────
+// Structural, dependency-free params so both the web store's `DraftCard[]`
+// slices and `WireState` satisfy them without adapters.
+
+/** The winston turn fields a decline decision reads (a `WireState` or `DraftState` satisfies it). */
+export interface WinstonTurn {
+	draftMethod: string;
+	deck: readonly unknown[];
+	piles: readonly { length: number }[];
+	currentPileIndex: number;
+}
+
+/**
+ * Whether the current winston player may decline: declining needs a card in the
+ * deck to grow the current pile, or a non-empty pile after the current one.
+ * NOT the engine's mutation-side force-accept guard in `declinePile` — that rule
+ * is deliberately stricter (last non-empty pile + empty deck forces an accept).
+ */
+export function canDeclineWinston(s: WinstonTurn): boolean {
+	if (s.draftMethod !== 'winston') return false;
+	return s.deck.length > 0 || s.piles.some((pile, i) => i > s.currentPileIndex && pile.length > 0);
+}
+
+/** Display label for `lastAcceptedPile`: `numberOfPiles` is the deck sentinel, else 1-based pile. */
+export function lastAcceptedPileLabel(pileIndex: number, numberOfPiles: number): string {
+	return pileIndex === numberOfPiles ? 'Deck' : String(pileIndex + 1);
+}
+
+/**
+ * The pack a rochester player is picking from, or null when the method is not
+ * rochester, the player is unknown, or the round is out of range.
+ */
+export function currentPackFor<T>(
+	s: {
+		draftMethod: string;
+		rounds: readonly (readonly T[][])[];
+		currentRound: number;
+		currentPackIndex: Record<number, number>;
+	},
+	playerIndex: number
+): T[] | null {
+	if (s.draftMethod !== 'rochester') return null;
+	const packIndex = s.currentPackIndex[playerIndex];
+	if (packIndex === undefined) return null;
+	return s.rounds[s.currentRound]?.[packIndex] ?? null;
 }

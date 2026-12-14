@@ -430,7 +430,7 @@ async function getTicket(id, cookie) {
 	return body.ticket;
 }
 
-/** Thin WebSocket wrapper: tracks the latest authoritative state, counters, presence. */
+/** Thin WebSocket wrapper: tracks the latest authoritative state, counters, roster, presence. */
 class Room {
 	constructor(name) {
 		this.name = name;
@@ -438,6 +438,9 @@ class Room {
 		this.state = null;
 		this.events = [];
 		this.errors = [];
+		// `roster` = waiting-room membership (D1 participants ∪ sockets); `presence`
+		// = live watchers, both phases. Only one is populated per phase.
+		this.roster = [];
 		this.presence = [];
 		this.namesById = {};
 		this.waiters = [];
@@ -470,6 +473,7 @@ class Room {
 		} else if (msg.type === 'event') this.events.push(msg);
 		else if (msg.type === 'error') this.errors.push(msg);
 		else if (msg.type === 'presence') this.presence = msg.users;
+		else if (msg.type === 'roster') this.roster = msg.users;
 		else if (msg.type === 'names')
 			this.namesById = Object.fromEntries(msg.users.map((u) => [u.id, u.name]));
 		this.#flush();
@@ -544,16 +548,16 @@ function assertConverged(A, B, where) {
 	assert.equal(pretty(A.state), pretty(B.state), `${where}: A and B states identical`);
 }
 
-/** Presence must carry `{ id, name }` for the lobby, sourced from the D1 user table. */
-function assertPresenceHasNames(room, label) {
-	assert(room.presence.length > 0, `${label}: presence is non-empty`);
-	for (const u of room.presence)
+/** A roster/presence frame must carry `{ id, name }` for the lobby, sourced from the D1 user table. */
+function assertFrameHasNames(users, label) {
+	assert(users.length > 0, `${label}: frame is non-empty`);
+	for (const u of users)
 		assert(
 			typeof u.id === 'string' &&
 				u.id.length > 0 &&
 				typeof u.name === 'string' &&
 				u.name.length > 0,
-			`${label}: presence entry is { id, name } (got ${pretty(u)})`
+			`${label}: entry is { id, name } (got ${pretty(u)})`
 		);
 }
 
@@ -584,11 +588,11 @@ async function runDraft(method) {
 	await A.open(id, t1);
 	await B.open(id, t2);
 	await Promise.all([
-		A.waitFor((r) => r.presence.length === 2, 'presence=2 A'),
-		B.waitFor((r) => r.presence.length === 2, 'presence=2 B')
+		A.waitFor((r) => r.roster.length === 2, 'roster=2 A'),
+		B.waitFor((r) => r.roster.length === 2, 'roster=2 B')
 	]);
-	assertPresenceHasNames(A, `${method} presence A`);
-	assertPresenceHasNames(B, `${method} presence B`);
+	assertFrameHasNames(A.roster, `${method} roster A`);
+	assertFrameHasNames(B.roster, `${method} roster B`);
 
 	await startDraft(id, c1);
 	await Promise.all([
@@ -697,11 +701,11 @@ async function runReconnect() {
 	await A.open(id, await getTicket(id, c1));
 	await B.open(id, await getTicket(id, c2));
 	await Promise.all([
-		A.waitFor((r) => r.presence.length === 2, 'reconnect presence'),
-		B.waitFor((r) => r.presence.length === 2, 'reconnect presence')
+		A.waitFor((r) => r.roster.length === 2, 'reconnect roster'),
+		B.waitFor((r) => r.roster.length === 2, 'reconnect roster')
 	]);
-	assertPresenceHasNames(A, 'reconnect presence A');
-	assertPresenceHasNames(B, 'reconnect presence B');
+	assertFrameHasNames(A.roster, 'reconnect roster A');
+	assertFrameHasNames(B.roster, 'reconnect roster B');
 	await startDraft(id, c1);
 	await Promise.all([
 		A.waitFor((r) => r.state?.started, 'reconnect started A'),
@@ -801,8 +805,8 @@ async function runGridIndivisible() {
 	await A.open(id, await getTicket(id, u1.cookie));
 	await B.open(id, await getTicket(id, u2.cookie));
 	await Promise.all([
-		A.waitFor((r) => r.presence.length === 2, 'indivisible presence=2 A'),
-		B.waitFor((r) => r.presence.length === 2, 'indivisible presence=2 B')
+		A.waitFor((r) => r.roster.length === 2, 'indivisible roster=2 A'),
+		B.waitFor((r) => r.roster.length === 2, 'indivisible roster=2 B')
 	]);
 	await startDraft(id, u1.cookie);
 	await Promise.all([
@@ -848,8 +852,8 @@ async function runAdmission() {
 
 	const A = new Room('A:admission');
 	await A.open(id, await getTicket(id, u1.cookie));
-	await A.waitFor((r) => r.presence.length === 1, 'admission presence=1 A');
-	assertPresenceHasNames(A, 'admission presence=1 A');
+	await A.waitFor((r) => r.roster.length === 1, 'admission roster=1 A');
+	assertFrameHasNames(A.roster, 'admission roster=1 A');
 
 	// Mint a ticket for the third user while a seat is still free; the DO must
 	// still refuse the upgrade once the room has filled (it is authoritative).
@@ -858,11 +862,11 @@ async function runAdmission() {
 	const B = new Room('B:admission');
 	await B.open(id, await getTicket(id, u2.cookie));
 	await Promise.all([
-		A.waitFor((r) => r.presence.length === 2, 'admission presence=2 A'),
-		B.waitFor((r) => r.presence.length === 2, 'admission presence=2 B')
+		A.waitFor((r) => r.roster.length === 2, 'admission roster=2 A'),
+		B.waitFor((r) => r.roster.length === 2, 'admission roster=2 B')
 	]);
-	assertPresenceHasNames(A, 'admission presence=2 A');
-	assertPresenceHasNames(B, 'admission presence=2 B');
+	assertFrameHasNames(A.roster, 'admission roster=2 A');
+	assertFrameHasNames(B.roster, 'admission roster=2 B');
 
 	const C = new Room('C:admission');
 	await assert.rejects(
@@ -877,13 +881,13 @@ async function runAdmission() {
 	});
 	assert.equal(fullRes.status, 403, `third user connect -> 403 full (got ${fullRes.status})`);
 	assert.equal(fullBody?.error, 'Draft room is full', 'third user gets the full message');
-	assert.equal(A.presence.length, 2, 'refused third user did not connect');
+	assert.equal(A.roster.length, 2, 'refused third user did not connect');
 
 	// A second socket for an already-seated user: allowed, no extra seat.
 	const A2 = new Room('A2:admission');
 	await A2.open(id, await getTicket(id, u1.cookie));
-	await A2.waitFor((r) => r.presence.length === 2, 'admission duplicate socket presence=2');
-	assert.equal(A.presence.length, 2, 'reconnecting seat-holder does not consume a third seat');
+	await A2.waitFor((r) => r.roster.length === 2, 'admission duplicate socket roster=2');
+	assert.equal(A.roster.length, 2, 'reconnecting seat-holder does not consume a third seat');
 	A2.close();
 
 	// Start the draft; the waiting-room capacity rule no longer applies.
@@ -908,7 +912,7 @@ async function runAdmission() {
 	await C2.open(id, afterBody.ticket);
 	await C2.waitFor((r) => r.state?.started, 'spectator sees started state');
 	assertConverged(A, C2, 'spectator sees the live state');
-	assertPresenceHasNames(C2, 'spectator presence');
+	assertFrameHasNames(C2.presence, 'spectator presence');
 
 	// A spectator cannot act: the engine's participant check rejects the write,
 	// and neither state nor version moves.

@@ -75,6 +75,8 @@ export interface CubeInput {
 export interface CreateDraftRequest {
 	draft: DraftInput;
 	cubes: CubeInput[];
+	/** Advertise the draft in the project's Discord #lfg channel (needs a linked account). */
+	advertise?: boolean;
 }
 
 export interface GetDraftResponse {

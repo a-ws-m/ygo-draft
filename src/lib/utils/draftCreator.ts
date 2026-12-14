@@ -36,7 +36,7 @@ interface RarityDistribution {
 interface ExpandedCube {
 	card_id: number;
 	apiData: any;
-	custom_rarity?: string;
+	custom_rarity?: string | null;
 	index?: number;
 }
 
@@ -56,6 +56,7 @@ interface ExpandedCube {
  * @param sourceCubeId - Public cube this draft launches from, when opened from one
  * @param showAllDecks - Whether the results screen shows every player's deck
  * @param name - Optional draft label (trimmed/capped server-side)
+ * @param advertise - Whether to announce the draft in the Discord #lfg channel
  * @returns A promise that resolves with the draft ID.
  */
 export async function createDraft(
@@ -82,96 +83,28 @@ export async function createDraft(
 	sourceCubeId?: string, // Public cube this draft launches from, when opened from one
 	showAllDecks: boolean = false, // Show every player's deck on the results screen
 	name?: string, // Optional draft label
-	fairRochesterOrder: boolean = false
+	advertise?: boolean, // Announce the draft in the Discord #lfg channel
+	fairRochesterOrder = false
 ): Promise<string> {
 	try {
-		// Expand the cube into individual cards based on their quantity
-		const expandedCube: ExpandedCube[] = [];
-		for (const card of cube) {
-			for (let i = 0; i < card.quantity; i++) {
-				expandedCube.push({
-					card_id: card.id, // Ensure card_id is properly set from the card.id
-					apiData: card.apiData, // Include API data for rarity information
-					custom_rarity: card.custom_rarity // Include custom rarity if present
-				});
-			}
-		}
+		const { draft, cubes } = buildDraftPayload(cube, {
+			draftMethod,
+			poolSize,
+			numberOfPlayers,
+			numberOfPiles,
+			packSize,
+			extraDeckAtEnd,
+			rarityDistribution,
+			draftedDeckSize: drafted_deck_size,
+			picksPerPack,
+			allowOverlap,
+			showAllDecks,
+			fairRochesterOrder,
+			name,
+			sourceCubeId
+		});
 
-		let cubeWithIndexes: ExpandedCube[];
-
-		if (draftMethod === 'asynchronous' && allowOverlap) {
-			// For async drafts with overlap, create a separate pool for each player
-			const playerPoolSize = Math.floor(poolSize / numberOfPlayers);
-			cubeWithIndexes = [];
-			let currentIndex = 0;
-
-			for (let playerIndex = 0; playerIndex < numberOfPlayers; playerIndex++) {
-				// Process the card pool for this player
-				const limitedPlayerCube = processCardPool(
-					[...expandedCube], // Create a copy of the expanded cube
-					rarityDistribution,
-					packSize,
-					1, // Single player for individual pool
-					playerPoolSize,
-					extraDeckAtEnd,
-					draftMethod
-				);
-
-				// Assign player index and global index to each card
-				const playerCubeWithIndexes = limitedPlayerCube.map((entry, idx) => ({
-					...entry,
-					index: currentIndex + idx // Global index across all players
-				}));
-
-				// Add this player's cards to the overall cube
-				cubeWithIndexes = [...cubeWithIndexes, ...playerCubeWithIndexes];
-
-				// Update the current index for the next player
-				currentIndex += playerPoolSize;
-			}
-
-			console.log(
-				`Async draft with overlap: Created ${numberOfPlayers} separate pools of ${playerPoolSize} cards each.`
-			);
-		} else {
-			// Process the card pool for the draft
-			const limitedCube = processCardPool(
-				expandedCube,
-				rarityDistribution,
-				packSize,
-				numberOfPlayers,
-				poolSize,
-				extraDeckAtEnd,
-				draftMethod
-			);
-
-			// Assign shuffled indexes to the cards
-			cubeWithIndexes = limitedCube.map((entry, index) => ({ ...entry, index }));
-		}
-
-		// Reduce to the wire shape; the server fills owner/pile/picked.
-		const cubes: CubeInput[] = cubeWithIndexes.map((entry) => ({
-			card_id: entry.card_id,
-			index: entry.index as number,
-			custom_rarity: entry.custom_rarity ?? null
-		}));
-
-		const draft: DraftInput = {
-			draft_method: draftMethod,
-			pool_size: poolSize,
-			number_of_players: numberOfPlayers,
-			number_of_piles: numberOfPiles,
-			pack_size: packSize,
-			drafted_deck_size: drafted_deck_size ?? null,
-			picks_per_pack: draftMethod === 'asynchronous' ? picksPerPack : undefined,
-			show_all_decks: showAllDecks,
-			fair_rochester_order: fairRochesterOrder,
-			// `undefined` is dropped by JSON.stringify, so the body is unchanged when absent.
-			name: name || undefined,
-			source_cube_id: sourceCubeId
-		};
-
-		const id = await api.createDraft(draft, cubes);
+		const id = await api.createDraft(draft, cubes, advertise);
 
 		console.log(
 			`Draft and cube successfully created for ${draftMethod} draft with ${poolSize} cards.`
@@ -181,6 +114,144 @@ export async function createDraft(
 		console.error('Error creating draft:', error);
 		throw error;
 	}
+}
+
+/** The creator options that shape a draft's payload (the web form and the bot both build one). */
+export interface DraftPayloadInput {
+	draftMethod: string;
+	poolSize: number;
+	numberOfPlayers: number;
+	numberOfPiles?: number;
+	packSize?: number;
+	extraDeckAtEnd?: boolean;
+	rarityDistribution?: RarityDistribution | null;
+	draftedDeckSize?: number;
+	picksPerPack?: number;
+	allowOverlap?: boolean;
+	showAllDecks?: boolean;
+	fairRochesterOrder?: boolean;
+	name?: string;
+	sourceCubeId?: string;
+}
+
+/**
+ * Builds the `{ draft, cubes }` payload — card expansion by quantity, rarity /
+ * extra-deck shaping, shuffled indexes — shared by the web form and the Discord
+ * bot so the same cube drafts the same way on either.
+ */
+export function buildDraftPayload(
+	cube: {
+		id: number;
+		quantity: number;
+		apiData?: any;
+		custom_rarity?: string | null;
+	}[],
+	opts: DraftPayloadInput
+): { draft: DraftInput; cubes: CubeInput[] } {
+	const {
+		draftMethod,
+		poolSize,
+		numberOfPlayers,
+		numberOfPiles = 3,
+		packSize = 5,
+		extraDeckAtEnd = false,
+		rarityDistribution = null,
+		draftedDeckSize,
+		picksPerPack,
+		allowOverlap = false,
+		showAllDecks = false,
+		fairRochesterOrder,
+		name,
+		sourceCubeId
+	} = opts;
+
+	// Expand the cube into individual cards based on their quantity
+	const expandedCube: ExpandedCube[] = [];
+	for (const card of cube) {
+		for (let i = 0; i < card.quantity; i++) {
+			expandedCube.push({
+				card_id: card.id, // Ensure card_id is properly set from the card.id
+				apiData: card.apiData, // Include API data for rarity information
+				custom_rarity: card.custom_rarity // Include custom rarity if present
+			});
+		}
+	}
+
+	let cubeWithIndexes: ExpandedCube[];
+
+	if (draftMethod === 'asynchronous' && allowOverlap) {
+		// For async drafts with overlap, create a separate pool for each player
+		const playerPoolSize = Math.floor(poolSize / numberOfPlayers);
+		cubeWithIndexes = [];
+		let currentIndex = 0;
+
+		for (let playerIndex = 0; playerIndex < numberOfPlayers; playerIndex++) {
+			// Process the card pool for this player
+			const limitedPlayerCube = processCardPool(
+				[...expandedCube], // Create a copy of the expanded cube
+				rarityDistribution,
+				packSize,
+				1, // Single player for individual pool
+				playerPoolSize,
+				extraDeckAtEnd,
+				draftMethod
+			);
+
+			// Assign player index and global index to each card
+			const playerCubeWithIndexes = limitedPlayerCube.map((entry, idx) => ({
+				...entry,
+				index: currentIndex + idx // Global index across all players
+			}));
+
+			// Add this player's cards to the overall cube
+			cubeWithIndexes = [...cubeWithIndexes, ...playerCubeWithIndexes];
+
+			// Update the current index for the next player
+			currentIndex += playerPoolSize;
+		}
+
+		console.log(
+			`Async draft with overlap: Created ${numberOfPlayers} separate pools of ${playerPoolSize} cards each.`
+		);
+	} else {
+		// Process the card pool for the draft
+		const limitedCube = processCardPool(
+			expandedCube,
+			rarityDistribution,
+			packSize,
+			numberOfPlayers,
+			poolSize,
+			extraDeckAtEnd,
+			draftMethod
+		);
+
+		// Assign shuffled indexes to the cards
+		cubeWithIndexes = limitedCube.map((entry, index) => ({ ...entry, index }));
+	}
+
+	// Reduce to the wire shape; the server fills owner/pile/picked.
+	const cubes: CubeInput[] = cubeWithIndexes.map((entry) => ({
+		card_id: entry.card_id,
+		index: entry.index as number,
+		custom_rarity: entry.custom_rarity ?? null
+	}));
+
+	const draft: DraftInput = {
+		draft_method: draftMethod,
+		pool_size: poolSize,
+		number_of_players: numberOfPlayers,
+		number_of_piles: numberOfPiles,
+		pack_size: packSize,
+		drafted_deck_size: draftedDeckSize ?? null,
+		picks_per_pack: draftMethod === 'asynchronous' ? picksPerPack : undefined,
+		show_all_decks: showAllDecks,
+		fair_rochester_order: fairRochesterOrder || undefined,
+		// `undefined` is dropped by JSON.stringify, so the body is unchanged when absent.
+		name: name || undefined,
+		source_cube_id: sourceCubeId
+	};
+
+	return { draft, cubes };
 }
 
 /**

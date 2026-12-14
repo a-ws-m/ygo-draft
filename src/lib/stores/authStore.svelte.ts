@@ -54,6 +54,7 @@ export async function signInAnonymous(captchaToken: string) {
 
 		if (error) throw error;
 		await initializeAuth();
+		await completePendingConnect();
 		return { success: true, data };
 	} catch (error) {
 		console.error('Error signing in anonymously:', error);
@@ -68,6 +69,7 @@ export async function signInWithEmail(email: string, password: string) {
 	const { data, error } = await authClient.signIn.email({ email, password });
 	if (error) return { success: false, error };
 	await initializeAuth();
+	await completePendingConnect();
 	return { success: true, data };
 }
 
@@ -75,7 +77,22 @@ export async function signInWithEmail(email: string, password: string) {
 // nothing to POST a Turnstile token to (the server's captcha `endpoints`
 // deliberately omit `/sign-in/social`) and no session to refresh here.
 export async function signInWithProvider(provider: 'github' | 'discord') {
-	const { data, error } = await authClient.signIn.social({ provider });
+	// A deferred "connect Discord" intent (see `savePendingConnect`) has to
+	// survive this redirect and be finished once the visitor is signed in, so
+	// steer the return trip: signing in with the provider they wanted to connect
+	// already links it (land on the confirmation), any other provider returns to
+	// the connect intent, which `/my` runs.
+	const pending = getPendingConnect();
+	if (pending) clearPendingConnect();
+	const callbackURL =
+		pending && provider === pending
+			? `/my?connected=${provider}`
+			: pending
+				? `/my?connect=${pending}`
+				: undefined;
+	const { data, error } = await authClient.signIn.social(
+		callbackURL ? { provider, callbackURL, errorCallbackURL: '/my' } : { provider }
+	);
 	if (error) return { success: false, error };
 	return { success: true, data };
 }
@@ -95,6 +112,7 @@ export async function signUpWithEmail(email: string, password: string, captchaTo
 	);
 	if (error) return { success: false, error };
 	await initializeAuth();
+	await completePendingConnect();
 	return { success: true, data };
 }
 
@@ -163,4 +181,92 @@ export function subscribeToAuthChanges() {
 		store.session = value.data ?? null;
 		store.loading = value.isPending;
 	});
+}
+
+// ── Connected accounts ───────────────────────────────────────────────────────
+// Discord is the only provider the app offers as a *connection* (GitHub is a
+// sign-in method too, but linking it to an existing account is Discord-only for
+// now), so these helpers are Discord-specific.
+
+export type LinkedAccount = {
+	/** better-auth `account` row id — the unlink key, not the provider's id. */
+	id: string;
+	providerId: string;
+	accountId: string;
+};
+
+// The Discord bot sends people to `/my?connect=discord`. A signed-out visitor
+// can't start the OAuth flow yet, so the intent rides localStorage until they
+// finish signing in — the sign-in helpers above then run the link for the
+// now-current session type.
+// shortcut: the stored intent never expires, so an abandoned one still fires on
+// the next in-page sign-in; add a timestamp if that ever surprises someone.
+const PENDING_CONNECT_KEY = 'pendingConnect';
+
+export function savePendingConnect() {
+	if (browser) localStorage.setItem(PENDING_CONNECT_KEY, 'discord');
+}
+
+export function getPendingConnect(): 'discord' | null {
+	if (!browser) return null;
+	return localStorage.getItem(PENDING_CONNECT_KEY) === 'discord' ? 'discord' : null;
+}
+
+export function clearPendingConnect() {
+	if (browser) localStorage.removeItem(PENDING_CONNECT_KEY);
+}
+
+// One link attempt at a time. `connectDiscord` hands the browser to the OAuth
+// provider, so two callers reacting to the same `?connect=discord` (the store
+// helper and the `/my` panel) must not start competing redirects. Reset on
+// failure so the visitor can retry; a success ends in a full page load.
+let connectInFlight = false;
+
+// Connect Discord to the current session. The correct call depends on the
+// session type:
+//  - anonymous: `signIn.social` mints a *permanent* user, fires the anonymous
+//    plugin's `onLinkAccount` (migrating drafts/cubes/favourites) and deletes
+//    the anon row — so the guest's session becomes permanent.
+//  - permanent: `linkSocial` attaches Discord to the existing account.
+// The provider redirects away on success; only pre-OAuth failures (401/403)
+// land here. A link *refusal* returns to `/my?error=…` (see the panel).
+export async function connectDiscord() {
+	if (connectInFlight) return { success: true };
+	connectInFlight = true;
+
+	const callbackURL = '/my?connected=discord';
+	const errorCallbackURL = '/my';
+	const isAnonymous = !!store.session?.user?.isAnonymous;
+	const { error } = isAnonymous
+		? await authClient.signIn.social({ provider: 'discord', callbackURL, errorCallbackURL })
+		: await authClient.linkSocial({ provider: 'discord', callbackURL, errorCallbackURL });
+
+	if (error) {
+		connectInFlight = false;
+		return { success: false, error };
+	}
+	return { success: true };
+}
+
+// Finish a deferred "connect Discord" intent after an in-page sign-in: clear it
+// and start the link for the now-current session type. No-op without an intent.
+async function completePendingConnect() {
+	if (!getPendingConnect()) return;
+	clearPendingConnect();
+	await connectDiscord();
+}
+
+// The provider accounts linked to the signed-in user.
+export async function listLinkedAccounts() {
+	const { data, error } = await authClient.listAccounts();
+	if (error) return { success: false as const, error };
+	return { success: true as const, data: (data ?? []) as LinkedAccount[] };
+}
+
+// Detach a linked provider. `id` is the account row id (from
+// `listLinkedAccounts`), not the provider's account id.
+export async function unlinkAccount(id: string) {
+	const { error } = await authClient.unlinkAccount({ accountId: id });
+	if (error) return { success: false as const, error };
+	return { success: true as const };
 }

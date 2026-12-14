@@ -7,7 +7,13 @@
 		respondToFriend,
 		type FriendsResponse
 	} from '#lib/api/friends.ts';
-	import { store as authStore, resendVerificationEmail } from '#lib/stores/authStore.svelte.ts';
+	import {
+		store as authStore,
+		resendVerificationEmail,
+		savePendingConnect
+	} from '#lib/stores/authStore.svelte.ts';
+	import { page } from '$app/state';
+	import { browser } from '$app/env';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
@@ -37,6 +43,16 @@
 	const verified = $derived(
 		!!sessionUser && !sessionUser.isAnonymous && !!sessionUser.emailVerified
 	);
+
+	// The Discord bot links people here with `?connect=discord` to connect their
+	// account. A signed-out visitor can't start the OAuth flow yet, so remember
+	// the intent — the store finishes it once they sign in. `/my` sets
+	// `prerender = false`, but `url.searchParams` still throws during the
+	// prerender pass, so read it client-side only.
+	const wantsConnect = $derived(browser && page.url.searchParams.get('connect') === 'discord');
+	$effect(() => {
+		if (!authStore.loading && !signedIn && wantsConnect) savePendingConnect();
+	});
 
 	// The nav's profile chip lands here, so the account tab is the default.
 	let tab = $state('account');
@@ -262,9 +278,16 @@
 				<ProfileEditor />
 			{:else}
 				<div class="gap-gutter-lg flex w-full max-w-2xl flex-col">
-					<Alert variant="info" title="Sign in to manage your account">
-						Sign in to set a profile picture and display name.
-					</Alert>
+					{#if wantsConnect}
+						<Alert variant="info" title="Sign in to connect Discord">
+							Sign in — or create an account — and we'll connect Discord to it. Use the same email
+							on both and it links in one step.
+						</Alert>
+					{:else}
+						<Alert variant="info" title="Sign in to manage your account">
+							Sign in to set a profile picture and display name.
+						</Alert>
+					{/if}
 					<Card>
 						<LoginPrompt />
 					</Card>

@@ -301,3 +301,27 @@
 .tippy-box[data-theme~='ink'] .tippy-content {
 	@apply p-gutter-sm text-body-md;
 }
+
+/* The typography plugin's `--tw-prose-*` defaults are a fixed light palette, so
+   bare `prose` went unreadable in dark mode. Point them at the F1 tokens, which
+   already flip under `.dark` — one definition themes both modes. The
+   `--tw-prose-invert-*` set is left alone: it only applies when a `prose-invert`
+   class is present, which nothing in the app uses. */
+.prose {
+	--tw-prose-body: var(--on-surface-variant);
+	--tw-prose-headings: var(--on-surface);
+	--tw-prose-lead: var(--on-surface-variant);
+	--tw-prose-links: var(--primary);
+	--tw-prose-bold: var(--on-surface);
+	--tw-prose-counters: var(--on-surface-variant);
+	--tw-prose-bullets: var(--outline);
+	--tw-prose-hr: var(--outline-variant);
+	--tw-prose-quotes: var(--on-surface);
+	--tw-prose-quote-borders: var(--outline-variant);
+	--tw-prose-captions: var(--on-surface-variant);
+	--tw-prose-th-borders: var(--outline);
+	--tw-prose-td-borders: var(--outline-variant);
+	--tw-prose-code: var(--on-surface);
+	--tw-prose-pre-code: var(--on-surface);
+	--tw-prose-pre-bg: var(--surface-high);
+}

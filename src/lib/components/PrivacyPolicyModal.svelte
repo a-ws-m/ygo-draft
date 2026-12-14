@@ -17,9 +17,7 @@
 	size="lg"
 	class="max-h-[90vh] overflow-y-auto"
 >
-	<div
-		class="prose prose-sm prose-headings:font-display prose-headings:text-on-surface prose-p:text-on-surface-variant prose-li:text-on-surface-variant prose-strong:text-on-surface prose-a:text-[var(--primary)] max-w-none"
-	>
+	<div class="prose prose-sm prose-headings:font-display max-w-none">
 		<p>
 			Your privacy is important to us. This policy outlines what information we collect and how we
 			use it.

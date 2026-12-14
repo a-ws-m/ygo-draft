@@ -3,6 +3,7 @@
 	import * as api from '#lib/api/index.ts';
 	import {
 		applyState,
+		applyRoster,
 		applyPresence,
 		applyNames,
 		applyEvent,
@@ -10,6 +11,7 @@
 		setActionSender
 	} from '#lib/utils/draftManager.svelte.ts';
 	import CardList from '#lib/components/CardList.svelte';
+	import DeckExportPanel from '#lib/components/DeckExportPanel.svelte';
 	import RochesterDraftView from '#lib/components/RochesterDraftView.svelte';
 	import WinstonDraftView from '#lib/components/WinstonDraftView.svelte';
 	import GridDraftView from '#lib/components/GridDraftView.svelte';
@@ -211,6 +213,7 @@
 					return;
 				}
 				if (msg.type === 'state') applyState(msg.state);
+				else if (msg.type === 'roster') applyRoster(msg.users);
 				else if (msg.type === 'presence') applyPresence(msg.users);
 				else if (msg.type === 'names') applyNames(msg.users);
 				else if (msg.type === 'event') applyEvent(msg.event, msg.payload);
@@ -302,10 +305,9 @@
 	onDestroy(closeSocket);
 
 	async function startDraft() {
-		// Participants come from the room's live presence, so starting with fewer
-		// than the advertised roster is supported (the creator confirms first).
-		if (draftStore.store.connectedUsers === 0) return;
-
+		// Membership is D1 participants ∪ the live roster, resolved server-side, so
+		// starting with fewer players than advertised is supported (the creator
+		// confirms first).
 		showStartAnyway = false;
 		try {
 			await api.startDraft(draftId);
@@ -334,10 +336,11 @@
 
 <Modal
 	bind:open={showStartAnyway}
-	title="Start with {draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers} players?"
+	title="Start with {draftStore.store.rosterUsers.length}/{draftStore.store
+		.numberOfPlayers} players?"
 >
 	<p>
-		Only the {draftStore.store.connectedUsers} players in the room will draft. Anyone who joins later
+		Only the {draftStore.store.rosterUsers.length} players in the room will draft. Anyone who joins later
 		will watch.
 	</p>
 	{#snippet footer()}
@@ -432,13 +435,13 @@
 								Players
 							</span>
 							<Badge variant="secondary" data-testid="presence-count">
-								{draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers}
+								{draftStore.store.rosterUsers.length}/{draftStore.store.numberOfPlayers}
 							</Badge>
 						</div>
 
 						<ul class="gap-gutter-sm flex flex-col">
 							{#each Array(draftStore.store.numberOfPlayers) as _, seat (seat)}
-								{@const user = draftStore.store.presenceUsers[seat]}
+								{@const user = draftStore.store.rosterUsers[seat]}
 								<li
 									class={[
 										'rounded-base gap-gutter-sm px-gutter-sm py-gutter-xs flex items-center border',
@@ -496,14 +499,14 @@
 					<Alert variant="success" class="w-full text-left">
 						All players have joined! Waiting for host to start the draft…
 					</Alert>
-				{:else if isCreator && draftStore.store.connectedUsers >= 2}
+				{:else if isCreator && draftStore.store.rosterUsers.length >= 2}
 					<Button
 						variant="warning"
 						onclick={() => (showStartAnyway = true)}
 						data-testid="start-anyway"
 						class="w-full"
 					>
-						Start now with {draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers} players
+						Start now with {draftStore.store.rosterUsers.length}/{draftStore.store.numberOfPlayers} players
 					</Button>
 				{:else}
 					<Alert variant="warning" class="w-full text-left">Waiting for more players to join…</Alert
@@ -536,7 +539,7 @@
 					Rules
 				</Button>
 				<Badge variant="neutral" size="lg" data-testid="presence-count">
-					{draftStore.store.connectedUsers}/{draftStore.store.numberOfPlayers} Connected
+					{draftStore.store.participants.length}/{draftStore.store.numberOfPlayers} players
 				</Badge>
 			</div>
 		</header>
@@ -636,9 +639,12 @@
 								</div>
 								<CardList
 									cube={draftStore.store.draftedDecks[index] ?? []}
-									showYdkDownload={true}
+									showYdkDownload={false}
 									showChart={true}
 								/>
+								<!-- The export panel owns the .ydk download, next to the deck code
+								     copy. Rendered only for decks the viewer may see (outer guard). -->
+								<DeckExportPanel deck={draftStore.store.draftedDecks[index] ?? []} />
 							</div>
 						</Card>
 					{/if}
