@@ -80,6 +80,7 @@
 	let extraDeckAtEnd = $state(false); // Changed default to false
 	let allowOverlap = $state(false); // New state for allowing overlap in player packs
 	let showAllDecks = $state(false); // Show every participant's deck on the results screen (off by default)
+	let advertise = $state(false); // Announce the draft in the project's Discord #lfg channel (off by default)
 	let draftName = $state(''); // Optional label shown in the waiting room / results
 	let useRarityDistribution = $state(false); // New state for rarity distribution option
 	let commonPerPack = $derived(draftMethod == 'asynchronous' ? 10 : 7);
@@ -504,7 +505,9 @@
 				// Show every participant's deck on the results screen
 				showAllDecks,
 				// Optional draft label
-				draftName.trim() || undefined
+				draftName.trim() || undefined,
+				// Announce the draft in the project's Discord #lfg channel
+				advertise
 			);
 
 			// Store draft settings in sessionStorage for additional backup
@@ -697,7 +700,14 @@
 	<button
 		type="button"
 		aria-label={label}
-		{onclick}
+		onclick={(e) => {
+			// Guard: if this trigger is ever nested inside a <label>, a click would
+			// forward to the labelled control. Stop it; the focusin the click produces
+			// still opens the tooltip. (All callers sit outside a label today.)
+			e.preventDefault();
+			e.stopPropagation();
+			onclick?.();
+		}}
 		class={[
 			'rounded-base font-body border-ink bg-surface-lowest text-on-surface hover:bg-surface-container text-label-lg inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center border font-semibold',
 			focusRing,
@@ -974,15 +984,19 @@
 			</p>
 		</div>
 
-		<!-- New option for allowing overlap in packs with tooltip -->
+		<!-- New option for allowing overlap in packs with tooltip. The help trigger
+		     is a SIBLING of the checkbox (same shape as the other form tooltips),
+		     not a Checkbox child — a child lands the tooltip holder inside the
+		     <label> and breaks the row. -->
 		<div class="gap-gutter-xs flex flex-col">
-			<Checkbox
-				id="allow-overlap"
-				bind:checked={allowOverlap}
-				onchange={validateOptions}
-				label="Allow overlap in player packs"
-			>
-				<div class="ml-gutter-sm">
+			<div class="flex items-center">
+				<Checkbox
+					id="allow-overlap"
+					bind:checked={allowOverlap}
+					onchange={validateOptions}
+					label="Allow overlap in player packs"
+				/>
+				<div class="ml-gutter-sm relative">
 					<Tooltip>
 						{@render helpTrigger('Overlap option information')}
 						<div class="tooltip-content hidden">
@@ -1004,7 +1018,7 @@
 						</div>
 					</Tooltip>
 				</div>
-			</Checkbox>
+			</div>
 			{#if allowOverlap}
 				<p class={['ml-gutter-xl', mutedClass]}>
 					Each player pool: {playerPoolSize} cards (total: {poolSize} cards for all players)
@@ -1053,6 +1067,40 @@
 		bind:checked={showAllDecks}
 		label="Show all players' decks when the draft ends"
 	/>
+
+	<!-- Public-draft option: off by default. A bare checkbox like `show-all-decks`;
+	     the help trigger is a sibling in a block-level row so the option gets its
+	     own line (bare inline-flex labels otherwise wrap inline and share a row). -->
+	<div class="flex items-center">
+		<Checkbox
+			id="advertise"
+			data-testid="advertise"
+			bind:checked={advertise}
+			label="Public draft"
+		/>
+		<div class="ml-gutter-sm relative">
+			<Tooltip interactive>
+				{@render helpTrigger('Public draft information')}
+				<div class="tooltip-content hidden">
+					<div class="gap-gutter-sm flex flex-col">
+						<h4 class="font-body text-title-md text-on-surface">Public draft</h4>
+						<p class={mutedClass}>
+							Posts the draft in the community Discord #lfg channel so anyone there can join. You
+							need a linked Discord account to use this.
+						</p>
+						<p class={mutedClass}>
+							<a
+								class="hover:text-primary-container text-[var(--primary)] underline underline-offset-2"
+								href="https://discord.gg/atbNpQ4PVP"
+								target="_blank"
+								rel="noopener noreferrer">Join the Discord</a
+							>
+						</p>
+					</div>
+				</div>
+			</Tooltip>
+		</div>
+	</div>
 
 	<!-- Option Validation Error -->
 	{#if optionErrorMessage}

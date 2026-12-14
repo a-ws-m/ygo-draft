@@ -90,10 +90,14 @@ function throwCubeError(error: unknown): never {
 	throw error;
 }
 
-export async function createDraft(draft: DraftInput, cubes: CubeInput[]): Promise<string> {
+export async function createDraft(
+	draft: DraftInput,
+	cubes: CubeInput[],
+	advertise?: boolean
+): Promise<string> {
 	const { id } = await request<{ id: string }>('/api/drafts', {
 		method: 'POST',
-		body: JSON.stringify({ draft, cubes })
+		body: JSON.stringify({ draft, cubes, advertise })
 	});
 	return id;
 }

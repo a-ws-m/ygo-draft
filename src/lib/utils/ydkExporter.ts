@@ -3,43 +3,58 @@
  * YDK format has sections for main deck, extra deck, and side deck
  */
 export function convertToYdk(cube: any[]): string {
+	const { main, extra } = deckPasscodes(cube);
+
 	// YDK file header
 	let ydkContent = '#created by YGO Draft\n';
 	ydkContent += '#main\n';
 
-	// Separate main deck and extra deck cards
-	const mainDeckCards: number[] = [];
-	const extraDeckCards: number[] = [];
-
-	cube.forEach((card) => {
-		// Check if this is an Extra Deck monster
-		const isExtraDeck = isExtraDeckCard(card);
-
-		// Add card ID the appropriate number of times based on quantity
-		const quantity = card.quantity || 1;
-		const cardId = card.id; // Fixed: Use card.id instead of card.apiData.id
-
-		for (let i = 0; i < quantity; i++) {
-			if (isExtraDeck) {
-				extraDeckCards.push(cardId);
-			} else {
-				mainDeckCards.push(cardId);
-			}
-		}
-	});
-
-	// Add main deck card IDs
-	mainDeckCards.forEach((id) => {
+	main.forEach((id) => {
 		ydkContent += `${id}\n`;
 	});
 
-	// Add extra deck section
 	ydkContent += '#extra\n';
-	extraDeckCards.forEach((id) => {
+	extra.forEach((id) => {
 		ydkContent += `${id}\n`;
 	});
 
 	return ydkContent;
+}
+
+/**
+ * The `.ydk` and `ydke://` exporters share this deck→passcode split: each card's
+ * `id` repeated `quantity` times, routed to `extra` for Extra Deck monster types.
+ * A draft has no side deck.
+ */
+function deckPasscodes(deck: any[]): { main: number[]; extra: number[] } {
+	const main: number[] = [];
+	const extra: number[] = [];
+	deck.forEach((card) => {
+		const target = isExtraDeckCard(card) ? extra : main;
+		const quantity = card.quantity || 1;
+		for (let i = 0; i < quantity; i++) target.push(card.id);
+	});
+	return { main, extra };
+}
+
+/** One YDKE section: `ids` as uint32 little-endian bytes, base64-encoded. `''` when empty. */
+function encodeSection(ids: number[]): string {
+	const bytes = new Uint8Array(ids.length * 4);
+	const view = new DataView(bytes.buffer);
+	ids.forEach((id, i) => view.setUint32(i * 4, id, true));
+	let binary = '';
+	for (const b of bytes) binary += String.fromCharCode(b);
+	return btoa(binary);
+}
+
+/**
+ * A `ydke://` deck code: base64 of the passcodes (uint32 little-endian) with the
+ * main / extra / side lists joined by `!`. A draft has no side deck, so the third
+ * section is empty. This is the string dueling clients import.
+ */
+export function toYdke(deck: any[]): string {
+	const { main, extra } = deckPasscodes(deck);
+	return `ydke://${encodeSection(main)}!${encodeSection(extra)}!`;
 }
 
 /**

@@ -1,5 +1,6 @@
 allowBuilds:
   '@tailwindcss/oxide': true
+  canvas: true
   core-js: true
   esbuild: true
   workerd: true

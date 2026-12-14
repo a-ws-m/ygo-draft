@@ -166,7 +166,9 @@ for (const method of METHODS) {
 
 		const snapshot = await readWire(s.A);
 		await s.B.close();
-		await expect(s.A.getByTestId('presence-count')).toContainText('1/2');
+		// Post-start the badge is membership (D1 participants), not watchers: a
+		// dropped socket must not change it.
+		await expect(s.A.getByTestId('presence-count')).toContainText('2/2 players');
 
 		// Reopen the same user's seat in the same context; it must resync exactly.
 		const B2 = await openDraft(s.ctxB, s.draftId);
@@ -178,7 +180,7 @@ for (const method of METHODS) {
 			.toBe(true);
 		await expectConverged([s.A, B2], 'after reconnect');
 		s.B = B2;
-		await expect(s.A.getByTestId('presence-count')).toContainText('2/2');
+		await expect(s.A.getByTestId('presence-count')).toContainText('2/2 players');
 
 		await playToCompletion(s, method);
 		await dispose(s);

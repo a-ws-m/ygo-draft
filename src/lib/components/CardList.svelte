@@ -262,10 +262,17 @@
 	// One delegated tippy over the whole tile grid. Instances are created lazily
 	// on first hover/focus of a card (not eagerly for every card), and the
 	// `.card-details-content` hook + `ink` theme are preserved.
+	//
+	// Content is resolved in `onShow`, not via the `content` option: the tile grid
+	// is keyed by position, so Svelte reuses a tile's DOM element for a different
+	// card whenever `cube` changes (e.g. a Winston/Rochester pile swap). A tippy
+	// instance is created once per target element and caches whatever `content`
+	// it was given at that moment, so reading `.card-details-content` only at
+	// creation would pin the first card's HTML to a reused tile forever.
 	function tileTooltips(node: HTMLElement) {
 		const instance = delegate(node, {
 			target: '[data-card-tip]',
-			content: (ref) => ref.querySelector('.card-details-content')?.innerHTML ?? '',
+			content: '',
 			allowHTML: true,
 			maxWidth: 500,
 			interactive: false,
@@ -275,7 +282,12 @@
 			placement: 'auto',
 			duration: [200, 0],
 			animation: 'shift-away',
-			theme: 'ink'
+			theme: 'ink',
+			onShow(instance) {
+				instance.setContent(
+					instance.reference.querySelector('.card-details-content')?.innerHTML ?? ''
+				);
+			}
 		});
 		return () => instance.destroy();
 	}

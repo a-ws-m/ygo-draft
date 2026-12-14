@@ -77,6 +77,8 @@
 	//    npx wrangler secret put LIVE_TICKET_SECRET   (HMAC key for WS ticket signing)
 	//    npx wrangler secret put GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET
 	//    npx wrangler secret put DISCORD_CLIENT_ID / DISCORD_CLIENT_SECRET
+	//    npx wrangler secret put DISCORD_BOT_TOKEN        (bot token for the REST API)
+	//    npx wrangler secret put DISCORD_PUBLIC_KEY       (hex Ed25519 key for interaction signatures)
 	//    npx wrangler secret put GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET
 	//      (the Google pair is unused until credentials are provided — sign-in
 	//       stays disabled without them)

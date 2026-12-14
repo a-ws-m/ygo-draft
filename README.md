@@ -4,6 +4,8 @@
 
 <p><img title="ygo draft logo" src="static/favicon.svg" height="200" ></p>
 
+[![Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/atbNpQ4PVP)
+
 </div>
 
 A web application for creating and participating in custom Yu-Gi-Oh! card drafts with your friends. Upload your cube, configure your draft settings, and draft cards in real-time.

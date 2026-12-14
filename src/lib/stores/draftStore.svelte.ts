@@ -1,11 +1,12 @@
 import type { DraftCard, PresenceUser } from '#lib/types.ts';
+import { currentPackFor } from '../../../worker/draft-engine.ts';
 
 // Create a store object instead of individual exported states. The DO broadcast
 // `state` is projected into these fields so the existing views read unchanged.
 export const store = $state({
 	draftId: '',
-	connectedUsers: 0,
-	presenceUsers: [] as PresenceUser[], // Connected players + names, for seats/turns
+	rosterUsers: [] as PresenceUser[], // Waiting-room roster: D1 participants ∪ sockets (membership)
+	watchersCount: 0, // Live web sockets, display only — never a membership signal
 	participantNames: {} as Record<string, string>, // Stored-participant names (incl. disconnected seats)
 	currentPileIndex: 0,
 	draftReady: false,
@@ -71,8 +72,8 @@ export function initializeDraft(data: any) {
 export function resetDraftStore() {
 	// Reset all store properties
 	store.draftId = '';
-	store.connectedUsers = 0;
-	store.presenceUsers = [];
+	store.rosterUsers = [];
+	store.watchersCount = 0;
 	store.participantNames = {};
 	store.currentPileIndex = 0;
 	store.draftReady = false;
@@ -107,20 +108,12 @@ export function resetDraftStore() {
 
 // Get the current pack for a player in Rochester draft
 export function getCurrentPack(playerIndex: number) {
-	if (store.draftMethod !== 'rochester') return null;
-	if (store.rounds.length === 0) return null;
-
-	const packIndex = store.currentPackIndex[playerIndex];
-	if (packIndex === undefined || store.currentRound >= store.rounds.length) return null;
-
-	return store.rounds[store.currentRound][packIndex];
+	return currentPackFor(store, playerIndex);
 }
 
 /** A player's display name from stored participants, live presence, then a short id. */
 export function playerName(id: string): string {
 	return (
-		store.participantNames[id] ||
-		store.presenceUsers.find((u) => u.id === id)?.name ||
-		id.slice(0, 8)
+		store.participantNames[id] || store.rosterUsers.find((u) => u.id === id)?.name || id.slice(0, 8)
 	);
 }

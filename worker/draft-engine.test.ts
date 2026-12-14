@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { DraftInit, DraftState, EngineCard } from './draft-engine.ts';
-import { applyAction, init } from './draft-engine.ts';
+import type { DraftInit, DraftState, EngineCard, WinstonTurn } from './draft-engine.ts';
+import {
+	applyAction,
+	canDeclineWinston,
+	currentPackFor,
+	init,
+	lastAcceptedPileLabel
+} from './draft-engine.ts';
 
 function cards(count: number, from = 0): EngineCard[] {
 	return Array.from({ length: count }, (_, i) => ({ id: 1000 + from + i, index: from + i }));
@@ -115,5 +121,46 @@ describe('grid', () => {
 		expect(last.ok).toBe(true);
 		expect(s.finished).toBe(true);
 		expect(s.draftedDecks[0]).toHaveLength(6);
+	});
+});
+
+describe('selectors', () => {
+	const turn = (over: Partial<WinstonTurn> = {}): WinstonTurn => ({
+		draftMethod: 'winston',
+		deck: [],
+		piles: [],
+		currentPileIndex: 0,
+		...over
+	});
+
+	it('canDeclineWinston: needs deck cards or a non-empty pile after the current one', () => {
+		expect(canDeclineWinston(turn({ piles: [{ length: 0 }, { length: 0 }] }))).toBe(false);
+		expect(canDeclineWinston(turn({ deck: [{}], piles: [{ length: 0 }] }))).toBe(true);
+		expect(canDeclineWinston(turn({ piles: [{ length: 0 }, { length: 1 }] }))).toBe(true);
+		// A non-empty pile *before* the current one does not allow a decline.
+		expect(
+			canDeclineWinston(turn({ piles: [{ length: 1 }, { length: 0 }], currentPileIndex: 1 }))
+		).toBe(false);
+		// Not winston → never eligible.
+		expect(canDeclineWinston(turn({ draftMethod: 'rochester', deck: [{}] }))).toBe(false);
+	});
+
+	it('lastAcceptedPileLabel: numberOfPiles is the Deck sentinel', () => {
+		expect(lastAcceptedPileLabel(0, 3)).toBe('1');
+		expect(lastAcceptedPileLabel(2, 3)).toBe('3');
+		expect(lastAcceptedPileLabel(3, 3)).toBe('Deck');
+	});
+
+	it('currentPackFor: guards method, unknown player and round out of range', () => {
+		const s = {
+			draftMethod: 'rochester',
+			rounds: [[['a']], [['b']]],
+			currentRound: 0,
+			currentPackIndex: { 0: 0, 1: 0 }
+		};
+		expect(currentPackFor(s, 0)).toEqual(['a']);
+		expect(currentPackFor({ ...s, draftMethod: 'grid' }, 0)).toBeNull();
+		expect(currentPackFor(s, 9)).toBeNull();
+		expect(currentPackFor({ ...s, currentRound: 5 }, 0)).toBeNull();
 	});
 });

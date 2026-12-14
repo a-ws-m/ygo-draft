@@ -7,6 +7,7 @@
 		"dev": "vite dev",
 		"build": "wrangler types && vite build",
 		"preview": "wrangler dev worker/index.ts --port 4173 --infer-origin-from-routes=false",
+		"preview:discord": "node scripts/discord-preview.ts",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "wrangler types && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
@@ -43,6 +44,7 @@
 		"eslint-config-prettier": "^10.1.8",
 		"eslint-plugin-svelte": "^3.12.2",
 		"globals": "^16.3.0",
+		"hint": "^7.1.13",
 		"prettier": "^3.6.2",
 		"prettier-plugin-svelte": "^3.4.0",
 		"prettier-plugin-tailwindcss": "^0.6.14",
@@ -56,6 +58,7 @@
 		"wrangler": "^4.173.1"
 	},
 	"dependencies": {
+		"@cf-wasm/photon": "^0.4.0",
 		"@tailwindcss/typography": "^0.5.16",
 		"better-auth": "^1.7.30",
 		"chart.js": "^4.5.0",

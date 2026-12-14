@@ -9,5 +9,7 @@ export const variables = defineEnvVars({
 	GITHUB_CLIENT_ID: { schema: (input) => input },
 	GITHUB_CLIENT_SECRET: { schema: (input) => input },
 	DISCORD_CLIENT_ID: { schema: (input) => input },
-	DISCORD_CLIENT_SECRET: { schema: (input) => input }
+	DISCORD_CLIENT_SECRET: { schema: (input) => input },
+	DISCORD_BOT_TOKEN: { schema: (input) => input },
+	DISCORD_PUBLIC_KEY: { schema: (input) => input }
 });

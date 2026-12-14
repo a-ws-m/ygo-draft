@@ -33,7 +33,7 @@ export const GET = async ({ params, locals }) => {
 	if (draft.status === 'waiting') {
 		const room = env.DRAFT_ROOM;
 		if (!room) return fail(503, 'Realtime unavailable');
-		const connected = await room.getByName(params.id).getPresence();
+		const connected = await room.getByName(params.id).connectedUserIds();
 		if (!connected.includes(locals.user.id) && connected.length >= (draft.numberOfPlayers ?? 0))
 			return fail(403, 'Draft room is full');
 	}

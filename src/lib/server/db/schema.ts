@@ -84,6 +84,38 @@ export const drafts = sqliteTable(
 );
 
 /**
+ * Binds one Discord channel to one draft. `channel_id` is the private per-draft text
+ * channel. `message_id` is the bot's current turn/results message in it (re-POSTed if
+ * mod-deleted). The binding IS the channel manifest: channels are deleted before this row.
+ */
+export const discordBindings = sqliteTable(
+	'discord_bindings',
+	{
+		channelId: text('channel_id').primaryKey(),
+		guildId: text('guild_id'),
+		draftId: text('draft_id')
+			.notNull()
+			.references(() => drafts.id, { onDelete: 'cascade' }),
+		messageId: text('message_id'),
+		// Where the *public* announcement lives (the invoking channel + message id),
+		// captured after create. The `DraftRoom` DO PATCHes it as web joiners appear;
+		// NULL when the announcement id was never captured (degrades to no seat sync).
+		announcementChannelId: text('announcement_channel_id'),
+		announcementMessageId: text('announcement_message_id'),
+		// The turn message's current card-grid attachment (Discord snowflake) and the
+		// composition hash it was uploaded for — so an unchanged re-push (the
+		// ensure-on-connect path) retains the attachment instead of re-uploading it.
+		attachmentId: text('attachment_id'),
+		attachmentHash: text('attachment_hash'),
+		createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+		createdAt: integer('created_at', { mode: 'timestamp' })
+			.default(sql`(unixepoch())`)
+			.notNull()
+	},
+	(t) => [uniqueIndex('discord_bindings_draft_id_unique').on(t.draftId)]
+);
+
+/**
  * Ids YGOProDeck has no card for, so a miss is not re-fetched on every request.
  * Rows older than the route's TTL are ignored (no scheduled cleanup needed).
  */

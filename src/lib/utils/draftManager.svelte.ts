@@ -2,7 +2,13 @@ import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 import * as api from '#lib/api/index.ts';
 import type { CardRow } from '#lib/api/index.ts';
 import { formatCardsFromDatabase } from '#lib/services/cardService.ts';
-import type { DraftAction, DraftCard, DraftState, PresenceUser, WireCard } from '#lib/types.ts';
+import type { DraftCard, PresenceUser } from '#lib/types.ts';
+import {
+	canDeclineWinston,
+	type DraftAction,
+	type WireCard,
+	type WireState
+} from '../../../worker/draft-engine.ts';
 
 /**
  * The `DraftRoom` Durable Object is the single source of truth. This module is
@@ -26,7 +32,7 @@ function send(action: DraftAction) {
 const cardsById = new Map<number, DraftCard>();
 const attempted = new Set<number>();
 const pendingHydration = new Set<number>();
-let lastState: DraftState | null = null;
+let lastState: WireState | null = null;
 
 /** Load card rows (from `api.getCards`) and rebuild the current state from them. */
 export function hydrateCards(rows: CardRow[]) {
@@ -68,7 +74,7 @@ async function fetchMissingCards() {
 }
 
 /** Project the authoritative (id-only) DO state into the fields the views already read. */
-export function applyState(state: DraftState | null) {
+export function applyState(state: WireState | null) {
 	if (!state) return;
 	lastState = state;
 	const me = draftStore.store.userId;
@@ -119,11 +125,21 @@ export function applyState(state: DraftState | null) {
 	if (pendingHydration.size > 0) void fetchMissingCards();
 }
 
-/** Presence from the waiting room: who is connected, and whether the room is full. */
-export function applyPresence(users: PresenceUser[]) {
-	draftStore.store.presenceUsers = users;
-	draftStore.store.connectedUsers = users.length;
+/**
+ * Roster frame (waiting room): the membership view — stored D1 participants ∪
+ * connected sockets, names included. Drives `draftReady`.
+ */
+export function applyRoster(users: PresenceUser[]) {
+	draftStore.store.rosterUsers = users;
 	draftStore.store.draftReady = users.length === draftStore.store.numberOfPlayers;
+}
+
+/**
+ * Presence frame: the live web sockets (watchers), display only — never a
+ * membership signal. A Discord-only player has membership and no watcher here.
+ */
+export function applyPresence(users: PresenceUser[]) {
+	draftStore.store.watchersCount = users.length;
 }
 
 /** Names for the draft's stored participants, so disconnected seats still render a name. */
@@ -157,16 +173,5 @@ export function handleDeclineCurrentPile() {
 }
 
 export function canPlayerDeclineCurrentOption() {
-	const { store } = draftStore;
-	if (store.draftMethod !== 'winston') return false;
-
-	// Can decline if the deck is not empty
-	if (store.deck && store.deck.length > 0) return true;
-
-	// Can decline if a non-empty pile exists after the current pile
-	if (store.currentPileIndex < store.piles.length - 1) {
-		return store.piles.some((pile, index) => index > store.currentPileIndex && pile.length > 0);
-	}
-
-	return false;
+	return canDeclineWinston(draftStore.store);
 }

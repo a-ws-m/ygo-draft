@@ -1,7 +1,22 @@
 import { DurableObject } from 'cloudflare:workers';
 import { recordCubeLaunch } from '../src/lib/server/cube-launches';
+import { clearBinding, getBindingByDraft, type Binding } from '../src/lib/discord/data.ts';
+import { discordApi } from '../src/lib/discord/rest.ts';
+import { discordUserIdFor } from '../src/lib/discord/identity.ts';
+import { recordError, recordStage } from '../src/lib/discord/diagnostics.ts';
+import {
+	syncAnnouncementStarted,
+	syncDraftMessage,
+	syncGridTurnDm,
+	syncRochesterPackDm,
+	syncWaitingRoom as syncWaitingRoomData,
+	syncWinstonPileDm
+} from '../src/lib/discord/sync.ts';
+import type { DraftSummary } from '../src/lib/discord/render.ts';
+import { createDb, type Db } from '../src/lib/server/db/index.ts';
 import {
 	applyAction,
+	currentPackFor,
 	init,
 	toWireState,
 	type ApplyResult,
@@ -18,6 +33,33 @@ import {
 const STATE_KEY = 'state';
 // A finished draft keeps its state this long — the reconnect-see-your-deck window.
 const STATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+// A live draft's room dies this long after the last activity.
+const IDLE_MS = 24 * 60 * 60 * 1000;
+// An async draft idles for a week between picks.
+const ASYNC_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
+// The two deadlines are independent, persisted on their own keys because they
+// outlive the `state` key; the single alarm slot serves whichever comes first.
+const CHANNEL_DELETE_AT_KEY = 'channelDeleteAt';
+const STATE_DELETE_AT_KEY = 'stateDeleteAt';
+// User ids already announced in the room ("X joined the draft"), so a socket
+// reconnect never re-announces. Seeded with the creator on first write.
+const WAITING_JOINERS_KEY = 'waitingJoiners';
+// Per-player winston DM transport state (per-draft, so it lives in DO storage, not
+// D1). `dm:<userId>` holds the living DM message's { channelId, messageId };
+// `dmfail:<userId>` marks a warned failure (DMs closed) so the room is warned once
+// — it is retried each turn and cleared on the first success, so reopening DMs heals.
+const DM_KEY = (userId: string) => `dm:${userId}`;
+const DM_FAIL_KEY = (userId: string) => `dmfail:${userId}`;
+// The last DM signature sent to a player, so a push that leaves their pack/pile/turn
+// unchanged does not re-DM them (every pick would otherwise spam every player).
+const DM_SIG_KEY = (userId: string) => `dmsig:${userId}`;
+// A failed room-message push arms a short retry so a transient Discord/D1 blip
+// heals itself with no user action. Bounded by `PUSH_MAX_ATTEMPTS` so it can
+// never loop forever; both keys are cleared on the next success.
+const PUSH_RETRY_AT_KEY = 'pushRetryAt';
+const PUSH_RETRY_ATTEMPTS_KEY = 'pushRetryAttempts';
+const PUSH_RETRY_MS = 30 * 1000;
+const PUSH_MAX_ATTEMPTS = 3;
 
 /**
  * One instance per draft (`getByName(draftId)`), reached only through the Worker
@@ -26,35 +68,352 @@ const STATE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
  * every state change, the DO persists the snapshot and broadcasts the *full*
  * authoritative state after each change.
  *
- * Presence is the socket tag list (`acceptWebSocket(ws, [userId])`), so it
- * survives hibernation with no extra storage. SQLite KV backs only the *slim*
- * wire snapshot (card ids + indexes), so storage matches the ~KB the socket
- * already sends; an evicted/restarted object reloads it lazily from
- * `this.currentState()`.
+ * Two distinct notions, never conflated:
+ *   - **Membership (roster)** = `drafts.participants` (D1, authoritative, socket-
+ *     independent), surfaced in the waiting room as `participants ∪ sockets`.
+ *     A Discord-only player has membership and may have no web socket at all —
+ *     that is correct, and presence is never synthesised for them.
+ *   - **Presence (watchers)** = live web sockets, display-only, in both phases.
+ *     Presence is the socket tag list (`acceptWebSocket(ws, [userId])`), so it
+ *     survives hibernation with no extra storage.
+ *
+ * SQLite KV backs only the *slim* wire snapshot (card ids + indexes), so storage
+ * matches the ~KB the socket already sends; an evicted/restarted object reloads
+ * it lazily from `this.currentState()`.
  *
  * Protocol (JSON text frames) — servers send `state` to *every* socket; clients
  * MUST render from `state` and treat `event` as informational only:
  *   client -> DO  { type: 'action', action: 'pick' | 'decline' | 'grid-select',
  *                   cardIndex?, selectionType?, index? }
  *                 { type: 'snapshot-request' }
- *   DO -> client  { type: 'presence', users: { id, name }[] }               (connected sockets)
- *                 { type: 'names', users: { id, name }[] }                   (every stored participant)
+ *   DO -> client  { type: 'roster', users: { id, name }[] }    (waiting only: participants ∪ sockets)
+ *                 { type: 'presence', users: { id, name }[] }  (always: connected sockets only)
+ *                 { type: 'names', users: { id, name }[] }     (every stored participant)
  *                 { type: 'state', state: WireState | null }   (cards are { id, index }, hydrated client-side)
  *                 { type: 'event', event, payload }
  *                 { type: 'error', message }        (acting socket only)
  *
  * Start (also an RPC, called by the SvelteKit start route):
- *   getPresence() -> connected user ids, for presence-sourced participants.
+ *   connectedUserIds() -> connected user ids, to union into `participants`.
  *   start(draftId) -> read cubes from D1, init the engine, persist, and
  *                     broadcast `state` + `draft-started`.
  */
 export class DraftRoom extends DurableObject {
 	private state?: DraftState;
+	private db?: Db;
+	/** This draft's Discord binding, read once per DO lifetime (one DO = one draft). */
+	private discordBinding?: Binding | null;
+	/** The draft's message summary (cube name + setup fields), filled by `start`. */
+	private draftSummary?: DraftSummary;
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
 		// Hibernated sockets answer ping without waking the object.
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+	}
+
+	private bindingDb(): Db {
+		return (this.db ??= createDb(this.env.DB));
+	}
+
+	/** The live window for a draft's method: async drafts idle far longer. */
+	private idleMs(method: string | undefined): number {
+		return (method ?? '').toLowerCase() === 'asynchronous' ? ASYNC_IDLE_MS : IDLE_MS;
+	}
+
+	/** The draft's binding, read once and cached for this DO's lifetime. */
+	private async getBinding(draftId: string): Promise<Binding | null> {
+		if (this.discordBinding === undefined) {
+			this.discordBinding = await getBindingByDraft(this.bindingDb(), draftId);
+		}
+		return this.discordBinding;
+	}
+
+	/** Fire-and-forget Discord refresh — a sync bug must never fail a draft action. */
+	private pushSync(state: WireState): void {
+		this.pushRoomMessage(state);
+		// The private per-turn DMs ride the same hook, next to the room push.
+		this.ctx.waitUntil(this.pushWinstonDm(state));
+		this.ctx.waitUntil(this.pushRochesterPacks(state));
+		this.ctx.waitUntil(this.pushGridTurnDm(state));
+	}
+
+	/**
+	 * Fire-and-forget room-message refresh. A failure (missing message, transient
+	 * Discord/D1 error) arms a bounded retry via {@link onPushResult} instead of
+	 * giving up — the room's only controls live on that message, so leaving it
+	 * unposted is a permanent deadlock. Never throws into the caller.
+	 */
+	private pushRoomMessage(state: WireState): void {
+		this.ctx.waitUntil(this.runRoomPush(state));
+	}
+
+	/** Push the room message, then clear or arm the retry deadline. Never throws. */
+	private async runRoomPush(state: WireState): Promise<void> {
+		const binding = this.discordBinding;
+		if (!binding) return;
+		let ok = false;
+		try {
+			ok = await syncDraftMessage(this.env, binding, state);
+		} catch (err) {
+			// `syncDraftMessage` never throws, but a bug here must not kill the action.
+			console.error(
+				JSON.stringify({
+					event: 'discord-push-sync-failed',
+					draftId: state.draftId,
+					err: String(err)
+				})
+			);
+			await recordStage(this.bindingDb(), 'push:sync-failed', { draftId: state.draftId });
+		}
+		await this.onPushResult(ok);
+	}
+
+	/**
+	 * A live message clears the retry deadline; a failed push arms the next one
+	 * (now + 30s) until `PUSH_MAX_ATTEMPTS` is reached, then stops. The deadline
+	 * folds into the single alarm slot via {@link scheduleAlarm}.
+	 */
+	private async onPushResult(ok: boolean): Promise<void> {
+		if (ok) {
+			const pending = await this.ctx.storage.get(PUSH_RETRY_AT_KEY);
+			const attempts = await this.ctx.storage.get(PUSH_RETRY_ATTEMPTS_KEY);
+			// Nothing to clear on the common path; reset the budget after a recovery.
+			if (pending === undefined && attempts === undefined) return;
+			await this.ctx.storage.delete(PUSH_RETRY_AT_KEY);
+			await this.ctx.storage.delete(PUSH_RETRY_ATTEMPTS_KEY);
+		} else {
+			const attempts = (await this.ctx.storage.get<number>(PUSH_RETRY_ATTEMPTS_KEY)) ?? 0;
+			if (attempts >= PUSH_MAX_ATTEMPTS) {
+				// Exhausted: the failure is already persisted to diagnostics.
+				await this.ctx.storage.delete(PUSH_RETRY_AT_KEY);
+			} else {
+				await this.ctx.storage.put(PUSH_RETRY_ATTEMPTS_KEY, attempts + 1);
+				await this.ctx.storage.put(PUSH_RETRY_AT_KEY, Date.now() + PUSH_RETRY_MS);
+			}
+		}
+		await this.scheduleAlarm();
+	}
+
+	/**
+	 * Re-run the room push on connect so a room left without its message (a failed
+	 * push) is repaired on any reload — no game action needed. Non-blocking and
+	 * never throws into the socket-upgrade path.
+	 */
+	private async ensureRoomMessage(state: DraftState): Promise<void> {
+		try {
+			// The push writes the message id + attachment, so re-read the binding here:
+			// a reload's re-push must see the current attachment and retain it (a plain
+			// JSON PATCH) instead of re-uploading a duplicate.
+			this.discordBinding = undefined;
+			await this.getBinding(state.draftId);
+			await this.runRoomPush(toWireState(state));
+		} catch (err) {
+			console.error(
+				JSON.stringify({
+					event: 'discord-connect-ensure-failed',
+					draftId: state.draftId,
+					err: String(err)
+				})
+			);
+		}
+	}
+
+	/**
+	 * DM the current winston player their pile as soon as it is their turn (and on
+	 * every later pile change), as a fresh message per turn so Discord notifies.
+	 * Only for a live winston draft. Wrapped so it can never throw into an action.
+	 */
+	private async pushWinstonDm(state: WireState): Promise<void> {
+		try {
+			if (state.draftMethod !== 'winston' || !state.started || state.finished) return;
+			const index = state.currentPlayer;
+			const userId = state.participants[index];
+			if (!userId) return;
+
+			const pile = state.piles[state.currentPileIndex] ?? [];
+			// Key on the pile's *cards*, not its length: an accepted pile is refilled to
+			// the same length, so length alone would never change and dedupe every turn.
+			const signature = `${state.currentPlayer}:${state.currentPileIndex}:${pile
+				.map((card) => card.index)
+				.join(',')}`;
+			await this.pushPrivateDm(userId, signature, (snowflake, prev) =>
+				syncWinstonPileDm(this.env, state, snowflake, prev)
+			);
+		} catch (err) {
+			console.error(JSON.stringify({ event: 'discord-dm-failed', err: String(err) }));
+		}
+	}
+
+	/**
+	 * DM every rochester player their current pack when it changes (the initial deal
+	 * and each rotation), as a fresh message so Discord notifies. A player who has
+	 * already picked this rotation is skipped — they are DM'd only at the deal and
+	 * when a rotation hands them a new pack — and a player whose pack signature is
+	 * unchanged is skipped too. Never throws.
+	 */
+	private async pushRochesterPacks(state: WireState): Promise<void> {
+		try {
+			if (state.draftMethod !== 'rochester' || !state.started || state.finished) return;
+			for (let i = 0; i < state.participants.length; i++) {
+				if (state.selectedPlayers.includes(i)) continue; // already picked this rotation
+				const userId = state.participants[i];
+				if (!userId) continue;
+				const pack = currentPackFor(state, i) ?? [];
+				const signature = `${state.currentRound}:${state.currentPackIndex[i]}:${pack.length}`;
+				await this.pushPrivateDm(userId, signature, (snowflake, prev) =>
+					syncRochesterPackDm(this.env, state, i, snowflake, prev)
+				);
+			}
+		} catch (err) {
+			console.error(JSON.stringify({ event: 'discord-pack-dm-failed', err: String(err) }));
+		}
+	}
+
+	/**
+	 * DM whoever's turn it is in a grid draft (the board stays in the room). The
+	 * signature includes the player's drafted count, so it changes on *every* turn —
+	 * a bare `currentPlayer` would repeat (0,1,0,1…) and suppress the nudge. Never throws.
+	 */
+	private async pushGridTurnDm(state: WireState): Promise<void> {
+		try {
+			if (state.draftMethod !== 'grid' || !state.started || state.finished) return;
+			const player = state.currentPlayer;
+			const userId = state.participants[player];
+			if (!userId) return;
+			const signature = `${player}:${state.draftedDecks[player]?.length ?? 0}`;
+			await this.pushPrivateDm(userId, signature, (snowflake, prev) =>
+				syncGridTurnDm(this.env, state, snowflake, prev)
+			);
+		} catch (err) {
+			console.error(JSON.stringify({ event: 'discord-grid-dm-failed', err: String(err) }));
+		}
+	}
+
+	/**
+	 * Send (or refresh) one player's private DM when its `signature` changed, storing
+	 * the new ids. An unlinked player is skipped (nowhere private to send it). A
+	 * permanent failure (DMs closed / no mutual guild) warns the room once; a later
+	 * successful send clears it so a player who reopened DMs recovers. Never throws.
+	 */
+	private async pushPrivateDm(
+		userId: string,
+		signature: string,
+		send: (
+			snowflake: string,
+			prev: { channelId?: string; messageIds?: string[] }
+		) => Promise<
+			{ ok: true; channelId: string; messageIds: string[] } | { ok: false; reason: string }
+		>
+	): Promise<void> {
+		// Dedupe first: an unchanged signature skips the D1 lookup and the send.
+		if ((await this.ctx.storage.get<string>(DM_SIG_KEY(userId))) === signature) return;
+
+		const snowflake = await discordUserIdFor(this.bindingDb(), userId);
+		if (!snowflake) return; // unlinked: there is nowhere private to send it
+
+		const prev =
+			(await this.ctx.storage.get<{ channelId: string; messageIds: string[] }>(DM_KEY(userId))) ??
+			{};
+		const result = await send(snowflake, prev);
+		if (result.ok) {
+			// A send that works clears any earlier failure, so a player who reopened
+			// their DMs recovers instead of staying DM-broken for the whole draft.
+			await this.ctx.storage.delete(DM_FAIL_KEY(userId));
+			await this.ctx.storage.put(DM_KEY(userId), {
+				channelId: result.channelId,
+				messageIds: result.messageIds
+			});
+			await this.ctx.storage.put(DM_SIG_KEY(userId), signature);
+			return;
+		}
+		// Warn the room once per player; the buttons above still work. Kept set so we
+		// do not spam, but retried on the next signature change in case DMs reopened.
+		const warned = await this.ctx.storage.get<boolean>(DM_FAIL_KEY(userId));
+		await this.ctx.storage.put(DM_FAIL_KEY(userId), true);
+		if (!warned) await this.warnDmFailed(snowflake);
+	}
+
+	/** One room note when a player's DM is unreachable — the buttons above still work. */
+	private async warnDmFailed(snowflake: string): Promise<void> {
+		const binding = this.discordBinding;
+		if (!binding) return;
+		await discordApi(this.env, `/channels/${binding.channelId}/messages`, {
+			method: 'POST',
+			body: JSON.stringify({
+				content: `I couldn’t DM <@${snowflake}> — press the buttons above.`
+			})
+		});
+	}
+
+	/** Patch the public announcement to its started state (drops the Start button). */
+	private pushAnnouncementStarted(): void {
+		const binding = this.discordBinding;
+		const state = this.state;
+		const summary = this.draftSummary;
+		if (!binding || !state || !summary) return;
+		this.ctx.waitUntil(
+			syncAnnouncementStarted(this.env, binding, toWireState(state), summary).catch((err) => {
+				// `syncAnnouncementStarted` never throws; this guard covers future edits.
+				console.error(
+					JSON.stringify({
+						event: 'discord-announcement-start-failed',
+						draftId: state.draftId,
+						err: String(err)
+					})
+				);
+				return recordError(this.bindingDb(), 'announcement-start-failed', err, {
+					draftId: state.draftId
+				});
+			})
+		);
+	}
+
+	/**
+	 * Refresh the waiting room: PATCH the public announcement's seat count and post
+	 * a join notice for every newly-seen participant (web presence ∪ D1
+	 * participants — this DO observes both). Only while the draft has not started
+	 * and the announcement was captured at create. The dedupe set lives in DO
+	 * storage (`waitingJoiners`), seeded with the creator. Never throws.
+	 */
+	private async syncWaitingRoom(): Promise<void> {
+		try {
+			const draftId = this.ctx.id.name;
+			if (!draftId) return;
+			if (await this.currentState()) return; // started: the room message owns it
+			const binding = await getBindingByDraft(this.bindingDb(), draftId);
+			this.discordBinding = binding;
+			if (!binding?.announcementChannelId || !binding.announcementMessageId) return;
+			const known =
+				(await this.ctx.storage.get<string[]>(WAITING_JOINERS_KEY)) ??
+				(binding.createdBy ? [binding.createdBy] : []);
+			const next = await syncWaitingRoomData(this.env, binding, this.users(), known);
+			if (next.length !== known.length) await this.ctx.storage.put(WAITING_JOINERS_KEY, next);
+		} catch (err) {
+			console.error(
+				JSON.stringify({ event: 'discord-waiting-room-sync-failed', err: String(err) })
+			);
+		}
+	}
+
+	/**
+	 * Point the single alarm slot at the earliest persisted deadline (or clear it
+	 * when none remains). A deadline already in the past fires immediately.
+	 */
+	private async scheduleAlarm(): Promise<void> {
+		const [channelAt, stateAt, retryAt] = await Promise.all([
+			this.ctx.storage.get<number>(CHANNEL_DELETE_AT_KEY),
+			this.ctx.storage.get<number>(STATE_DELETE_AT_KEY),
+			this.ctx.storage.get<number>(PUSH_RETRY_AT_KEY)
+		]);
+		const deadlines = [channelAt, stateAt, retryAt].filter(
+			(t): t is number => typeof t === 'number'
+		);
+		if (deadlines.length === 0) {
+			await this.ctx.storage.deleteAlarm();
+			return;
+		}
+		await this.ctx.storage.setAlarm(Math.max(Math.min(...deadlines), Date.now()));
 	}
 
 	/** Distinct user ids currently connected, optionally omitting one socket. */
@@ -80,11 +439,38 @@ export class DraftRoom extends DurableObject {
 		}
 	}
 
+	/**
+	 * Presence frame: the connected sockets only, in **both** phases. Display-only —
+	 * never a membership signal (a Discord-only member legitimately has none).
+	 */
 	private async broadcastPresence(exclude?: WebSocket): Promise<void> {
 		this.sendToAll({ type: 'presence', users: await this.namesFor(this.users(exclude)) });
 	}
 
-	/** Resolve connected user ids to `{ id, name }` from D1, preserving socket order. */
+	/**
+	 * Roster frame (**waiting room only**): stored D1 participants first (stable
+	 * order, creator at seat 0 — a Discord-created draft's creator never has a
+	 * socket), then connected sockets not already listed. This is the membership
+	 * model; once the draft has started, D1 `participants` is the fixed roster and
+	 * this frame is no longer sent.
+	 */
+	private async broadcastRoster(exclude?: WebSocket): Promise<void> {
+		const sockets = this.users(exclude);
+		const participants = await this.participantIds();
+		const roster = [...participants, ...sockets.filter((id) => !participants.includes(id))];
+		this.sendToAll({ type: 'roster', users: await this.namesFor(roster) });
+	}
+
+	/**
+	 * The frame the current phase must carry: the waiting room broadcasts the
+	 * membership roster; a started draft only its live watchers.
+	 */
+	private async broadcastRosterOrPresence(exclude?: WebSocket): Promise<void> {
+		if (await this.currentState()) await this.broadcastPresence(exclude);
+		else await this.broadcastRoster(exclude);
+	}
+
+	/** Resolve user ids to `{ id, name }` from D1, preserving the given order. */
 	private async namesFor(ids: string[]): Promise<{ id: string; name: string }[]> {
 		if (ids.length === 0) return [];
 		const placeholders = ids.map(() => '?').join(',');
@@ -97,6 +483,16 @@ export class DraftRoom extends DurableObject {
 		return ids.map((id) => ({ id, name: byId.get(id) ?? id }));
 	}
 
+	/** The draft's stored participant ids (Discord-declared joins), in D1 order. */
+	private async participantIds(): Promise<string[]> {
+		const draftId = this.ctx.id.name;
+		if (!draftId) return [];
+		const row = await this.env.DB.prepare(`SELECT participants FROM drafts WHERE id = ?`)
+			.bind(draftId)
+			.first<{ participants: string | null }>();
+		return parseParticipants(row?.participants ?? null);
+	}
+
 	/**
 	 * Names for the draft's **stored participants** (not just live sockets), so a
 	 * seat that is not connected — e.g. anyone revisiting a finished draft — still
@@ -106,7 +502,7 @@ export class DraftRoom extends DurableObject {
 	 */
 	private async broadcastNames(): Promise<void> {
 		const state = await this.currentState();
-		if (!state) return; // waiting room: the lobby renders live presence
+		if (!state) return; // waiting room: the lobby renders the roster
 		const users = (await this.namesFor(state.participants)).filter((u) => u.name !== u.id);
 		this.sendToAll({ type: 'names', users });
 	}
@@ -123,8 +519,37 @@ export class DraftRoom extends DurableObject {
 	// ── RPC (called by the SvelteKit start route) ──────────────────────────────
 
 	/** Connected user ids, in connection order — the source for `participants`. */
-	async getPresence(): Promise<string[]> {
+	async connectedUserIds(): Promise<string[]> {
 		return this.users();
+	}
+
+	/** Current authoritative wire state, or null if the draft has not started. */
+	async getState(draftId: string): Promise<WireState | null> {
+		void draftId; // the DO is per-draft; the id is documentation only
+		const state = await this.currentState();
+		return state ? toWireState(state) : null;
+	}
+
+	/**
+	 * RPC: (re)arm the room's idle deadline. The bot calls this on create and join;
+	 * `start` arms it itself (and `start` runs for **every** method, async included),
+	 * so this is how a room is reclaimed after silence.
+	 */
+	async touch(_draftId: string, idleMs: number): Promise<void> {
+		// Bust the cached binding: the bot calls `touch` right after create/join, so
+		// a draft that acquired its binding *after* this DO first looked (lazy room
+		// creation) refreshes the cache and will receive turn messages.
+		this.discordBinding = undefined;
+		await this.ctx.storage.put(CHANNEL_DELETE_AT_KEY, Date.now() + idleMs);
+		await this.scheduleAlarm();
+	}
+
+	/** RPC: refresh the public announcement + post join notices while waiting. */
+	async refreshWaitingRoom(): Promise<void> {
+		await this.syncWaitingRoom();
+		// A Discord join appended to D1 `participants`; push the new roster to any
+		// connected web clients so the joiner appears without a refresh.
+		await this.broadcastRoster();
 	}
 
 	/** Initialize the draft from D1 and broadcast the first authoritative state. */
@@ -133,9 +558,12 @@ export class DraftRoom extends DurableObject {
 		if (await this.currentState()) return;
 
 		const draft = await this.env.DB.prepare(
-			`SELECT draft_method, number_of_players, number_of_piles, pack_size,
-			        drafted_deck_size, pool_size, participants
-			   FROM drafts WHERE id = ?`
+			`SELECT d.draft_method, d.number_of_players, d.number_of_piles, d.pack_size,
+			        d.drafted_deck_size, d.pool_size, d.participants, d.picks_per_pack,
+			        d.show_all_decks, d.name, c.name AS cube_name
+			   FROM drafts d
+			   LEFT JOIN public_cubes c ON c.id = d.source_cube_id
+			  WHERE d.id = ?`
 		)
 			.bind(draftId)
 			.first<{
@@ -146,8 +574,25 @@ export class DraftRoom extends DurableObject {
 				drafted_deck_size: number | null;
 				pool_size: number | null;
 				participants: string | null;
+				picks_per_pack: number | null;
+				show_all_decks: number | null;
+				name: string | null;
+				cube_name: string | null;
 			}>();
 		if (!draft) return;
+
+		// The message summary for the started-announcement patch (reuses this read).
+		this.draftSummary = {
+			method: draft.draft_method ?? '',
+			players: draft.number_of_players ?? 0,
+			poolSize: draft.pool_size,
+			piles: draft.number_of_piles,
+			packSize: draft.pack_size,
+			deckSize: draft.drafted_deck_size,
+			picksPerPack: draft.picks_per_pack,
+			cubeName: draft.cube_name,
+			name: draft.name
+		};
 
 		const participants = parseParticipants(draft.participants);
 		const numberOfPlayers = participants.length;
@@ -165,16 +610,28 @@ export class DraftRoom extends DurableObject {
 				packSize: draft.pack_size ?? 15,
 				// Mirrors the draft page: fall back to an even split of the pool.
 				draftedDeckSize:
-					draft.drafted_deck_size ?? Math.floor((draft.pool_size ?? 0) / numberOfPlayers)
+					draft.drafted_deck_size ?? Math.floor((draft.pool_size ?? 0) / numberOfPlayers),
+				showAllDecks: !!draft.show_all_decks
 			},
 			cards
 		);
 
 		// Persist before broadcasting (a broadcast must never outrun storage).
 		await this.ctx.storage.put(STATE_KEY, toWireState(this.state));
+		// Arm the room's idle deadline (async drafts idle far longer than live ones).
+		await this.ctx.storage.put(
+			CHANNEL_DELETE_AT_KEY,
+			Date.now() + this.idleMs(draft.draft_method ?? undefined)
+		);
+		await this.scheduleAlarm();
 		this.sendToAll({ type: 'state', state: toWireState(this.state) });
 		this.sendToAll({ type: 'event', event: 'draft-started', payload: { draftId } });
 		await this.broadcastNames();
+		// Refresh the room's Discord message (creates it on the first turn).
+		await this.getBinding(draftId);
+		this.pushSync(toWireState(this.state));
+		// The public announcement loses its Start button now that the draft began.
+		this.pushAnnouncementStarted();
 	}
 
 	/**
@@ -194,6 +651,60 @@ export class DraftRoom extends DurableObject {
 		return results.map((row) => ({ index: row.idx, id: row.card_id, owner: row.owner }));
 	}
 
+	/**
+	 * Shared action core: apply, persist, finish handling, broadcast. Used by both
+	 * the socket path (`webSocketMessage`) and the `act` RPC (Discord bot).
+	 */
+	private async applyActionCore(
+		userId: string,
+		action: DraftAction
+	): Promise<{ ok: true; state: WireState } | { ok: false; error: string }> {
+		const state = await this.currentState();
+		if (!state) return { ok: false, error: 'Draft has not started' };
+
+		const result: ApplyResult = applyAction(state, action, userId);
+		if (!result.ok) return { ok: false, error: result.error };
+
+		await this.ctx.storage.put(STATE_KEY, toWireState(state));
+		// A finished draft must not stay `active` in D1: cleanup and reconnect
+		// honesty both read the status. `applyAction` rejects once finished, so
+		// this write happens exactly once per draft.
+		if (state.finished) {
+			await this.env.DB.prepare(`UPDATE drafts SET status = 'finished' WHERE id = ?`)
+				.bind(state.draftId)
+				.run();
+			// Analytics: one launch row per finished draft (guarded + never throws).
+			await recordCubeLaunch(this.env.DB, state.draftId);
+			// Reclaim this DO's storage ~7 days after the draft ends. Reconnect
+			// (see your deck) keeps working inside the window.
+			await this.ctx.storage.put(STATE_DELETE_AT_KEY, Date.now() + STATE_TTL_MS);
+		}
+		// Every successful action is activity: push the room's idle deadline out.
+		await this.touch(state.draftId, this.idleMs(state.draftMethod));
+		// Full authoritative state to everyone — this is what makes desync impossible.
+		this.sendToAll({ type: 'state', state: toWireState(state) });
+		for (const event of result.events) {
+			this.sendToAll({ type: 'event', event: event.event, payload: event.payload });
+		}
+		// Non-blocking Discord refresh (the finish path included).
+		await this.getBinding(state.draftId);
+		this.pushSync(toWireState(state));
+		return { ok: true, state: toWireState(state) };
+	}
+
+	/**
+	 * Apply an action on behalf of a Discord user (no socket). Same core as the
+	 * socket path: apply, persist, set the finish alarm, broadcast to any web
+	 * sockets in the room. `draftId` is the room's own id (per-draft DO).
+	 */
+	async act(
+		draftId: string,
+		userId: string,
+		action: DraftAction
+	): Promise<{ ok: true; state: WireState } | { ok: false; error: string }> {
+		return this.applyActionCore(userId, action);
+	}
+
 	// ── WebSocket surface ──────────────────────────────────────────────────────
 
 	async fetch(request: Request): Promise<Response> {
@@ -207,30 +718,39 @@ export class DraftRoom extends DurableObject {
 			// `acceptWebSocket`, so two racing upgrades cannot both take a seat.
 			const draftId = this.ctx.id.name;
 			const draft = draftId
-				? await this.env.DB.prepare(`SELECT status, number_of_players FROM drafts WHERE id = ?`)
+				? await this.env.DB.prepare(
+						`SELECT status, number_of_players, participants FROM drafts WHERE id = ?`
+					)
 						.bind(draftId)
 						.first<AdmissionRow>()
 				: null;
 			if (!draft) return new Response('Draft not found', { status: 404 });
 
-			// Waiting room: capacity-capped by distinct connected users; a seat-holder
-			// only reconnects — no extra seat. Once active/finished, any signed-in user
-			// may connect read-only: the engine's participant check is the write guard
-			// and the connect route mints nothing for an anonymous visitor.
+			// Waiting room: capacity-capped by the distinct set of connected sockets ∪
+			// stored participants — a seat claimed on the web (or via the bot's Join) is
+			// already spoken for even while its holder is offline. A seat-holder only
+			// reconnects — no extra seat. Once active/finished, any signed-in user may
+			// connect read-only: the engine's participant check is the write guard and
+			// the connect route mints nothing for an anonymous visitor.
 			const connected = this.users();
+			const admitted = new Set([...parseParticipants(draft.participants), ...connected]);
 			if (
 				draft.status === 'waiting' &&
-				!connected.includes(userId) &&
-				connected.length >= (draft.number_of_players ?? 0)
+				!admitted.has(userId) &&
+				admitted.size >= (draft.number_of_players ?? 0)
 			)
 				return new Response('Draft room is full', { status: 403 });
 
 			const { 0: client, 1: server } = new WebSocketPair();
 			this.ctx.acceptWebSocket(server, [userId]);
-			await this.broadcastPresence();
+			await this.broadcastRosterOrPresence();
+			this.ctx.waitUntil(this.syncWaitingRoom());
 			await this.broadcastNames();
 			const state = await this.currentState();
 			server.send(JSON.stringify({ type: 'state', state: state ? toWireState(state) : null }));
+			// A reload repairs a room left without its message: re-run the push on
+			// connect. Non-blocking; never throws into the upgrade.
+			if (state) this.ctx.waitUntil(this.ensureRoomMessage(state));
 			return new Response(null, { status: 101, webSocket: client });
 		}
 		return new Response(null, { status: 404 });
@@ -247,37 +767,10 @@ export class DraftRoom extends DurableObject {
 
 		if (parsed.type === 'action') {
 			const userId = this.ctx.getTags(socket)[0] ?? '';
-			const state = await this.currentState();
-			if (!state) {
-				socket.send(JSON.stringify({ type: 'error', message: 'Draft has not started' }));
-				return;
-			}
-
-			const result: ApplyResult = applyAction(state, parsed, userId);
+			const result = await this.applyActionCore(userId, parsed);
 			if (!result.ok) {
 				// Illegal action: tell only the acting socket; state is untouched.
 				socket.send(JSON.stringify({ type: 'error', message: result.error }));
-				return;
-			}
-
-			await this.ctx.storage.put(STATE_KEY, toWireState(state));
-			// A finished draft must not stay `active` in D1: cleanup and reconnect
-			// honesty both read the status. `applyAction` rejects once finished, so
-			// this write happens exactly once per draft.
-			if (state.finished) {
-				await this.env.DB.prepare(`UPDATE drafts SET status = 'finished' WHERE id = ?`)
-					.bind(state.draftId)
-					.run();
-				// Analytics: one launch row per finished draft (guarded + never throws).
-				await recordCubeLaunch(this.env.DB, state.draftId);
-				// One-shot alarm: reclaim this DO's storage ~7 days after the draft
-				// ends. Reconnect (see your deck) keeps working inside the window.
-				await this.ctx.storage.setAlarm(Date.now() + STATE_TTL_MS);
-			}
-			// Full authoritative state to everyone — this is what makes desync impossible.
-			this.sendToAll({ type: 'state', state: toWireState(state) });
-			for (const event of result.events) {
-				this.sendToAll({ type: 'event', event: event.event, payload: event.payload });
 			}
 		} else if (parsed.type === 'snapshot-request') {
 			const state = await this.currentState();
@@ -287,16 +780,83 @@ export class DraftRoom extends DurableObject {
 
 	async webSocketClose(socket: WebSocket): Promise<void> {
 		socket.close(1000, 'Closed');
-		await this.broadcastPresence(socket);
+		await this.broadcastRosterOrPresence(socket);
+		this.ctx.waitUntil(this.syncWaitingRoom());
 	}
 
 	webSocketError(socket: WebSocket): void {
 		socket.close(1011, 'Reconnect');
 	}
 
-	/** Fired `STATE_TTL_MS` after a draft finishes: release the persisted snapshot. */
+	/**
+	 * Fired when the earliest persisted deadline passes. Idempotent and ordered:
+	 * reclaim the Discord room, then the persisted state, then schedule whatever
+	 * deadline is left. A draft that idled out before finishing is force-closed in
+	 * D1; a draft with no binding just consumes the alarm (web semantics preserved).
+	 */
 	async alarm(): Promise<void> {
-		await this.ctx.storage.deleteAll();
+		const now = Date.now();
+		const draftId = this.ctx.id.name ?? '';
+		const channelAt = await this.ctx.storage.get<number>(CHANNEL_DELETE_AT_KEY);
+		const stateAt = await this.ctx.storage.get<number>(STATE_DELETE_AT_KEY);
+		const retryAt = await this.ctx.storage.get<number>(PUSH_RETRY_AT_KEY);
+
+		let bindingCleared = false;
+		if (channelAt !== undefined && now >= channelAt) {
+			bindingCleared = await this.expireChannel(draftId);
+			await this.ctx.storage.delete(CHANNEL_DELETE_AT_KEY);
+		}
+		if (stateAt !== undefined && now >= stateAt) {
+			await this.ctx.storage.deleteAll();
+			this.state = undefined;
+		}
+		// The room died while the draft was still live: close it in D1 and arm the
+		// storage reclamation the finish path would otherwise own.
+		if (bindingCleared && stateAt === undefined) {
+			await this.env.DB.prepare(
+				`UPDATE drafts SET status = 'finished', finished_at = unixepoch()
+				  WHERE id = ? AND status <> 'finished'`
+			)
+				.bind(draftId)
+				.run();
+			await this.ctx.storage.put(STATE_DELETE_AT_KEY, Date.now() + STATE_TTL_MS);
+		}
+		// A push failed earlier: retry it now that its deadline has elapsed. A
+		// second failure re-arms (until `PUSH_MAX_ATTEMPTS`); the binding is reloaded
+		// in case this DO hibernated since the failure.
+		if (retryAt !== undefined && now >= retryAt) {
+			await this.ctx.storage.delete(PUSH_RETRY_AT_KEY);
+			const state = await this.currentState();
+			if (state && !bindingCleared) {
+				await this.getBinding(draftId);
+				await this.runRoomPush(toWireState(state));
+			}
+		}
+		await this.scheduleAlarm();
+	}
+
+	/**
+	 * Delete the bound Discord channel (if any) and drop its binding row. Returns
+	 * whether a binding existed. 2xx/404 = done; 403 = bot lost access, give up but
+	 * still drop the row; anything else throws so the alarm retries the whole reap.
+	 */
+	private async expireChannel(draftId: string): Promise<boolean> {
+		const binding = await getBindingByDraft(this.bindingDb(), draftId);
+		if (!binding) return false;
+		const res = await discordApi(this.env, `/channels/${binding.channelId}`, {
+			method: 'DELETE'
+		});
+		if (!res.ok && res.status !== 404 && res.status !== 403) {
+			throw new Error(`Discord deleteChannel ${binding.channelId} → ${res.status}`);
+		}
+		if (res.status === 403) {
+			console.error(
+				JSON.stringify({ event: 'discord-channel-delete-forbidden', channelId: binding.channelId })
+			);
+		}
+		await clearBinding(this.bindingDb(), binding.channelId);
+		this.discordBinding = null;
+		return true;
 	}
 }
 
@@ -304,6 +864,7 @@ export class DraftRoom extends DurableObject {
 interface AdmissionRow {
 	status: string | null;
 	number_of_players: number | null;
+	participants: string | null;
 }
 
 /**

@@ -1,0 +1,221 @@
+[
+	{
+		"id": 483,
+		"name": "Parallel Teleport",
+		"type": "Spell Card",
+		"desc": "Tribute 1 Psychic monster with a Level; Special Summon 1 Level 7 or lower Psychic monster from your Deck or Extra Deck, then if the original Level of the Tributed monster is different from that of the Special Summoned monster on the field, you lose LP equal to the difference x 1000. You cannot Special Summon the turn you activate this card, except Psychic monsters. You can only activate 1 \"Parallel Teleport\" per turn.",
+		"race": "Quick-Play",
+		"archetype": "Teleport",
+		"rarity": "Rare"
+	},
+	{
+		"id": 2511,
+		"name": "Labrynth Cooclock",
+		"type": "Effect Monster",
+		"desc": "(Quick Effect): You can discard this card; this turn, you can activate 1 Normal Trap Card that was Set this turn, if you control a \"Labrynth\" monster. If a card(s) is sent from your hand to the GY to activate your Normal Trap Card or your \"Labrynth\" card or effect, except \"Labrynth Cooclock\", while this card is in your GY (except during the Damage Step): You can add this card to your hand, or Special Summon it. You can only use each effect of \"Labrynth Cooclock\" once per turn.",
+		"atk": 0,
+		"def": 0,
+		"level": 1,
+		"attribute": "DARK",
+		"race": "Fiend",
+		"archetype": "Labrynth",
+		"rarity": "Rare"
+	},
+	{
+		"id": 10000,
+		"name": "Ten Thousand Dragon",
+		"type": "Effect Monster",
+		"desc": "Cannot be Normal Summoned/Set. Must be Special Summoned by Tributing monsters you control whose combined ATK & DEF is 10,000 or more. If Summoned this way, the ATK/DEF of this card becomes 10,000.",
+		"atk": -1,
+		"def": -1,
+		"level": 10,
+		"attribute": "DARK",
+		"race": "Dragon",
+		"rarity": "Ultra Rare"
+	},
+	{
+		"id": 27551,
+		"name": "Limit Reverse",
+		"type": "Trap Card",
+		"desc": "Target 1 monster with 1000 or less ATK in your Graveyard; Special Summon it in Attack Position. If the target is changed to Defense Position, destroy it and this card. When this card leaves the field, destroy the target. When the target is destroyed, destroy this card.",
+		"race": "Continuous",
+		"rarity": "Rare"
+	},
+	{
+		"id": 32864,
+		"name": "The 13th Grave",
+		"type": "Normal Monster",
+		"desc": "A zombie that suddenly appeared from plot #13 - an empty grave.",
+		"atk": 1200,
+		"def": 900,
+		"level": 3,
+		"attribute": "DARK",
+		"race": "Zombie",
+		"rarity": "Common"
+	},
+	{
+		"id": 35699,
+		"name": "SPYRAL Sleeper",
+		"type": "Effect Monster",
+		"desc": "Cannot be Normal Summoned/Set. Must be Special Summoned (from your hand) by banishing 3 \"SPYRAL\" cards from your Graveyard, and cannot be Special Summoned by other ways. Once per turn, during either player's turn: You can target 1 \"SPYRAL\" card you control and up to 2 cards your opponent controls; destroy them. If this card on the field is destroyed by battle or card effect and sent to the Graveyard: Destroy as many cards you control as possible, and if you do, Special Summon 1 \"SPYRAL Super Agent\" from your hand, Deck, or Graveyard.",
+		"atk": 2800,
+		"def": 1200,
+		"level": 8,
+		"attribute": "LIGHT",
+		"race": "Fiend",
+		"archetype": "SPYRAL",
+		"rarity": "Super Rare"
+	},
+	{
+		"id": 39015,
+		"name": "Assault Sentinel",
+		"type": "Effect Monster",
+		"desc": "You can Tribute this card; Special Summon 1 monster from your hand or Deck that specifically lists \"Assault Mode Activate\" in its text, except \"Assault Sentinel\", also you cannot Special Summon monsters from the Extra Deck for the rest of this turn, except Synchro Monsters. You can target 1 face-up monster you control; reveal 1 Synchro Monster in your Extra Deck, and if you do, the targeted monster's Type and Attribute become the same as the revealed monster's, until the end of this turn. You can only use each effect of \"Assault Sentinel\" once per turn.",
+		"atk": 1600,
+		"def": 800,
+		"level": 4,
+		"attribute": "EARTH",
+		"race": "Beast-Warrior",
+		"rarity": "Rare"
+	},
+	{
+		"id": 41546,
+		"name": "D/D Savant Thomas",
+		"type": "Pendulum Effect Monster",
+		"desc": "[ Pendulum Effect ] \nDuring your Main Phase: You can add 1 face-up \"D/D\" Pendulum Monster from your Extra Deck to your hand. You can only use this effect of \"D/D Savant Thomas\" once per turn.\n\n[ Monster Effect ] \nYou can target 1 \"D/D\" card in your Pendulum Zone; destroy that card, and if you do, Special Summon 1 Level 8 \"D/D/D\" monster from your Deck in Defense Position, but for the rest of this turn, its effects (if any) are negated, also any battle damage your opponent takes becomes halved. You can only use this effect of \"D/D Savant Thomas\" once per turn.",
+		"atk": 1800,
+		"def": 2600,
+		"level": 8,
+		"attribute": "DARK",
+		"race": "Fiend",
+		"archetype": "D/D",
+		"rarity": "Rare"
+	},
+	{
+		"id": 41777,
+		"name": "Gem-Enhancement",
+		"type": "Trap Card",
+		"desc": "Tribute 1 \"Gem-Knight\" monster, then target 1 \"Gem-Knight\" monster in your Graveyard; Special Summon that target from the Graveyard.",
+		"race": "Normal",
+		"archetype": "Gem-",
+		"rarity": "Common"
+	},
+	{
+		"id": 43227,
+		"name": "Magnum the Reliever",
+		"type": "Fusion Monster",
+		"desc": "1 monster Special Summoned from the Extra Deck + 1 monster in the hand\r\nYou can target 1 \"Polymerization\" Spell or \"Fusion\" Spell in your GY; place that card on the bottom of the Deck, then draw 1 card. When another card, or its effect, is activated (Quick Effect): You can banish 1 \"Polymerization\" Spell or \"Fusion\" Spell from your GY, then target 1 card on the field; destroy it. You can only use each effect of \"Magnum the Reliever\" once per turn.",
+		"atk": 2800,
+		"def": 2000,
+		"level": 8,
+		"attribute": "LIGHT",
+		"race": "Fiend",
+		"rarity": "Rare"
+	},
+	{
+		"id": 44818,
+		"name": "Starry Knight Orbitael",
+		"type": "Effect Monster",
+		"desc": "(Quick Effect): You can target 1 LIGHT monster you control; Tribute it, and if you do, Set 1 \"Starry Knight\" Spell/Trap directly from your Deck. If a face-up Level 7 LIGHT Dragon monster you control returns to the hand, while this card is in your GY (except during the Damage Step): You can Special Summon this card. You can only use each effect of \"Starry Knight Orbitael\" once per turn.",
+		"atk": 400,
+		"def": 2100,
+		"level": 4,
+		"attribute": "LIGHT",
+		"race": "Fairy",
+		"archetype": "Starry Knight",
+		"rarity": "Super Rare"
+	},
+	{
+		"id": 50755,
+		"name": "Magician's Circle",
+		"type": "Trap Card",
+		"desc": "When a Spellcaster monster declares an attack: Each player Special Summons 1 Spellcaster monster with 2000 or less ATK from their Deck in Attack Position.",
+		"race": "Normal",
+		"rarity": "Rare"
+	},
+	{
+		"id": 56889,
+		"name": "Cross-Dimensional Duel",
+		"type": "Trap Card",
+		"desc": "Target 1 \"Ancient Gear\" monster you control; banish it. During the next Standby Phase, return that banished monster to the field, and if you do, its ATK becomes double its original ATK until the end of that turn. If 1 or more \"Ancient Gear Golem\" or \"Ancient Gear Golem - Ultimate Pound\" you control would be destroyed by battle or card effect, you can banish this card from your GY instead.",
+		"race": "Normal",
+		"archetype": "Ancient Gear",
+		"rarity": "Rare"
+	},
+	{
+		"id": 59080,
+		"name": "Magia Magic - Thunder of Judgment",
+		"type": "Spell Card",
+		"desc": "(This card is always treated as a \"Magistus\" and \"Endymion\" card.)\r\nSend 1 other face-up \"Magistus\" card you control to the GY, or remove 2 Spell Counters from your field, then activate 1 of these effects (but you can only use each effect of \"Magia Magic - Thunder of Judgment\" once per turn);\r\n● Special Summon 1 Spellcaster monster from your hand, face-up Extra Deck, or GY.\r\n● Banish 1 other card on the field.",
+		"race": "Normal",
+		"archetype": "Magistus",
+		"rarity": "Super Rare"
+	},
+	{
+		"id": 62121,
+		"name": "Castle of Dark Illusions",
+		"type": "Flip Effect Monster",
+		"desc": "FLIP: All Zombie-Type monsters gain 200 ATK and DEF. During each of your next 4 Standby Phases, each of those Zombie-Type monsters gains 200 more ATK and DEF. These effects last as long as this card is face-up on the field.",
+		"atk": 920,
+		"def": 1930,
+		"level": 4,
+		"attribute": "DARK",
+		"race": "Fiend",
+		"rarity": "Common"
+	},
+	{
+		"id": 64865,
+		"name": "Cyberse Code Magician",
+		"type": "Ritual Effect Monster",
+		"desc": "You can Ritual Summon this card with \"Cynet Ritual\". If a Link Monster you control would be used as Link Material for a Cyberse monster, this card in your hand can also be used as material. If this card is sent from the hand or field to the GY: You can send 1 Cyberse monster from your Deck to the GY, or if this Ritual Summoned card was sent to the GY, you can Special Summon that monster instead, also in either case, you cannot Special Summon for the rest of this turn, except Cyberse monsters. You can only use each effect of \"Cyberse Code Magician\" once per turn.",
+		"atk": 2500,
+		"def": 2000,
+		"level": 7,
+		"attribute": "DARK",
+		"race": "Cyberse",
+		"archetype": "Cyber",
+		"rarity": "Super Rare"
+	},
+	{
+		"id": 96540,
+		"name": "Downbeat",
+		"type": "Spell Card",
+		"desc": "Tribute 1 face-up monster; Special Summon from your Deck, 1 monster with the same original Type and Attribute that the Tributed monster had on the field, but 1 Level lower. You can only activate 1 \"Downbeat\" per turn.",
+		"race": "Normal",
+		"rarity": "Rare"
+	},
+	{
+		"id": 98905,
+		"name": "Cipher Spectrum",
+		"type": "Trap Card",
+		"desc": "If a \"Cipher\" Xyz Monster(s) you control that has Xyz Material is destroyed by battle or an opponent's card effect and sent to your Graveyard: Target 1 of those monsters; Special Summon it, and if you do, Special Summon 1 Xyz Monster from your Extra Deck with the same name as that Xyz monster.",
+		"race": "Normal",
+		"archetype": "Cipher",
+		"rarity": "Common"
+	},
+	{
+		"id": 102380,
+		"name": "Lava Golem",
+		"type": "Effect Monster",
+		"desc": "Cannot be Normal Summoned/Set. Must first be Special Summoned (from your hand) to your opponent's field by Tributing 2 monsters they control. You cannot Normal Summon/Set the turn you Special Summon this card. Once per turn, during your Standby Phase: Take 1000 damage.",
+		"atk": 3000,
+		"def": 2500,
+		"level": 8,
+		"attribute": "FIRE",
+		"race": "Fiend",
+		"rarity": "Super Rare"
+	},
+	{
+		"id": 109401,
+		"name": "Dark Dimension Soldier",
+		"type": "Synchro Monster",
+		"desc": "1 Tuner + 1+ non-Tuner monsters\r\nYou can banish 1 card from your hand, then target 1 of your banished DARK monsters; Special Summon that monster in face-up or face-down Defense Position. During the End Phase: Inflict 100 damage to your opponent for each Set card on the field. You can only use each effect of \"Dark Dimension Soldier\" once per turn.",
+		"atk": 1200,
+		"def": 2400,
+		"level": 5,
+		"attribute": "DARK",
+		"race": "Warrior",
+		"archetype": "D.D.",
+		"rarity": "Super Rare"
+	}
+]

@@ -177,6 +177,18 @@
 							</a>
 						</li>
 						<li role="menuitem">
+							<a
+								href="https://discord.gg/atbNpQ4PVP"
+								target="_blank"
+								rel="noopener noreferrer"
+								class={menuItem}
+								data-testid="nav-discord-mobile"
+							>
+								<span aria-hidden="true"><Icon name="discord" size="16" /></span>
+								Discord
+							</a>
+						</li>
+						<li role="menuitem">
 							<a href="https://www.buymeacoffee.com/a.ws.m" target="_blank" class={menuItem}>
 								<span aria-hidden="true"><Icon name="coffee" size="16" /></span>
 								Buy Me A Coffee
@@ -207,6 +219,16 @@
 						aria-label="GitHub"
 					>
 						<Icon name="github" size="16" />
+					</a>
+					<a
+						href="https://discord.gg/atbNpQ4PVP"
+						target="_blank"
+						rel="noopener noreferrer"
+						class={ghostIconLink}
+						aria-label="Discord"
+						data-testid="nav-discord"
+					>
+						<Icon name="discord" size="16" />
 					</a>
 
 					<a

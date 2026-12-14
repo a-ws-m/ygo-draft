@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `discord_bindings_draft_id_unique` ON `discord_bindings` (`draft_id`);

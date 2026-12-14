@@ -7,6 +7,7 @@
 	import Alert from '#lib/ui/Alert.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import ConnectedAccounts from '#lib/components/ConnectedAccounts.svelte';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
 	import { normalizeCrop, percentToCrop } from '#lib/utils/pfp-crop.ts';
 	import Cropper from 'svelte-easy-crop';
@@ -433,6 +434,8 @@
 			</div>
 		</div>
 	</Panel>
+
+	<ConnectedAccounts />
 </div>
 
 <!-- Upgrade: the same sign-in / create-account prompt the rest of the app uses,

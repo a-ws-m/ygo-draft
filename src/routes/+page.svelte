@@ -450,9 +450,7 @@
 		{/if}
 
 		<!-- What a cube is + how to build one, for a first-time visitor. -->
-		<div
-			class="prose prose-headings:font-display prose-headings:text-on-surface prose-p:text-on-surface-variant prose-li:text-on-surface-variant prose-strong:text-on-surface prose-a:text-[var(--primary)] w-full max-w-2xl"
-		>
+		<div class="prose prose-headings:font-display w-full max-w-2xl">
 			<h2>What is a cube?</h2>
 			<p>
 				A Yu-Gi-Oh! cube is a custom collection of cards — usually a few hundred — that you assemble
