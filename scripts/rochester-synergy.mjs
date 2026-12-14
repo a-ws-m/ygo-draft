@@ -44,10 +44,35 @@ const sigma = Math.sqrt(
 		(cards.reduce((s, c) => s + c.v, 0) / cards.length) ** 2
 );
 const depths = [14, 13, 13];
+// E7 precedence selections from scripts/rochester-precedence.py
+const e7Offsets = {
+	prec: {
+		14: [0, 1, 2, 3, 3, 1, 0, 2, 3, 2, 1, 0, 2, 0],
+		13: [0, 1, 3, 2, 2, 3, 1, 0, 0, 1, 3, 2, 2]
+	},
+	precGap: {
+		14: [0, 1, 2, 3, 3, 1, 0, 2, 3, 2, 1, 0, 2, 0],
+		13: [0, 1, 3, 2, 2, 0, 3, 1, 1, 2, 3, 0, 3]
+	},
+	precTier: {
+		14: [0, 1, 3, 2, 2, 3, 1, 0, 2, 3, 1, 0, 0, 1],
+		13: [0, 1, 3, 2, 3, 2, 1, 0, 2, 1, 3, 0, 0]
+	}
+};
+const scheduleNames = [
+	'default',
+	'exact',
+	'exact-remapped',
+	'reflected',
+	'cyclic-reflected',
+	'xor'
+];
+if (process.env.E7 === '1') scheduleNames.push('prec', 'precGap', 'precTier');
 const schedules = {};
-for (const name of ['default', 'exact', 'exact-remapped', 'reflected', 'cyclic-reflected', 'xor']) {
+for (const name of scheduleNames) {
 	schedules[name] = depths.map((d, r) =>
 		Array.from({ length: d }, (_, t) => {
+			if (e7Offsets[name]) return (r + e7Offsets[name][d][t]) % 4;
 			const b = Math.floor(t / 4),
 				pos = t % 4,
 				ref = b % 2 ? 3 - pos : pos;

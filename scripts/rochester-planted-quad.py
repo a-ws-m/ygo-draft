@@ -16,6 +16,7 @@ from collections import defaultdict
 from functools import cache
 from itertools import combinations
 import csv
+import os
 import sys
 import time
 
@@ -28,7 +29,22 @@ EXACT = {
 	14: (0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1),
 	13: (0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 1, 0, 0),
 }
-SCHEDULES = ('default', 'reflected', 'exact', 'cyclic', 'double-dip')
+# E7 precedence selections from scripts/rochester-precedence.py
+PREC = {
+	14: (0, 1, 2, 3, 3, 1, 0, 2, 3, 2, 1, 0, 2, 0),
+	13: (0, 1, 3, 2, 2, 3, 1, 0, 0, 1, 3, 2, 2),
+}
+PREC_GAP = {
+	14: (0, 1, 2, 3, 3, 1, 0, 2, 3, 2, 1, 0, 2, 0),
+	13: (0, 1, 3, 2, 2, 0, 3, 1, 1, 2, 3, 0, 3),
+}
+PREC_TIER = {
+	14: (0, 1, 3, 2, 2, 3, 1, 0, 2, 3, 1, 0, 0, 1),
+	13: (0, 1, 3, 2, 3, 2, 1, 0, 2, 1, 3, 0, 0),
+}
+SCHEDULES = ['default', 'reflected', 'exact', 'cyclic', 'double-dip']
+if os.environ.get('E7') == '1':
+	SCHEDULES += ['prec', 'precGap', 'precTier']
 KINDS = ('same_pack_adjacent', 'same_pack_far', 'same_round_diff_pack', 'diff_round', 'all')
 SUBSET_MASKS = {
 	1: [1 << s for s in range(SEATS)],
@@ -50,6 +66,12 @@ def offsets(name, r):
 		return tuple(t % 4 for t in range(depth))
 	if name == 'double-dip':
 		return tuple((t // 2) % 4 for t in range(depth))
+	if name == 'prec':
+		return PREC[depth]
+	if name == 'precGap':
+		return PREC_GAP[depth]
+	if name == 'precTier':
+		return PREC_TIER[depth]
 	raise ValueError(name)
 
 
