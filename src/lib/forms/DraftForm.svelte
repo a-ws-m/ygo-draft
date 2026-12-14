@@ -969,7 +969,7 @@
 								everyone has seen it.
 							</p>
 							<p class={mutedClass}>
-								Our own reflected rotation, inspired by Cooper and Dutle’s two-player analysis in
+								Inspired by Cooper and Dutle’s two-player analysis in
 								<a
 									href="https://arxiv.org/abs/1110.1137"
 									target="_blank"
