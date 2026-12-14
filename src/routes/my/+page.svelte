@@ -249,7 +249,9 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="bg-surface">
+<!-- `min-h-dvh` reserves the viewport so the footer sits below the fold while
+     the session resolves and the account panel replaces the spinner (CLS). -->
+<div class="bg-surface min-h-dvh">
 	<div class="max-w-site px-page-margin py-section mx-auto flex flex-col items-center">
 		<header class="gap-gutter-sm mb-section flex w-full max-w-2xl flex-col">
 			<h1 class="font-display text-display-lg-mobile text-on-surface md:text-display-lg">

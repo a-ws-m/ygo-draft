@@ -25,6 +25,9 @@ export const prerender = false;
 const NAME_MAX = 80;
 const DESC_MAX = 2000;
 const LIST_LIMIT = 200;
+// Default page size. `/cubes` SSRs one page and fetches the rest on demand, so
+// the list HTML stays bounded regardless of how many cubes are published.
+const LIST_PAGE_DEFAULT = 60;
 // The session-independent list (no session, no `mine`/`favourites`) carries no
 // per-user fields and is the app's most expensive query, so let the edge serve
 // it. Per-user variants must stay uncached.
@@ -137,6 +140,7 @@ export const POST = async ({ request, locals }) => {
  * `q` (name/description LIKE), `cards` (comma ids → cubes containing all),
  * `archetype`, `card_id_min`/`card_id_max` and `tcg_date_min`/`tcg_date_max`
  * (cubes whose cards all fall in the range, via the publish-time aggregates).
+ * `limit` (default 60, max 200) and `offset` (default 0) paginate the list.
  */
 export const GET = async ({ url, locals }) => {
 	const sortParam = url.searchParams.get('sort') ?? 'upvotes';
@@ -215,6 +219,13 @@ export const GET = async ({ url, locals }) => {
 		conditions.push(lte(publicCubes.tcgDateMax, tcgDateMax));
 	}
 
+	const limit = Number(url.searchParams.get('limit') ?? LIST_PAGE_DEFAULT);
+	if (!Number.isInteger(limit) || limit < 1 || limit > LIST_LIMIT)
+		return fail(400, `limit must be an integer between 1 and ${LIST_LIMIT}`);
+	const offset = Number(url.searchParams.get('offset') ?? 0);
+	if (!Number.isInteger(offset) || offset < 0)
+		return fail(400, 'offset must be a non-negative integer');
+
 	const db = getDb();
 	const cutoff = windowCutoff(window);
 	const upvotes = upvoteCountSql(cutoff);
@@ -241,7 +252,8 @@ export const GET = async ({ url, locals }) => {
 		.from(publicCubes)
 		.where(and(...conditions))
 		.orderBy(sql`is_featured desc`, sql`${orderCol} desc`, sql`created_at desc`)
-		.limit(LIST_LIMIT);
+		.limit(limit)
+		.offset(offset);
 
 	// `toPublicCube` emits no per-user fields, and the query adds no per-user
 	// conditions unless `mine`/`favourites` is set, so the list is identical for

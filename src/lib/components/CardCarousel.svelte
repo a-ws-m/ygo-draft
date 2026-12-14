@@ -4,9 +4,20 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import Swiper from 'swiper';
 	import { Virtual, EffectCards, Mousewheel, Scrollbar } from 'swiper/modules';
-	import 'swiper/css';
-	import 'swiper/css/effect-cards';
-	import 'swiper/css/scrollbar';
+	// `?inline` keeps Swiper's CSS out of each route's render-blocking <head>; it
+	// rides in this lazily-loaded chunk and is injected on mount instead.
+	import swiperCss from 'swiper/css?inline';
+	import swiperEffectCardsCss from 'swiper/css/effect-cards?inline';
+	import swiperScrollbarCss from 'swiper/css/scrollbar?inline';
+
+	let stylesInjected = false;
+	function injectSwiperCss() {
+		if (stylesInjected) return;
+		stylesInjected = true;
+		const style = document.createElement('style');
+		style.textContent = swiperCss + swiperEffectCardsCss + swiperScrollbarCss;
+		document.head.appendChild(style);
+	}
 
 	// Props
 	const {
@@ -103,6 +114,7 @@
 
 	// Initialize Swiper when component is mounted
 	onMount(() => {
+		injectSwiperCss();
 		if (swiperContainer && filteredCube.length > 0) {
 			swiperInstance = new Swiper(swiperContainer, {
 				modules: [Mousewheel, Virtual, EffectCards, Scrollbar],

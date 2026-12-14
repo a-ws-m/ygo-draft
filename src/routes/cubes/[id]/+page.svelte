@@ -190,7 +190,9 @@
 	{/if}
 </svelte:head>
 
-<div class="bg-surface" data-testid="cube-detail">
+<!-- `min-h-dvh` keeps the footer below the fold while the cards load, so the
+     footer does not jump when the grid replaces the loading state (CLS). -->
+<div class="bg-surface min-h-dvh" data-testid="cube-detail">
 	<div class="max-w-site px-page-margin py-section mx-auto flex flex-col">
 		<a
 			href={resolve('/cubes')}

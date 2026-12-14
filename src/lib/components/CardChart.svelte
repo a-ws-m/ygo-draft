@@ -5,11 +5,10 @@
 	import Select from '#lib/ui/Select.svelte';
 	import { store as themeStore } from '#lib/stores/themeStore.svelte.ts';
 	import { classifyCard, type CardCategory } from '#lib/utils/card-types.ts';
-	import { Chart, ArcElement, Tooltip, Legend, DoughnutController } from 'chart.js';
+	// Type-only: chart.js itself is imported on mount (see the chart effect) so
+	// routes that never draw a chart don't carry it in their first-load JS.
+	import type { Chart } from 'chart.js';
 	import chroma from 'chroma-js';
-
-	// Register required Chart.js components
-	Chart.register(ArcElement, Tooltip, Legend, DoughnutController);
 
 	const CATEGORY_ORDER: CardCategory[] = ['Monster', 'Spell', 'Trap'];
 
@@ -547,15 +546,30 @@
 		const context = canvas.getContext('2d');
 		if (!context) return;
 
-		const chart = new Chart(context, {
-			type: 'doughnut',
-			data,
-			options: buildOptions() as any
+		let cancelled = false;
+		let chart: Chart | null = null;
+
+		// Lazy: chart.js is a separate chunk, fetched only once a chart actually
+		// mounts — never in the route's first-load bundle.
+		import('chart.js').then((chartJs) => {
+			if (cancelled) return;
+			chartJs.Chart.register(
+				chartJs.ArcElement,
+				chartJs.Tooltip,
+				chartJs.Legend,
+				chartJs.DoughnutController
+			);
+			chart = new chartJs.Chart(context, {
+				type: 'doughnut',
+				data,
+				options: buildOptions() as any
+			});
+			chartInstance = chart;
 		});
-		chartInstance = chart;
 
 		return () => {
-			chart.destroy();
+			cancelled = true;
+			chart?.destroy();
 			if (chartInstance === chart) chartInstance = null;
 		};
 	});

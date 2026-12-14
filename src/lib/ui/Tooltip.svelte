@@ -3,7 +3,9 @@
 	import type { HTMLAttributes } from 'svelte/elements';
 	import tippy from 'tippy.js';
 	import type { Instance, Placement } from 'tippy.js';
-	import 'tippy.js/dist/tippy.css';
+	import { ensureTippyCss } from '#lib/ui/tippy-css.ts';
+
+	ensureTippyCss();
 
 	type Props = HTMLAttributes<HTMLSpanElement> & {
 		/** Tooltip HTML. When omitted, tippy reads the trigger's inner
@@ -48,7 +50,11 @@
 			duration: [200, 0],
 			animation: 'shift-away',
 			appendTo: document.body,
-			theme: 'ink'
+			theme: 'ink',
+			// `aria-expanded` is invalid on the wrapper <span>; let the inner
+			// trigger keep its own semantics instead (tippy only sets it on
+			// `interactive` instances).
+			aria: { expanded: false }
 		});
 		return () => {
 			instance?.destroy();

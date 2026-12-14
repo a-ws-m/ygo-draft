@@ -369,7 +369,13 @@
 
 <div class="bg-surface min-h-screen">
 	{#if isLoading}
-		<div class="p-gutter-xl flex items-center justify-center">
+		<!-- Static shell first: the heading is the mobile LCP element, so it should
+		     paint with FCP instead of waiting for auth → draft fetch → socket. -->
+		<div
+			class="px-page-margin py-section mx-auto flex w-full max-w-3xl flex-col items-center text-center"
+		>
+			<h1 class="font-display text-headline-lg text-on-surface mb-gutter-sm">Draft Room</h1>
+			<p class="font-body text-body-lg text-on-surface-variant mb-section">Loading draft…</p>
 			<Loading size="lg" label="Loading draft data…" />
 		</div>
 	{:else if loadError && loadError !== 'You must be logged in to participate in a draft.'}

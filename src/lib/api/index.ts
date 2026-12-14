@@ -184,6 +184,8 @@ export async function listCubes(params: ListCubesParams = {}): Promise<PublicCub
 	if (params.card_id_max !== undefined) qs.set('card_id_max', String(params.card_id_max));
 	if (params.tcg_date_min) qs.set('tcg_date_min', params.tcg_date_min);
 	if (params.tcg_date_max) qs.set('tcg_date_max', params.tcg_date_max);
+	if (params.limit !== undefined) qs.set('limit', String(params.limit));
+	if (params.offset) qs.set('offset', String(params.offset));
 	if (params.favourites) qs.set('favourites', '1');
 	if (params.mine) qs.set('mine', '1');
 	const query = qs.toString();

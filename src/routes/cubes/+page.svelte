@@ -1,7 +1,13 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import { ApiError, favouriteCube, listCubes } from '#lib/api/index.ts';
-	import type { CubeSort, CubeWindow, ListCubesParams, PublicCubeRow } from '#lib/api/types.ts';
+	import {
+		CUBE_PAGE_SIZE,
+		type CubeSort,
+		type CubeWindow,
+		type ListCubesParams,
+		type PublicCubeRow
+	} from '#lib/api/types.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -41,6 +47,8 @@
 	let fetchError = $state<string | null>(null);
 	let favouritesOverride = $state<string[] | null>(null);
 	let loading = $state(false);
+	// The server sends one page; "Load more" appends the next one.
+	let hasMore = $state(untrack(() => data.cubes.length === CUBE_PAGE_SIZE));
 
 	const cubes = $derived(result ?? data.cubes);
 	const error = $derived(result === null ? data.error : fetchError);
@@ -113,9 +121,31 @@
 		loading = true;
 		fetchError = null;
 		try {
-			result = await listCubes(currentParams());
+			const page = await listCubes({ ...currentParams(), limit: CUBE_PAGE_SIZE });
+			result = page;
+			hasMore = page.length === CUBE_PAGE_SIZE;
 		} catch (e) {
 			result = [];
+			hasMore = false;
+			fetchError = e instanceof ApiError ? e.message : 'Could not load cubes right now.';
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function loadMore() {
+		if (loading || !hasMore) return;
+		loading = true;
+		fetchError = null;
+		try {
+			const page = await listCubes({
+				...currentParams(),
+				limit: CUBE_PAGE_SIZE,
+				offset: cubes.length
+			});
+			result = [...cubes, ...page];
+			hasMore = page.length === CUBE_PAGE_SIZE;
+		} catch (e) {
 			fetchError = e instanceof ApiError ? e.message : 'Could not load cubes right now.';
 		} finally {
 			loading = false;
@@ -385,8 +415,8 @@
 		{:else}
 			<div class="mb-gutter-md flex items-center justify-between">
 				<p class="font-body text-label-lg text-on-surface-variant">
-					{cubes.length}
-					{cubes.length === 1 ? 'cube' : 'cubes'}
+					{cubes.length}{hasMore ? '+' : ''}
+					{cubes.length === 1 && !hasMore ? 'cube' : 'cubes'}
 				</p>
 				{#if loading}<Loading size="sm" label="Updating…" />{/if}
 			</div>
@@ -402,6 +432,13 @@
 					</li>
 				{/each}
 			</ul>
+			{#if hasMore}
+				<div class="mt-gutter-lg flex justify-center">
+					<Button variant="secondary" onclick={loadMore} {loading} data-testid="cubes-load-more">
+						Load more cubes
+					</Button>
+				</div>
+			{/if}
 		{/if}
 	</div>
 </div>

@@ -106,6 +106,7 @@
 		>
 			<a
 				href={resolve('/')}
+				aria-label="YGO Draft — home"
 				class="gap-gutter-sm rounded-base font-display text-title-lg inline-flex items-center text-[var(--primary)] focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:outline-none"
 			>
 				<!-- Show home icon on mobile, text on larger screens -->

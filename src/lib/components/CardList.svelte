@@ -549,7 +549,11 @@
 		<div class="gap-gutter-sm mt-gutter-xs flex flex-wrap items-center">
 			<!-- Filter dropdown -->
 			<div class="max-w-xs min-w-[200px] flex-1">
-				<Select bind:value={selectedFilterProperty} onchange={() => (selectedFilterValue = '')}>
+				<Select
+					bind:value={selectedFilterProperty}
+					aria-label="Filter by property"
+					onchange={() => (selectedFilterValue = '')}
+				>
 					<option value="">Filter by property</option>
 					{#each filterProperties as property (property.value)}
 						<option value={property.value}>{property.label}</option>
@@ -561,7 +565,11 @@
 			{#if selectedFilterProperty}
 				<div class="max-w-xs min-w-[200px] flex-1">
 					{#if selectedFilterProperty === 'type'}
-						<Select bind:value={selectedFilterValue} onchange={handleFilterValueChange}>
+						<Select
+							bind:value={selectedFilterValue}
+							aria-label="Filter value"
+							onchange={handleFilterValueChange}
+						>
 							<option value="">Select value</option>
 							{#each typeFilterGroups as group (group.category)}
 								<optgroup label={group.category}>
@@ -575,7 +583,7 @@
 							{/each}
 						</Select>
 					{:else}
-						<Select bind:value={selectedFilterValue}>
+						<Select bind:value={selectedFilterValue} aria-label="Filter value">
 							<option value="">Select value</option>
 							{#each availableFilterValues as value (value)}
 								<option {value}>{value}</option>
@@ -678,12 +686,15 @@
 							>
 								<!-- Card Image -->
 								<div class="relative aspect-[813/1185] w-full max-w-[271px]">
+									<!-- The tile caps at 271px incl. its 2px borders, so the image box is
+									     267px; at 268 the browser picks the 268w candidate instead of 813w.
+									     Below 960px the grid is 3 columns inside page/card padding. -->
 									<img
 										loading={eager ? 'eager' : 'lazy'}
 										fetchpriority={eager ? 'high' : undefined}
 										src={card.smallImageUrl}
 										srcset="{card.smallImageUrl} 268w, {card.imageUrl} 813w"
-										sizes="271px"
+										sizes="(min-width: 960px) 268px, calc((100vw - 144px) / 3 - 4px)"
 										alt={card.name}
 										class="h-full w-full rounded-sm object-cover"
 									/>

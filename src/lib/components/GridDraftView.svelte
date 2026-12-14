@@ -12,7 +12,9 @@
 	import Modal from '#lib/ui/Modal.svelte';
 	import type { DraftCard } from '#lib/types.ts';
 	import tippy from 'tippy.js';
-	import 'tippy.js/dist/tippy.css';
+	import { ensureTippyCss } from '#lib/ui/tippy-css.ts';
+
+	ensureTippyCss();
 
 	// Track whether the current player's turn is active
 	let isMyTurn = $derived(

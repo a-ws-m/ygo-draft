@@ -230,6 +230,12 @@ export interface CubeListResponse {
 	cubes: PublicCubeRow[];
 }
 
+/**
+ * Cubes per `GET /api/cubes` page, and the size of the SSR list on `/cubes`.
+ * Bounds the page's HTML for crawlers; further pages load on demand.
+ */
+export const CUBE_PAGE_SIZE = 60;
+
 /** Query params for `GET /api/cubes`. All optional; the server whitelists + validates. */
 export interface ListCubesParams {
 	sort?: CubeSort;
@@ -242,6 +248,10 @@ export interface ListCubesParams {
 	card_id_max?: number;
 	tcg_date_min?: string;
 	tcg_date_max?: string;
+	/** Page size (server default/clamp: 1..200). */
+	limit?: number;
+	/** Rows to skip, for "load more". */
+	offset?: number;
 	/** Session only: the caller's favourited cubes. */
 	favourites?: boolean;
 	/** Session only: the caller's own cubes (incl. unlisted / removed). */

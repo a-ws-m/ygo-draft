@@ -1,5 +1,5 @@
 import type { PageLoad } from './$types';
-import type { CubeListResponse, PublicCubeRow } from '#lib/api/types.ts';
+import { CUBE_PAGE_SIZE, type CubeListResponse, type PublicCubeRow } from '#lib/api/types.ts';
 
 /**
  * The public cube library is DB-backed, so this page opts **out** of the root
@@ -30,14 +30,17 @@ const empty = () => ({ cubes: [] as PublicCubeRow[], favouritedIds: [] as string
 export const load: PageLoad = async ({ fetch, url }) => {
 	const mine = url.searchParams.get('mine') === '1';
 	try {
-		let res = await fetch(mine ? '/api/cubes?mine=1' : '/api/cubes');
-		if (!res.ok && mine) res = await fetch('/api/cubes');
+		// One page only: the rest is fetched on demand ("Load more"), so the SSR
+		// HTML stays bounded however many cubes are published.
+		const listUrl = (params: string) => `/api/cubes?limit=${CUBE_PAGE_SIZE}${params}`;
+		let res = await fetch(listUrl(mine ? '&mine=1' : ''));
+		if (!res.ok && mine) res = await fetch(listUrl(''));
 		if (!res.ok) return { ...empty(), error: LOAD_ERROR };
 		const { cubes } = (await res.json()) as CubeListResponse;
 
 		let favouritedIds: string[] = [];
 		try {
-			const favRes = await fetch('/api/cubes?favourites=1');
+			const favRes = await fetch('/api/cubes?favourites=1&limit=200');
 			if (favRes.ok)
 				favouritedIds = ((await favRes.json()) as CubeListResponse).cubes.map((c) => c.id);
 		} catch {

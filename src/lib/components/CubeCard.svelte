@@ -45,7 +45,7 @@
 	data-cube-id={cube.id}
 >
 	<div class="gap-gutter-sm flex items-start justify-between">
-		<h3 class="font-display text-title-lg text-on-surface min-w-0">
+		<h2 class="font-display text-title-lg text-on-surface min-w-0">
 			<!-- Stretched link: the whole card is clickable, but the anchor text
 			     (the cube name) is what crawlers index. -->
 			<a
@@ -55,7 +55,7 @@
 			>
 				{cube.name}
 			</a>
-		</h3>
+		</h2>
 		{#if onEdit || onToggleFavourite}
 			<div class="gap-gutter-xs relative z-10 flex shrink-0 items-center">
 				{#if onEdit}
