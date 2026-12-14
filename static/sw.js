@@ -16,7 +16,7 @@
 // cannot import from the app bundle, so this is a second copy of the key in
 // src/lib/push-client.ts; all three copies (here, the client, and the
 // VAPID_PUBLIC_KEY var in wrangler.jsonc) must match the server's private key.
-const VAPID_PUBLIC_KEY = 'REPLACE_WITH_VAPID_PUBLIC_KEY';
+const VAPID_PUBLIC_KEY = 'BPCG8cbw2stzsRfKw2AkOo1ZSXTcODtsxfU8oDaRHRtzm9g2qtD9xRp_su9bOS5VPMRKxJHa_nS7IN34lcRxt94';
 const RESUBSCRIBE_URL = '/api/push/resubscribe';
 
 const DEFAULT_TITLE = 'YGO Draft';

@@ -101,7 +101,7 @@
 		// `src/lib/push-client.ts` and `static/sw.js` — then put the private value in
 		// `.dev.vars` locally and in the secret for production. Rotating the pair
 		// invalidates every existing subscription.
-		"VAPID_PUBLIC_KEY": "REPLACE_WITH_VAPID_PUBLIC_KEY",
+		"VAPID_PUBLIC_KEY": "BPCG8cbw2stzsRfKw2AkOo1ZSXTcODtsxfU8oDaRHRtzm9g2qtD9xRp_su9bOS5VPMRKxJHa_nS7IN34lcRxt94",
 		"VAPID_SUBJECT": "mailto:noreply@ygo.moriarty-media.uk"
 	},
 	// Disable the workers.dev host: it serves identical content to the custom

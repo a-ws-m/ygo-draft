@@ -16,7 +16,8 @@
  * placeholder below means "no keypair generated yet" — push stays disabled
  * rather than failing in the browser.
  */
-export const VAPID_PUBLIC_KEY = 'REPLACE_WITH_VAPID_PUBLIC_KEY';
+export const VAPID_PUBLIC_KEY =
+	'BPCG8cbw2stzsRfKw2AkOo1ZSXTcODtsxfU8oDaRHRtzm9g2qtD9xRp_su9bOS5VPMRKxJHa_nS7IN34lcRxt94';
 
 const SUBSCRIBE_URL = '/api/push/subscribe';
 const UNSUBSCRIBE_URL = '/api/push/unsubscribe';
