@@ -17,5 +17,4 @@
 		invalid ? 'border-[var(--error)]' : 'border-ink',
 		className
 	]}
-	{...rest}
-></textarea>
+	{...rest}></textarea>

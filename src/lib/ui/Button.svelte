@@ -7,14 +7,7 @@
 	import { focusRing, stateChange } from './shared.ts';
 
 	type Variant =
-		| 'primary'
-		| 'secondary'
-		| 'tertiary'
-		| 'ghost'
-		| 'danger'
-		| 'warning'
-		| 'success'
-		| 'link';
+		'primary' | 'secondary' | 'tertiary' | 'ghost' | 'danger' | 'warning' | 'success' | 'link';
 	type Size = 'sm' | 'md' | 'lg';
 
 	interface Props extends HTMLButtonAttributes {

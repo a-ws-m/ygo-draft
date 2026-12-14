@@ -11,11 +11,11 @@ image with their neighbours (or, before the card-text work, had nothing at all).
 
 Composing one image of every card lifts that cap for the two >10-card cases:
 
-| case | cards | today | with a composed image |
-|---|---|---|---|
+| case             | cards | today                            | with a composed image         |
+| ---------------- | ----- | -------------------------------- | ----------------------------- |
 | pack (rochester) | 15–25 | 10 images, 2–3 descriptions each | every card's art in one image |
-| grid board | ≤25 | 10 images | the whole board |
-| winston pile | 1–3 | fine as-is | **not needed** |
+| grid board       | ≤25   | 10 images                        | the whole board               |
+| winston pile     | 1–3   | fine as-is                       | **not needed**                |
 
 It also fixes the "sometimes no image" flakiness we saw with externally-hosted embed images: an
 **uploaded attachment** is fetched by nobody — we send the bytes.
@@ -40,13 +40,13 @@ keep in sync than burned-in pixels — and, usefully, that removed the one block
 - Memory: wasm heap starts ~1.3 MiB and grows with the pixels. **Measured** (`--sweep`, shipped
   path — this is the per-isolate figure, unlike Node RSS):
 
-  | cards | columns | pixels | Mpx | wasm peak | out KiB | median ms |
-  |---|---|---|---|---|---|---|
-  | 9 | 3 | 860×1229 | 1.06 | 14.81 MB | 367 | 122 |
-  | 16 | 4 | 1140×1632 | 1.86 | 24.0 MB | 657 | 175 |
-  | 25 | 5 | 1420×2035 | 2.89 | 35.81 MB | 1045 | 289 |
-  | 36 | 6 | 1700×2438 | 4.14 | 50.06 MB | 1519 | 522 |
-  | 49 | 7 | 1980×2841 | 5.63 | 67.13 MB | 2047 | 633 |
+  | cards | columns | pixels    | Mpx  | wasm peak | out KiB | median ms |
+  | ----- | ------- | --------- | ---- | --------- | ------- | --------- |
+  | 9     | 3       | 860×1229  | 1.06 | 14.81 MB  | 367     | 122       |
+  | 16    | 4       | 1140×1632 | 1.86 | 24.0 MB   | 657     | 175       |
+  | 25    | 5       | 1420×2035 | 2.89 | 35.81 MB  | 1045    | 289       |
+  | 36    | 6       | 1700×2438 | 4.14 | 50.06 MB  | 1519    | 522       |
+  | 49    | 7       | 1980×2841 | 5.63 | 67.13 MB  | 2047    | 633       |
 
   Fit: **wasm peak ≈ 11.45 B/px + 2.7 MB fixed** (~1.31 MB/card over 9→49). At 49 cards (7×7) that
   is 67 MB — 61 MB under the 128 MB isolate ceiling — and a conservative half-isolate budget still
@@ -77,13 +77,13 @@ no IDCT, no FDCT, no pixel buffers. This is `jpegtran`'s `-drop`, a long-standin
 
 ### Why it is attractive
 
-| | photon (current) | DCT `-drop` |
-|---|---|---|
-| wasm | 1.52 MiB (npm) | **~180 KB** (`@chimok/jpegtran-js` measures 171,996 B today; drop adds ~10 KB) |
-| peak memory | ~25–35 MiB | **~12–18 MiB** (coefficients ≈3–4 B/px + one tile + output) |
-| CPU | 25 × IDCT + 1 encode | 25 × entropy-decode + 1 encode — no IDCT/FDCT, likely **faster** |
-| quality | lossy re-encode | **lossless** |
-| cost | `pnpm add` | an `emcc` build + a committed artifact |
+|             | photon (current)     | DCT `-drop`                                                                    |
+| ----------- | -------------------- | ------------------------------------------------------------------------------ |
+| wasm        | 1.52 MiB (npm)       | **~180 KB** (`@chimok/jpegtran-js` measures 171,996 B today; drop adds ~10 KB) |
+| peak memory | ~25–35 MiB           | **~12–18 MiB** (coefficients ≈3–4 B/px + one tile + output)                    |
+| CPU         | 25 × IDCT + 1 encode | 25 × entropy-decode + 1 encode — no IDCT/FDCT, likely **faster**               |
+| quality     | lossy re-encode      | **lossless**                                                                   |
+| cost        | `pnpm add`           | an `emcc` build + a committed artifact                                         |
 
 ### The precondition — measured, and it holds
 
@@ -105,7 +105,7 @@ MCU size (and therefore the padding below) from a real parser before relying on 
 ### Constraints and failure modes
 
 - **Sampling mismatch** → `ERREXIT6(JERR_BAD_DROP_SAMPLING)`. Hard failure, easy to detect from SOF.
-- **Quantization mismatch** → `adjust_quant()` sets the *whole canvas* table to `lcm(src, drop)`,
+- **Quantization mismatch** → `adjust_quant()` sets the _whole canvas_ table to `lcm(src, drop)`,
   so one bad tile degrades the entire grid. Worse, `dequant_comp()` reads
   `ptr[k] *= qtblptr->quantval[k] / qtblptr1->quantval[k]` — integer division that evaluates to **0**
   whenever `lcm > src_q` (same code in jpeg-9f and libjpeg-turbo 2.1.0; **read from source, not
@@ -122,7 +122,7 @@ Nothing published exposes `-drop` or raw-YUV. Two routes, both emscripten:
 
 1. **Fork `@chimok/jpegtran-js`** (cheapest). Its 172 KB wasm already contains `transupp.c`, and its
    wrapper already does the `jpeg_mem_src → jpeg_read_header → jpeg_read_coefficients →
-   jtransform_* → jpeg_mem_dest` sequence with a `setjmp` error handler. Add ~60 lines: open the
+jtransform_* → jpeg_mem_dest` sequence with a `setjmp` error handler. Add ~60 lines: open the
    canvas once, then per tile set `transformoption.transform = JXFORM_DROP` and
    `drop_coef_arrays = jpeg_read_coefficients(&dropinfo)`. Build with `emcc` only.
 2. **`-sUSE_LIBJPEG=1`** — emscripten's own IJG port already compiles `transupp.o`; write ~200 lines

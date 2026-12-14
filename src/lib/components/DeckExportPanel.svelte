@@ -79,9 +79,9 @@
 			>
 				Download .ydk
 			</Button>
-			<span class="font-body text-label-sm text-on-surface-variant" aria-live="polite"
-				>{status}</span
-			>
+			<span class="font-body text-label-sm text-on-surface-variant" aria-live="polite">
+				{status}
+			</span>
 		</div>
 
 		<div class="gap-gutter-sm flex flex-col">
@@ -91,9 +91,9 @@
 						class="gap-gutter-sm p-gutter-sm font-body text-body-md text-on-surface flex cursor-pointer items-center justify-between font-semibold"
 					>
 						<span>{client.name}</span>
-						<span class="font-body text-label-sm text-on-surface-variant font-normal"
-							>{client.platform}</span
-						>
+						<span class="font-body text-label-sm text-on-surface-variant font-normal">
+							{client.platform}
+						</span>
 					</summary>
 					<div
 						class="gap-gutter-sm px-gutter-sm pb-gutter-sm font-body text-body-md text-on-surface-variant flex flex-col"
@@ -115,8 +115,10 @@
 								class="hover:text-primary-container text-label-sm font-semibold text-[var(--primary)] underline underline-offset-2"
 								href={client.url}
 								target="_blank"
-								rel="noopener noreferrer">{client.name}</a
+								rel="noopener noreferrer"
 							>
+								{client.name}
+							</a>
 						</div>
 					</div>
 				</details>

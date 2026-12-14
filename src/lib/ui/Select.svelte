@@ -40,6 +40,8 @@
 	</select>
 	<span
 		class="right-gutter-sm text-on-surface-variant pointer-events-none absolute top-1/2 -translate-y-1/2"
-		aria-hidden="true"><Icon name="arrow-down" size="1em" /></span
+		aria-hidden="true"
 	>
+		<Icon name="arrow-down" size="1em" />
+	</span>
 </div>

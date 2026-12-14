@@ -5,8 +5,7 @@ import { toDraft } from '#lib/server/api.ts';
 import type { DraftRow } from '#lib/api/types.ts';
 
 export type StartDraftResult =
-	| { ok: true; draft: DraftRow }
-	| { ok: false; status: number; error: string };
+	{ ok: true; draft: DraftRow } | { ok: false; status: number; error: string };
 
 /**
  * Start a draft: creator-only. Participants are the stored `drafts.participants`

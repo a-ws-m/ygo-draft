@@ -1,16 +1,17 @@
 ---
-title: "Generalize Thue Morse Drafting"
-source: "https://chatgpt.com/c/6b1f3c21-ad6c-83eb-b595-c0b8eea8e42c"
-model: "gpt-6-2-thinking"
-model_slug: "gpt-6-2-thinking"
-create_time: "2026-12-14T00:45:22.091Z"
-update_time: "2026-12-14T15:24:52.281Z"
-exported_at: "2026-12-14T16:25:46.939Z"
-author: "ChatGPT"
+title: 'Generalize Thue Morse Drafting'
+source: 'https://chatgpt.com/c/6b1f3c21-ad6c-83eb-b595-c0b8eea8e42c'
+model: 'gpt-6-2-thinking'
+model_slug: 'gpt-6-2-thinking'
+create_time: '2026-12-14T00:45:22.091Z'
+update_time: '2026-12-14T15:24:52.281Z'
+exported_at: '2026-12-14T16:25:46.939Z'
+author: 'ChatGPT'
 word_count: 33989
 line_count: 4464
 message_count: 62
 ---
+
 # Generalize Thue Morse Drafting
 
 ---
@@ -34,7 +35,7 @@ Yes. There is a natural generalisation of Thue-Morse to an arbitrary number of p
 There are actually two approaches worth distinguishing:
 
 - **Combinatorial fairness:** generalise Thue-Morse to distribute the positional advantages of picking earlier as evenly as possible.
-- **Greedy fairness:** generalise Cooper and Dutle's *Greedy Galois Games* (2013), assigning each successive pick to the player who has accumulated the least expected value.
+- **Greedy fairness:** generalise Cooper and Dutle's _Greedy Galois Games_ (2013), assigning each successive pick to the player who has accumulated the least expected value.
 
 The first produces a predetermined, parameter-free drafting order. The second produces an order dependent on a model of how rapidly pick value deteriorates. <Cite refs={["turn295632academia34","turn295632academia36"]}/>
 
@@ -106,9 +107,7 @@ This works for any integer $N\geq 2$, including non-prime numbers.
 
 For example, with three players:
 
-
 With four players:
-
 
 ## 2. Why this is mathematically fair
 
@@ -129,13 +128,13 @@ $
 
 In drafting terms:
 
-| Draft length | Fairness property |
-|---|---|
-| $N$ | Equal number of picks |
-| $N^2$ | Equal linear positional value |
-| $N^3$ | Equal quadratic positional value |
-| $N^4$ | Equal cubic positional value |
-| $N^m$ | Equal polynomial value up to degree $m-1$ |
+| Draft length | Fairness property                         |
+| ------------ | ----------------------------------------- |
+| $N$          | Equal number of picks                     |
+| $N^2$        | Equal linear positional value             |
+| $N^3$        | Equal quadratic positional value          |
+| $N^4$        | Equal cubic positional value              |
+| $N^m$        | Equal polynomial value up to degree $m-1$ |
 
 Suppose the expected value of the $k$-th pick is approximately
 
@@ -176,7 +175,7 @@ Consider three players drafting from a common pool of nine cards.
 
 However, snake drafting already achieves first-order fairness over every $2N$ picks. Thue-Morse's advantage becomes more interesting when you consider higher-order fairness and how the order behaves across multiple rounds.
 
-## 4. Directly adapting *Greedy Galois Games*
+## 4. Directly adapting _Greedy Galois Games_
 
 This is arguably the more interesting mathematical question.
 
@@ -280,11 +279,11 @@ The critical distinction is that **the multiplayer greedy limit is not the usual
 
 For example, with three players and $q\to1^-$:
 
-| Construction | First 12 picks |
-|---|---|
-| Snake | ABC CBA ABC CBA |
+| Construction           | First 12 picks  |
+| ---------------------- | --------------- |
+| Snake                  | ABC CBA ABC CBA |
 | Generalised Thue-Morse | ABC BCA CAB BCA |
-| Greedy limit | ABC CBA CBA ABC |
+| Greedy limit           | ABC CBA CBA ABC |
 
 In fact, there is another very natural generalisation suggested by this:
 
@@ -355,13 +354,13 @@ Furthermore, if every player receives every within-booster pick position equally
 
 ## 7. Which approach is best?
 
-| Method | Parameter-free | Equal card counts over complete blocks | Higher-order fairness | Easy to administer |
-|---|---|---|---|---|
-| Conventional snake | Yes | Yes | Limited | Excellent |
-| Base-$N$ Thue-Morse | Yes | Yes | Excellent | Good |
-| Thue-Morse directional snake | Yes | Yes | Limited | Excellent |
-| Greedy Galois | No | Not inherently | Model-dependent | Moderate |
-| Quota-constrained greedy | No | Yes, with feasible quotas | Model-dependent | Moderate |
+| Method                       | Parameter-free | Equal card counts over complete blocks | Higher-order fairness | Easy to administer |
+| ---------------------------- | -------------- | -------------------------------------- | --------------------- | ------------------ |
+| Conventional snake           | Yes            | Yes                                    | Limited               | Excellent          |
+| Base-$N$ Thue-Morse          | Yes            | Yes                                    | Excellent             | Good               |
+| Thue-Morse directional snake | Yes            | Yes                                    | Limited               | Excellent          |
+| Greedy Galois                | No             | Not inherently                         | Model-dependent       | Moderate           |
+| Quota-constrained greedy     | No             | Yes, with feasible quotas              | Model-dependent       | Moderate           |
 
 I would be particularly interested in pursuing two research questions:
 
@@ -554,12 +553,12 @@ The Prouhet construction works beautifully when the number of cards per pack is 
 For example:
 
 | Players | Cards per pack | First-order Thue–Morse block |
-|---:|---:|---:|
-| 2 | 15 | 4 |
-| 3 | 15 | 9 |
-| 4 | 15 | 16 |
-| 6 | 15 | 36 |
-| 8 | 15 | 64 |
+| ------: | -------------: | ---------------------------: |
+|       2 |             15 |                            4 |
+|       3 |             15 |                            9 |
+|       4 |             15 |                           16 |
+|       6 |             15 |                           36 |
+|       8 |             15 |                           64 |
 
 That makes a direct Prouhet construction increasingly impractical as the number of players grows.
 
@@ -585,7 +584,7 @@ Sure, how would you do it?
 
 ## ChatGPT
 
-I would construct it as a **prefix-balanced permutation schedule**, using the principle behind *Greedy Galois Games* rather than insisting on the literal generalised Thue-Morse sequence.
+I would construct it as a **prefix-balanced permutation schedule**, using the principle behind _Greedy Galois Games_ rather than insisting on the literal generalised Thue-Morse sequence.
 
 The crucial insight is that, because every player takes exactly one card per round, everyone automatically receives the same distribution of overall pick positions. The unfairness comes from the interaction between **pack quality and pick priority**.
 
@@ -629,11 +628,11 @@ For four players:
 Look at pack 1:
 
 | Player | Picks | Sum |
-|---|---|---:|
-| A | 1, 8 | 9 |
-| B | 2, 7 | 9 |
-| C | 3, 6 | 9 |
-| D | 4, 5 | 9 |
+| ------ | ----- | --: |
+| A      | 1, 8  |   9 |
+| B      | 2, 7  |   9 |
+| C      | 3, 6  |   9 |
+| D      | 4, 5  |   9 |
 
 This holds independently for every pack.
 
@@ -789,13 +788,13 @@ $
 
 gives us a natural hierarchy of objectives:
 
-| Term | What we are balancing |
-|---|---|
-| $\varepsilon^0$ | Number of cards from each pack |
-| $\varepsilon^1$ | Linear pick advantage |
-| $\varepsilon^2$ | Quadratic pick advantage |
-| $\varepsilon^3$ | Cubic pick advantage |
-| Higher orders | Increasingly subtle positional differences |
+| Term            | What we are balancing                      |
+| --------------- | ------------------------------------------ |
+| $\varepsilon^0$ | Number of cards from each pack             |
+| $\varepsilon^1$ | Linear pick advantage                      |
+| $\varepsilon^2$ | Quadratic pick advantage                   |
+| $\varepsilon^3$ | Cubic pick advantage                       |
+| Higher orders   | Increasingly subtle positional differences |
 
 Instead of choosing an arbitrary value of $q$, we compare these discrepancies lexicographically.
 
@@ -955,12 +954,12 @@ The remaining freedom can then be used to optimise the higher moments.
 
 I would compare five constructions experimentally:
 
-| Construction | Purpose |
-|---|---|
-| Cyclic Latin square | Baseline |
-| Reflected Latin square | Efficient first-order fairness |
-| Generalised Thue-Morse | Higher-order theoretical benchmark |
-| Greedy perfect matching | Online Greedy Galois extension |
+| Construction                      | Purpose                                              |
+| --------------------------------- | ---------------------------------------------------- |
+| Cyclic Latin square               | Baseline                                             |
+| Reflected Latin square            | Efficient first-order fairness                       |
+| Generalised Thue-Morse            | Higher-order theoretical benchmark                   |
+| Greedy perfect matching           | Online Greedy Galois extension                       |
 | Global lexicographic optimisation | Finite-horizon optimum under the selected objectives |
 
 The particularly interesting theoretical question is whether there exists a recursive sequence of permutations
@@ -1005,7 +1004,7 @@ Response output was truncated at a line boundary to fit the tool response budget
 Citation Marker: fileciteturn1file0
 
 [L1] {
-[L2]   "content": "{\"sha\":\"9b24503333b2b4ec38c094e8ef6b36126b1ac473\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/9b24503333b2b4ec38c094e8ef6b36126b1ac473\",\"tree\":[{\"path\":\".github\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"912685197cd26178c8f199ee3e994c00a3bab390\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/912685197cd26178c8f199ee3e994c00a3bab390\"},{\"path\":\".github/404.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"f21d3a51178608ec049b58f8e4b969f601ab7820\",\"size\":29,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/f21d3a51178608ec049b58f8e4b969f601ab7820\"},{\"path\":\".github/ISSUE_TEMPLATE\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"5c4e2354be952678730b9c1018fb548b17ee5954\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/5c4e2354be952678730b9c1018fb548b17ee5954\"},{\"path\":\".github/ISSUE_TEMPLATE/bug_report.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b71f46ce5cba3316f63f89ee2ba4e777b96c3632\",\"size\":1022,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b71f46ce5cba3316f63f89ee2ba4e777b96c3632\"},{\"path\":\".github/ISSUE_TEMPLATE/feature_request.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"2f28cead03959213f1f1abd3f8a3a76f280bc1a0\",\"size\":594,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/2f28cead03959213f1f1abd3f8a3a76f280bc1a0\"},{\"path\":\".github/funding.yml\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"111cdff89c419515ee7b00abf2bb32470d7585a4\",\"size\":237,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/111cdff89c419515ee7b00abf2bb32470d7585a4\"},{\"path\":\".gitignore\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"615433378dc1c3965a39d27437432bc09b53cedc\",\"size\":3411,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/615433378dc1c3965a39d27437432bc09b53cedc\"},{\"path\":\".npmrc\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b6f27f135954640c8cc5bfd7b8c9922ca6eb2aad\",\"size\":19,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b6f27f135954640c8cc5bfd7b8c9922ca6eb2aad\"},{\"path\":\".opencode\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"94492b3875c8e41b9596d1a8b53d7189f36498b1\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/94492b3875c8e41b9596d1a8b53d7189f36498b1\"},{\"path\":\".opencode/opencode.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"044842e34308c51bac5d20d0888496a0d9819da3\",\"size\":85,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/044842e34308c51bac5d20d0888496a0d9819da3\"},{\"path\":\".opencode/svelte.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"c4a9be5e4f895a56008eb1ab245b2f95942cb5e5\",\"size\":58,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/c4a9be5e4f895a56008eb1ab245b2f95942cb5e5\"},{\"path\":\".prettierignore\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"6562bcbb8ab96e6800a4dcb41bed4ebb413bcbe2\",\"size\":81,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/6562bcbb8ab96e6800a4dcb41bed4ebb413bcbe2\"},{\"path\":\".prettierrc\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"7ebb855b9477e546f0acea1f628fc5d65ce916d5\",\"size\":256,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/7ebb855b9477e546f0acea1f628fc5d65ce916d5\"},{\"path\":\".vscode\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"fa3d52a831c3ed6732d1955d26c99b7dcc61da5e\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/fa3d52a831c3ed6732d1955d26c99b7dcc61da5e\"},{\"path\":\".vscode/extensions.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"528acf36d3ac06286e85450244c87868e627886c\",\"size\":133,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/528acf36d3ac06286e85450244c87868e627886c\"},{\"path\":\".vscode/settings.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"08402247b2a3a55249e1b1513f125da115ea363d\",\"size\":699,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/08402247b2a3a55249e1b1513f125da115ea363d\"},{\"path\":\"AGENTS.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"3449039f9d716c43f351b20c62b3ee677bcdbdac\",\"size\":4004,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/3449039f9d716c43f351b20c62b3ee677bcdbdac\"},{\"path\":\"LICENSE\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"29ebfa545f5580919a4e884d7014d7a3eb2df762\",\"size\":34522,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/29ebfa545f5580919a4e884d7014d7a3eb2df762\"},{\"path\":\"README.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b067810b5af6a9ebabc59233e49f58d558aec45c\",\"size\":22379,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b067810b5af6a9ebabc59233e49f58d558aec45c\"},{\"path\":\"TODO.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"dd5ce0f253e5e165255e631f741380f67f9bd03a\",\"size\":2306,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/dd5ce0f253e5e165255e631f741380f67f9bd03a\"},{\"path\":\"docs\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"d0014082821b12e2b151373bcd449e49ff892275\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/d0014082821b12e2b151373bcd449e49ff892275\"},{\"path\":\"docs/.nojekyll\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\",\"size\":0,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\"},{\"path\":\"docs/404.html\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b848cb524a8fbeada584f5b2af840162c4884954\",\"size\":437,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b848cb524a8fbeada584f5b2af840162c4884954\"},{\"path\":\"docs/discord-bot\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"7d049e6dcc87b616c3eae05e55b69242da3b02ce\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/7d049e6dcc87b616c3eae05e55b69242da3b02ce\"},{\"path\":\"docs/discord-bot/PLAN.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"f4d7de1673fe593846054f08e6d67be7d272c63e\",\"size\":29185,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/f4d7de1673fe593846054f08e6d67be7d272c63e\"},{\"path\":\"docs/discord-bot/card-grid-image.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"7d20a3dad686bba2476d3db3c7c07953ee237376\",\"size\":11810,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/7d20a3dad686bba2476d3db3c7c07953ee237376\"},{\"path\":\"docs/index.html\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b848cb524a8fbeada584f5b2af840162c4884954\",\"size\":437,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b848cb524a8fbeada584f5b2af840162c4884954\"},{\"path\":\"docs/redesign\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"7664614e2a4f1c08e71f2c60f37733772d9f12e5\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/7664614e2a4f1c08e71f2c60f37733772d9f12e5\"},{\"path\":\"docs/redesign/DESIGN-SPEC.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"6d8af59ad117bcc30c443117277bfca628b0fa68\",\"size\":53946,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/6d8af59ad117bcc30c443117277bfca628b0fa68\"},{\"path\":\"docs/redesign/DESIGN-SYSTEM.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"d5d6e8cb98bf4dca66f1ea20c70b94e1e724aa3e\",\"size\":8011,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/d5d6e8cb98bf4dca66f1ea20c70b94e1e724aa3e\"},{\"path\":\"docs/redesign/PLAN.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b5ae14cc18c0fcb034082021911bbf812449d34a\",\"size\":45171,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b5ae14cc18c0fcb034082021911bbf812449d34a\"},{\"path\":\"docs/redesign/STYLING-AUDIT.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"1052751e158a051f681b665bb43d75ac6d15b5fe\",\"size\":69825,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/1052751e158a051f681b665bb43d75ac6d15b5fe\"},{\"path\":\"drizzle.config.ts\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"04eef954aecc79dc50bc992dcaccf32d7d394901\",\"size\":190,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/04eef954aecc79dc50bc992dcaccf32d7d394901\"},{\"path\":\"drizzle\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"e4087b577fdb4c6a61f389fa26251a99b6f962a3\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/e4087b577fdb4c6a61f389fa26251a99b6f962a3\"},{\"path\":\"drizzle/0000_complete_tattoo.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"666f1fef8dd26f0e66bd5b736c39f6933fd58a0f\",\"size\":1123,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/666f1fef8dd26f0e66bd5b736c39f6933fd58a0f\"},{\"path\":\"drizzle/0001_steady_elektra.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"1122d6ec73aec902e361aa384852dae5491dbcf9\",\"size\":2148,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/1122d6ec73aec902e361aa384852dae5491dbcf9\"},{\"path\":\"drizzle/0002_mixed_shinobi_shaw.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"80e49a60e9158ff13657ea1645de49f8a14bf702\",\"size\":223,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/80e49a60e9158ff13657ea1645de49f8a14bf702\"},{\"path\":\"drizzle/0003_awesome_spot.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"c97b05187d459e86c141c7b5e6d71e76f3986d70\",\"size\":73,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/c97b05187d459e86c141c7b5e6d71e76f3986d70\"},{\"path\":\"drizzle/0004_dizzy_nightmare.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"15304161460b985769b6a2a46367a95aa8fdfff6\",\"size\":386,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/15304161460b985769b6a2a46367a95aa8fdfff6\"},{\"path\":\"drizzle/0005_closed_triton.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"71eee10b4163ab62d7b973d8d555578da659e266\",\"size\":258,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/71eee10b4163ab62d7b973d8d555578da659e266\"},{\"path\":\"drizzle/0006_rare_brood.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"d3c59613b0edde28b5eba9f5830eae4d0126208e\",\"size\":1772,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/d3c59613b0edde28b5eba9f5830eae4d0126208e\"},{\"path\":\"drizzle/0007_public_cube_search_favourites.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"c775b98bc93aa768a559e38514a10b70e5da0e4f\",\"size\":1196,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/c775b98bc93aa768a559e38514a10b70e5da0e4f\"},{\"path\":\"drizzle/0008_great_sway.sql\",\"mode\":\"100644\",\"... (truncated)
+[L2] "content": "{\"sha\":\"9b24503333b2b4ec38c094e8ef6b36126b1ac473\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/9b24503333b2b4ec38c094e8ef6b36126b1ac473\",\"tree\":[{\"path\":\".github\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"912685197cd26178c8f199ee3e994c00a3bab390\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/912685197cd26178c8f199ee3e994c00a3bab390\"},{\"path\":\".github/404.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"f21d3a51178608ec049b58f8e4b969f601ab7820\",\"size\":29,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/f21d3a51178608ec049b58f8e4b969f601ab7820\"},{\"path\":\".github/ISSUE_TEMPLATE\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"5c4e2354be952678730b9c1018fb548b17ee5954\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/5c4e2354be952678730b9c1018fb548b17ee5954\"},{\"path\":\".github/ISSUE_TEMPLATE/bug_report.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b71f46ce5cba3316f63f89ee2ba4e777b96c3632\",\"size\":1022,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b71f46ce5cba3316f63f89ee2ba4e777b96c3632\"},{\"path\":\".github/ISSUE_TEMPLATE/feature_request.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"2f28cead03959213f1f1abd3f8a3a76f280bc1a0\",\"size\":594,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/2f28cead03959213f1f1abd3f8a3a76f280bc1a0\"},{\"path\":\".github/funding.yml\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"111cdff89c419515ee7b00abf2bb32470d7585a4\",\"size\":237,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/111cdff89c419515ee7b00abf2bb32470d7585a4\"},{\"path\":\".gitignore\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"615433378dc1c3965a39d27437432bc09b53cedc\",\"size\":3411,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/615433378dc1c3965a39d27437432bc09b53cedc\"},{\"path\":\".npmrc\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b6f27f135954640c8cc5bfd7b8c9922ca6eb2aad\",\"size\":19,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b6f27f135954640c8cc5bfd7b8c9922ca6eb2aad\"},{\"path\":\".opencode\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"94492b3875c8e41b9596d1a8b53d7189f36498b1\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/94492b3875c8e41b9596d1a8b53d7189f36498b1\"},{\"path\":\".opencode/opencode.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"044842e34308c51bac5d20d0888496a0d9819da3\",\"size\":85,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/044842e34308c51bac5d20d0888496a0d9819da3\"},{\"path\":\".opencode/svelte.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"c4a9be5e4f895a56008eb1ab245b2f95942cb5e5\",\"size\":58,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/c4a9be5e4f895a56008eb1ab245b2f95942cb5e5\"},{\"path\":\".prettierignore\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"6562bcbb8ab96e6800a4dcb41bed4ebb413bcbe2\",\"size\":81,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/6562bcbb8ab96e6800a4dcb41bed4ebb413bcbe2\"},{\"path\":\".prettierrc\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"7ebb855b9477e546f0acea1f628fc5d65ce916d5\",\"size\":256,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/7ebb855b9477e546f0acea1f628fc5d65ce916d5\"},{\"path\":\".vscode\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"fa3d52a831c3ed6732d1955d26c99b7dcc61da5e\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/fa3d52a831c3ed6732d1955d26c99b7dcc61da5e\"},{\"path\":\".vscode/extensions.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"528acf36d3ac06286e85450244c87868e627886c\",\"size\":133,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/528acf36d3ac06286e85450244c87868e627886c\"},{\"path\":\".vscode/settings.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"08402247b2a3a55249e1b1513f125da115ea363d\",\"size\":699,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/08402247b2a3a55249e1b1513f125da115ea363d\"},{\"path\":\"AGENTS.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"3449039f9d716c43f351b20c62b3ee677bcdbdac\",\"size\":4004,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/3449039f9d716c43f351b20c62b3ee677bcdbdac\"},{\"path\":\"LICENSE\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"29ebfa545f5580919a4e884d7014d7a3eb2df762\",\"size\":34522,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/29ebfa545f5580919a4e884d7014d7a3eb2df762\"},{\"path\":\"README.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b067810b5af6a9ebabc59233e49f58d558aec45c\",\"size\":22379,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b067810b5af6a9ebabc59233e49f58d558aec45c\"},{\"path\":\"TODO.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"dd5ce0f253e5e165255e631f741380f67f9bd03a\",\"size\":2306,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/dd5ce0f253e5e165255e631f741380f67f9bd03a\"},{\"path\":\"docs\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"d0014082821b12e2b151373bcd449e49ff892275\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/d0014082821b12e2b151373bcd449e49ff892275\"},{\"path\":\"docs/.nojekyll\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\",\"size\":0,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\"},{\"path\":\"docs/404.html\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b848cb524a8fbeada584f5b2af840162c4884954\",\"size\":437,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b848cb524a8fbeada584f5b2af840162c4884954\"},{\"path\":\"docs/discord-bot\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"7d049e6dcc87b616c3eae05e55b69242da3b02ce\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/7d049e6dcc87b616c3eae05e55b69242da3b02ce\"},{\"path\":\"docs/discord-bot/PLAN.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"f4d7de1673fe593846054f08e6d67be7d272c63e\",\"size\":29185,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/f4d7de1673fe593846054f08e6d67be7d272c63e\"},{\"path\":\"docs/discord-bot/card-grid-image.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"7d20a3dad686bba2476d3db3c7c07953ee237376\",\"size\":11810,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/7d20a3dad686bba2476d3db3c7c07953ee237376\"},{\"path\":\"docs/index.html\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b848cb524a8fbeada584f5b2af840162c4884954\",\"size\":437,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b848cb524a8fbeada584f5b2af840162c4884954\"},{\"path\":\"docs/redesign\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"7664614e2a4f1c08e71f2c60f37733772d9f12e5\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/7664614e2a4f1c08e71f2c60f37733772d9f12e5\"},{\"path\":\"docs/redesign/DESIGN-SPEC.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"6d8af59ad117bcc30c443117277bfca628b0fa68\",\"size\":53946,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/6d8af59ad117bcc30c443117277bfca628b0fa68\"},{\"path\":\"docs/redesign/DESIGN-SYSTEM.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"d5d6e8cb98bf4dca66f1ea20c70b94e1e724aa3e\",\"size\":8011,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/d5d6e8cb98bf4dca66f1ea20c70b94e1e724aa3e\"},{\"path\":\"docs/redesign/PLAN.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b5ae14cc18c0fcb034082021911bbf812449d34a\",\"size\":45171,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b5ae14cc18c0fcb034082021911bbf812449d34a\"},{\"path\":\"docs/redesign/STYLING-AUDIT.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"1052751e158a051f681b665bb43d75ac6d15b5fe\",\"size\":69825,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/1052751e158a051f681b665bb43d75ac6d15b5fe\"},{\"path\":\"drizzle.config.ts\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"04eef954aecc79dc50bc992dcaccf32d7d394901\",\"size\":190,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/04eef954aecc79dc50bc992dcaccf32d7d394901\"},{\"path\":\"drizzle\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"e4087b577fdb4c6a61f389fa26251a99b6f962a3\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/e4087b577fdb4c6a61f389fa26251a99b6f962a3\"},{\"path\":\"drizzle/0000_complete_tattoo.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"666f1fef8dd26f0e66bd5b736c39f6933fd58a0f\",\"size\":1123,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/666f1fef8dd26f0e66bd5b736c39f6933fd58a0f\"},{\"path\":\"drizzle/0001_steady_elektra.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"1122d6ec73aec902e361aa384852dae5491dbcf9\",\"size\":2148,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/1122d6ec73aec902e361aa384852dae5491dbcf9\"},{\"path\":\"drizzle/0002_mixed_shinobi_shaw.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"80e49a60e9158ff13657ea1645de49f8a14bf702\",\"size\":223,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/80e49a60e9158ff13657ea1645de49f8a14bf702\"},{\"path\":\"drizzle/0003_awesome_spot.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"c97b05187d459e86c141c7b5e6d71e76f3986d70\",\"size\":73,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/c97b05187d459e86c141c7b5e6d71e76f3986d70\"},{\"path\":\"drizzle/0004_dizzy_nightmare.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"15304161460b985769b6a2a46367a95aa8fdfff6\",\"size\":386,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/15304161460b985769b6a2a46367a95aa8fdfff6\"},{\"path\":\"drizzle/0005_closed_triton.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"71eee10b4163ab62d7b973d8d555578da659e266\",\"size\":258,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/71eee10b4163ab62d7b973d8d555578da659e266\"},{\"path\":\"drizzle/0006_rare_brood.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"d3c59613b0edde28b5eba9f5830eae4d0126208e\",\"size\":1772,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/d3c59613b0edde28b5eba9f5830eae4d0126208e\"},{\"path\":\"drizzle/0007_public_cube_search_favourites.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"c775b98bc93aa768a559e38514a10b70e5da0e4f\",\"size\":1196,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/c775b98bc93aa768a559e38514a10b70e5da0e4f\"},{\"path\":\"drizzle/0008_great_sway.sql\",\"mode\":\"100644\",\"... (truncated)
 
 ---
 
@@ -1017,7 +1016,7 @@ Response output was truncated at a line boundary to fit the tool response budget
 Citation Marker: fileciteturn2file0
 
 [L1] {
-[L2]   "content": "{\"sha\":\"9b24503333b2b4ec38c094e8ef6b36126b1ac473\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/9b24503333b2b4ec38c094e8ef6b36126b1ac473\",\"tree\":[{\"path\":\".github\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"912685197cd26178c8f199ee3e994c00a3bab390\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/912685197cd26178c8f199ee3e994c00a3bab390\"},{\"path\":\".github/404.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"f21d3a51178608ec049b58f8e4b969f601ab7820\",\"size\":29,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/f21d3a51178608ec049b58f8e4b969f601ab7820\"},{\"path\":\".github/ISSUE_TEMPLATE\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"5c4e2354be952678730b9c1018fb548b17ee5954\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/5c4e2354be952678730b9c1018fb548b17ee5954\"},{\"path\":\".github/ISSUE_TEMPLATE/bug_report.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b71f46ce5cba3316f63f89ee2ba4e777b96c3632\",\"size\":1022,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b71f46ce5cba3316f63f89ee2ba4e777b96c3632\"},{\"path\":\".github/ISSUE_TEMPLATE/feature_request.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"2f28cead03959213f1f1abd3f8a3a76f280bc1a0\",\"size\":594,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/2f28cead03959213f1f1abd3f8a3a76f280bc1a0\"},{\"path\":\".github/funding.yml\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"111cdff89c419515ee7b00abf2bb32470d7585a4\",\"size\":237,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/111cdff89c419515ee7b00abf2bb32470d7585a4\"},{\"path\":\".gitignore\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"615433378dc1c3965a39d27437432bc09b53cedc\",\"size\":3411,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/615433378dc1c3965a39d27437432bc09b53cedc\"},{\"path\":\".npmrc\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b6f27f135954640c8cc5bfd7b8c9922ca6eb2aad\",\"size\":19,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b6f27f135954640c8cc5bfd7b8c9922ca6eb2aad\"},{\"path\":\".opencode\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"94492b3875c8e41b9596d1a8b53d7189f36498b1\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/94492b3875c8e41b9596d1a8b53d7189f36498b1\"},{\"path\":\".opencode/opencode.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"044842e34308c51bac5d20d0888496a0d9819da3\",\"size\":85,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/044842e34308c51bac5d20d0888496a0d9819da3\"},{\"path\":\".opencode/svelte.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"c4a9be5e4f895a56008eb1ab245b2f95942cb5e5\",\"size\":58,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/c4a9be5e4f895a56008eb1ab245b2f95942cb5e5\"},{\"path\":\".prettierignore\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"6562bcbb8ab96e6800a4dcb41bed4ebb413bcbe2\",\"size\":81,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/6562bcbb8ab96e6800a4dcb41bed4ebb413bcbe2\"},{\"path\":\".prettierrc\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"7ebb855b9477e546f0acea1f628fc5d65ce916d5\",\"size\":256,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/7ebb855b9477e546f0acea1f628fc5d65ce916d5\"},{\"path\":\".vscode\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"fa3d52a831c3ed6732d1955d26c99b7dcc61da5e\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/fa3d52a831c3ed6732d1955d26c99b7dcc61da5e\"},{\"path\":\".vscode/extensions.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"528acf36d3ac06286e85450244c87868e627886c\",\"size\":133,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/528acf36d3ac06286e85450244c87868e627886c\"},{\"path\":\".vscode/settings.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"08402247b2a3a55249e1b1513f125da115ea363d\",\"size\":699,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/08402247b2a3a55249e1b1513f125da115ea363d\"},{\"path\":\"AGENTS.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"3449039f9d716c43f351b20c62b3ee677bcdbdac\",\"size\":4004,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/3449039f9d716c43f351b20c62b3ee677bcdbdac\"},{\"path\":\"LICENSE\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"29ebfa545f5580919a4e884d7014d7a3eb2df762\",\"size\":34522,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/29ebfa545f5580919a4e884d7014d7a3eb2df762\"},{\"path\":\"README.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b067810b5af6a9ebabc59233e49f58d558aec45c\",\"size\":22379,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b067810b5af6a9ebabc59233e49f58d558aec45c\"},{\"path\":\"TODO.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"dd5ce0f253e5e165255e631f741380f67f9bd03a\",\"size\":2306,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/dd5ce0f253e5e165255e631f741380f67f9bd03a\"},{\"path\":\"docs\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"d0014082821b12e2b151373bcd449e49ff892275\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/d0014082821b12e2b151373bcd449e49ff892275\"},{\"path\":\"docs/.nojekyll\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\",\"size\":0,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\"},{\"path\":\"docs/404.html\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b848cb524a8fbeada584f5b2af840162c4884954\",\"size\":437,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b848cb524a8fbeada584f5b2af840162c4884954\"},{\"path\":\"docs/discord-bot\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"7d049e6dcc87b616c3eae05e55b69242da3b02ce\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/7d049e6dcc87b616c3eae05e55b69242da3b02ce\"},{\"path\":\"docs/discord-bot/PLAN.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"f4d7de1673fe593846054f08e6d67be7d272c63e\",\"size\":29185,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/f4d7de1673fe593846054f08e6d67be7d272c63e\"},{\"path\":\"docs/discord-bot/card-grid-image.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"7d20a3dad686bba2476d3db3c7c07953ee237376\",\"size\":11810,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/7d20a3dad686bba2476d3db3c7c07953ee237376\"},{\"path\":\"docs/index.html\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b848cb524a8fbeada584f5b2af840162c4884954\",\"size\":437,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b848cb524a8fbeada584f5b2af840162c4884954\"},{\"path\":\"docs/redesign\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"7664614e2a4f1c08e71f2c60f37733772d9f12e5\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/7664614e2a4f1c08e71f2c60f37733772d9f12e5\"},{\"path\":\"docs/redesign/DESIGN-SPEC.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"6d8af59ad117bcc30c443117277bfca628b0fa68\",\"size\":53946,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/6d8af59ad117bcc30c443117277bfca628b0fa68\"},{\"path\":\"docs/redesign/DESIGN-SYSTEM.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"d5d6e8cb98bf4dca66f1ea20c70b94e1e724aa3e\",\"size\":8011,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/d5d6e8cb98bf4dca66f1ea20c70b94e1e724aa3e\"},{\"path\":\"docs/redesign/PLAN.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b5ae14cc18c0fcb034082021911bbf812449d34a\",\"size\":45171,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b5ae14cc18c0fcb034082021911bbf812449d34a\"},{\"path\":\"docs/redesign/STYLING-AUDIT.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"1052751e158a051f681b665bb43d75ac6d15b5fe\",\"size\":69825,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/1052751e158a051f681b665bb43d75ac6d15b5fe\"},{\"path\":\"drizzle.config.ts\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"04eef954aecc79dc50bc992dcaccf32d7d394901\",\"size\":190,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/04eef954aecc79dc50bc992dcaccf32d7d394901\"},{\"path\":\"drizzle\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"e4087b577fdb4c6a61f389fa26251a99b6f962a3\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/e4087b577fdb4c6a61f389fa26251a99b6f962a3\"},{\"path\":\"drizzle/0000_complete_tattoo.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"666f1fef8dd26f0e66bd5b736c39f6933fd58a0f\",\"size\":1123,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/666f1fef8dd26f0e66bd5b736c39f6933fd58a0f\"},{\"path\":\"drizzle/0001_steady_elektra.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"1122d6ec73aec902e361aa384852dae5491dbcf9\",\"size\":2148,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/1122d6ec73aec902e361aa384852dae5491dbcf9\"},{\"path\":\"drizzle/0002_mixed_shinobi_shaw.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"80e49a60e9158ff13657ea1645de49f8a14bf702\",\"size\":223,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/80e49a60e9158ff13657ea1645de49f8a14bf702\"},{\"path\":\"drizzle/0003_awesome_spot.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"c97b05187d459e86c141c7b5e6d71e76f3986d70\",\"size\":73,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/c97b05187d459e86c141c7b5e6d71e76f3986d70\"},{\"path\":\"drizzle/0004_dizzy_nightmare.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"15304161460b985769b6a2a46367a95aa8fdfff6\",\"size\":386,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/15304161460b985769b6a2a46367a95aa8fdfff6\"},{\"path\":\"drizzle/0005_closed_triton.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"71eee10b4163ab62d7b973d8d555578da659e266\",\"size\":258,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/71eee10b4163ab62d7b973d8d555578da659e266\"},{\"path\":\"drizzle/0006_rare_brood.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"d3c59613b0edde28b5eba9f5830eae4d0126208e\",\"size\":1772,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/d3c59613b0edde28b5eba9f5830eae4d0126208e\"},{\"path\":\"drizzle/0007_public_cube_search_favourites.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"c775b98bc93aa768a559e38514a10b70e5da0e4f\",\"size\":1196,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/c775b98bc93aa768a559e38514a10b70e5da0e4f\"},{\"path\":\"drizzle/0008_great_sway.sql\",\"mode\":\"100644\",\"... (truncated)
+[L2] "content": "{\"sha\":\"9b24503333b2b4ec38c094e8ef6b36126b1ac473\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/9b24503333b2b4ec38c094e8ef6b36126b1ac473\",\"tree\":[{\"path\":\".github\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"912685197cd26178c8f199ee3e994c00a3bab390\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/912685197cd26178c8f199ee3e994c00a3bab390\"},{\"path\":\".github/404.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"f21d3a51178608ec049b58f8e4b969f601ab7820\",\"size\":29,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/f21d3a51178608ec049b58f8e4b969f601ab7820\"},{\"path\":\".github/ISSUE_TEMPLATE\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"5c4e2354be952678730b9c1018fb548b17ee5954\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/5c4e2354be952678730b9c1018fb548b17ee5954\"},{\"path\":\".github/ISSUE_TEMPLATE/bug_report.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b71f46ce5cba3316f63f89ee2ba4e777b96c3632\",\"size\":1022,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b71f46ce5cba3316f63f89ee2ba4e777b96c3632\"},{\"path\":\".github/ISSUE_TEMPLATE/feature_request.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"2f28cead03959213f1f1abd3f8a3a76f280bc1a0\",\"size\":594,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/2f28cead03959213f1f1abd3f8a3a76f280bc1a0\"},{\"path\":\".github/funding.yml\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"111cdff89c419515ee7b00abf2bb32470d7585a4\",\"size\":237,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/111cdff89c419515ee7b00abf2bb32470d7585a4\"},{\"path\":\".gitignore\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"615433378dc1c3965a39d27437432bc09b53cedc\",\"size\":3411,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/615433378dc1c3965a39d27437432bc09b53cedc\"},{\"path\":\".npmrc\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b6f27f135954640c8cc5bfd7b8c9922ca6eb2aad\",\"size\":19,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b6f27f135954640c8cc5bfd7b8c9922ca6eb2aad\"},{\"path\":\".opencode\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"94492b3875c8e41b9596d1a8b53d7189f36498b1\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/94492b3875c8e41b9596d1a8b53d7189f36498b1\"},{\"path\":\".opencode/opencode.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"044842e34308c51bac5d20d0888496a0d9819da3\",\"size\":85,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/044842e34308c51bac5d20d0888496a0d9819da3\"},{\"path\":\".opencode/svelte.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"c4a9be5e4f895a56008eb1ab245b2f95942cb5e5\",\"size\":58,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/c4a9be5e4f895a56008eb1ab245b2f95942cb5e5\"},{\"path\":\".prettierignore\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"6562bcbb8ab96e6800a4dcb41bed4ebb413bcbe2\",\"size\":81,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/6562bcbb8ab96e6800a4dcb41bed4ebb413bcbe2\"},{\"path\":\".prettierrc\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"7ebb855b9477e546f0acea1f628fc5d65ce916d5\",\"size\":256,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/7ebb855b9477e546f0acea1f628fc5d65ce916d5\"},{\"path\":\".vscode\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"fa3d52a831c3ed6732d1955d26c99b7dcc61da5e\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/fa3d52a831c3ed6732d1955d26c99b7dcc61da5e\"},{\"path\":\".vscode/extensions.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"528acf36d3ac06286e85450244c87868e627886c\",\"size\":133,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/528acf36d3ac06286e85450244c87868e627886c\"},{\"path\":\".vscode/settings.json\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"08402247b2a3a55249e1b1513f125da115ea363d\",\"size\":699,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/08402247b2a3a55249e1b1513f125da115ea363d\"},{\"path\":\"AGENTS.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"3449039f9d716c43f351b20c62b3ee677bcdbdac\",\"size\":4004,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/3449039f9d716c43f351b20c62b3ee677bcdbdac\"},{\"path\":\"LICENSE\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"29ebfa545f5580919a4e884d7014d7a3eb2df762\",\"size\":34522,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/29ebfa545f5580919a4e884d7014d7a3eb2df762\"},{\"path\":\"README.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b067810b5af6a9ebabc59233e49f58d558aec45c\",\"size\":22379,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b067810b5af6a9ebabc59233e49f58d558aec45c\"},{\"path\":\"TODO.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"dd5ce0f253e5e165255e631f741380f67f9bd03a\",\"size\":2306,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/dd5ce0f253e5e165255e631f741380f67f9bd03a\"},{\"path\":\"docs\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"d0014082821b12e2b151373bcd449e49ff892275\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/d0014082821b12e2b151373bcd449e49ff892275\"},{\"path\":\"docs/.nojekyll\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\",\"size\":0,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\"},{\"path\":\"docs/404.html\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b848cb524a8fbeada584f5b2af840162c4884954\",\"size\":437,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b848cb524a8fbeada584f5b2af840162c4884954\"},{\"path\":\"docs/discord-bot\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"7d049e6dcc87b616c3eae05e55b69242da3b02ce\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/7d049e6dcc87b616c3eae05e55b69242da3b02ce\"},{\"path\":\"docs/discord-bot/PLAN.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"f4d7de1673fe593846054f08e6d67be7d272c63e\",\"size\":29185,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/f4d7de1673fe593846054f08e6d67be7d272c63e\"},{\"path\":\"docs/discord-bot/card-grid-image.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"7d20a3dad686bba2476d3db3c7c07953ee237376\",\"size\":11810,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/7d20a3dad686bba2476d3db3c7c07953ee237376\"},{\"path\":\"docs/index.html\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b848cb524a8fbeada584f5b2af840162c4884954\",\"size\":437,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b848cb524a8fbeada584f5b2af840162c4884954\"},{\"path\":\"docs/redesign\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"7664614e2a4f1c08e71f2c60f37733772d9f12e5\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/7664614e2a4f1c08e71f2c60f37733772d9f12e5\"},{\"path\":\"docs/redesign/DESIGN-SPEC.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"6d8af59ad117bcc30c443117277bfca628b0fa68\",\"size\":53946,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/6d8af59ad117bcc30c443117277bfca628b0fa68\"},{\"path\":\"docs/redesign/DESIGN-SYSTEM.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"d5d6e8cb98bf4dca66f1ea20c70b94e1e724aa3e\",\"size\":8011,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/d5d6e8cb98bf4dca66f1ea20c70b94e1e724aa3e\"},{\"path\":\"docs/redesign/PLAN.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"b5ae14cc18c0fcb034082021911bbf812449d34a\",\"size\":45171,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/b5ae14cc18c0fcb034082021911bbf812449d34a\"},{\"path\":\"docs/redesign/STYLING-AUDIT.md\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"1052751e158a051f681b665bb43d75ac6d15b5fe\",\"size\":69825,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/1052751e158a051f681b665bb43d75ac6d15b5fe\"},{\"path\":\"drizzle.config.ts\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"04eef954aecc79dc50bc992dcaccf32d7d394901\",\"size\":190,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/04eef954aecc79dc50bc992dcaccf32d7d394901\"},{\"path\":\"drizzle\",\"mode\":\"040000\",\"type\":\"tree\",\"sha\":\"e4087b577fdb4c6a61f389fa26251a99b6f962a3\",\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/trees/e4087b577fdb4c6a61f389fa26251a99b6f962a3\"},{\"path\":\"drizzle/0000_complete_tattoo.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"666f1fef8dd26f0e66bd5b736c39f6933fd58a0f\",\"size\":1123,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/666f1fef8dd26f0e66bd5b736c39f6933fd58a0f\"},{\"path\":\"drizzle/0001_steady_elektra.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"1122d6ec73aec902e361aa384852dae5491dbcf9\",\"size\":2148,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/1122d6ec73aec902e361aa384852dae5491dbcf9\"},{\"path\":\"drizzle/0002_mixed_shinobi_shaw.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"80e49a60e9158ff13657ea1645de49f8a14bf702\",\"size\":223,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/80e49a60e9158ff13657ea1645de49f8a14bf702\"},{\"path\":\"drizzle/0003_awesome_spot.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"c97b05187d459e86c141c7b5e6d71e76f3986d70\",\"size\":73,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/c97b05187d459e86c141c7b5e6d71e76f3986d70\"},{\"path\":\"drizzle/0004_dizzy_nightmare.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"15304161460b985769b6a2a46367a95aa8fdfff6\",\"size\":386,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/15304161460b985769b6a2a46367a95aa8fdfff6\"},{\"path\":\"drizzle/0005_closed_triton.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"71eee10b4163ab62d7b973d8d555578da659e266\",\"size\":258,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/71eee10b4163ab62d7b973d8d555578da659e266\"},{\"path\":\"drizzle/0006_rare_brood.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"d3c59613b0edde28b5eba9f5830eae4d0126208e\",\"size\":1772,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/d3c59613b0edde28b5eba9f5830eae4d0126208e\"},{\"path\":\"drizzle/0007_public_cube_search_favourites.sql\",\"mode\":\"100644\",\"type\":\"blob\",\"sha\":\"c775b98bc93aa768a559e38514a10b70e5da0e4f\",\"size\":1196,\"url\":\"https://api.github.com/repos/a-ws-m/ygo-draft/git/blobs/c775b98bc93aa768a559e38514a10b70e5da0e4f\"},{\"path\":\"drizzle/0008_great_sway.sql\",\"mode\":\"100644\",\"... (truncated)
 
 ---
 
@@ -1029,7 +1028,7 @@ Response output was truncated at a line boundary to fit the tool response budget
 Citation Marker: fileciteturn3file0
 
 [L1] {
-[L2]   "content": "<div class=\"title-block\" style=\"text-align: center;\" align=\"center\">\n\n# YGO Draft\n\n<p><img title=\"ygo draft logo\" src=\"static/favicon.svg\" height=\"200\" ></p>\n\n[![Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/atbNpQ4PVP)\n\n</div>\n\nA web application for creating and participating in custom Yu-Gi-Oh! card drafts with your friends. Upload your cube, configure your draft settings, and draft cards in real-time.\n\nBuilt with SvelteKit 5 as a single-page app and deployed as a **single Cloudflare Worker** — the SPA, the data API, the per-draft realtime engine and the scheduled jobs all run in one Worker.\n\n## Features\n\n- **Custom Cubes**: Upload your Yu-Gi-Oh! cube in CSV format, or build one card-by-card with search\n- **Multiple Draft Formats**: Support for Winston Draft and Rochester Draft\n- **Pack Rarity Customisation**: Choose how many cards of each rarity are in a pack\n- **Custom Card Rarities**: You choose how rare each card should be, or just use the Master Duel rarities.\n- **Real-time Drafting**: Draft cards with friends with real-time updates\n- **Card Visualisation**: View your drafted deck with card images and statistics\n- **YDK Export**: Download your drafted deck in YDK format for use in simulators\n- **Draft Statistics**: Analyse your draft with built-in charts and analytics\n- **Public Cube Library**: Browse, search and draft cubes the community has shared, and publish your own\n- **Accounts & Friends**: Draft anonymously; creating an account keeps your cubes, drafts and favourites. Publishing, upvoting and adding friends need a **verified email** — favouriting needs only a session.\n\n## Architecture\n\nEverything runs in one Cloudflare Worker (`worker/index.ts`), which fronts the SvelteKit build and owns the realtime and scheduled surfaces:\n\n- **D1** (SQLite, via [Drizzle ORM](https://orm.drizzle.team/)) holds `cards`, `drafts`, `cubes` (a draft's card list), the better-auth tables (`user`/`session`/`account`/`verification`), the public-library tables (`public_cubes`, `cube_upvotes`, `cube_launches`, `cube_favourites`), the social tables (`friendships`, `presence`) and the `meta` key/value store. Schema in `src/lib/server/db/schema.ts`, migrations in `drizzle/`.\n- **`DraftRoom` Durable Object**, one instance per draft (`getByName(draftId)`), is the authoritative engine for every live draft (winston / rochester / grid plus asynchronous). It holds presence, applies each action server-side (`worker/draft-engine.ts`) and broadcasts the full state after every change. It is reached only through the Worker, which verifies a short-lived signed WebSocket ticket (HMAC, `LIVE_TICKET_SECRET`) before forwarding the socket.\n- **R2** bucket `ygo-draft-images` serves the card art as passthrough JPEGs (`cards/{id}` and `cards/{id}_small`) under the public custom domain `img.ygo.moriarty-media.uk`.\n- **`CARD_IMAGES` Queue** carries the image deltas produced by the card-data refresh; the Worker's `queue` consumer re-hosts each new card's images into R2 (idempotent, per-message retries).\n- **Email Sending** (`send_email` binding, `EMAIL`): transactional mail for account verification and email-change confirmation. `EMAIL_FROM` is a committed `var`; the sending domain must be onboarded (see [Deploy](#deploy)).\n- **Cron Triggers** drive three scheduled jobs: a daily YGOProDeck card-data refresh, a weekly GDPR sweep of stale anonymous users, and a weekly draft-retention sweep (90 days).\n- **better-auth** with the `anonymous` plugin (default drafting), `emailAndPassword` + `emailVerification` for permanent accounts, and **Cloudflare Turnstile** captcha on the anonymous sign-in and email sign-up endpoints.\n\n## Prerequisites\n\n- Node.js 26\n- [pnpm](https://pnpm.io/) package manager\n- [Wrangler](https://developers.cloudflare.com/workers/wrangler/) (installed as a dev dependency — use `pnpm exec wrangler`)\n- A Cloudflare account with a D1 database, an R2 bucket, a Queue, Durable Objects and Email Sending enabled\n\n## Local development\n\n### 1. Install dependencies\n\n```bash\ngit clone https://github.com/a-ws-m/ygo-draft.git\ncd ygo-draft\npnpm install\n```\n\n### 2. Configure `.dev.vars`\n\n`wrangler dev` reads local secrets and overrides from a gitignored `.dev.vars` (the committed `wrangler.jsonc` only carries the public `vars`). Create it with these keys (values redacted — use locally generated ones except the Turnstile test keys):\n\n| Name                     | Purpose                                               | Local value                  |\n| ------------------------ | ----------------------------------------------------- | ---------------------------- |\n| `BETTER_AUTH_SECRET`     | better-auth session/cookie signing secret             | any long random string       |\n| `BETTER_AUTH_URL`        | Auth base URL — must match the request origin exactly | `http://localhost:4173`      |\n| `TURNSTILE_SECRET_KEY`   | Turnstile server secret                               | the always-pass test secret  |\n| `VITE_TURNSTILE_SITEKEY` | Turnstile widget sitekey sent to the browser          | the always-pass test sitekey |\n| `LIVE_TICKET_SECRET`     | HMAC key signing the 60s WebSocket tickets            | any long random string       |\n\nFor local work use Cloudflare's Turnstile test keys — the always-pass test secret and the always-pass test sitekey — so the widget and the server both accept the dummy token.\n\n`EMAIL_FROM` is **not** a secret: it is a committed `var` in `wrangler.jsonc` (the `from` address for outbound mail). In local dev the `send_email` binding writes mail to a temp file instead of sending it — verification links can be read from the log.\n\n### 3. Build, migrate and run\n\n```bash\npnpm build             # emits .svelte-kit/cloudflare, which `wrangler dev` serves\npnpm db:migrate:local  # apply the drizzle migrations to the local D1\npnpm preview           # wrangler dev on http://localhost:4173\n```\n\n`pnpm preview` runs the real Worker (D1, the `DraftRoom` Durable Object, R2, the queue and the `send_email` binding), so it serves the build output — run `pnpm build` again after front-end changes. It binds **localhost only** (`--port 4173`), so it is not reachable from the LAN. (`pnpm dev` is a plain Vite dev server; Cloudflare bindings are not available there.)\n\n### 4. Seed a couple of cards\n\nCards live in D1 and are populated on demand: `/api/cards` fetches any missing ids from YGOProDeck and caches them. With `pnpm preview` running:\n\n```bash\nBASE=http://localhost:4173\n\n# Anonymous session (Turnstile always-pass test token) — writes the session cookie.\ncurl -s -c /tmp/ygo.cookies -X POST \"$BASE/api/auth/sign-in/anonymous\" \\\n  -H 'content-type: application/json' -H 'x-captcha-response: XXXX.DUMMY.TOKEN.XXXX' -d '{}'\n\n# Fetch and cache card ids (89631139 = Blue-Eyes White Dragon; comma-separate more).\ncurl -s \"$BASE/api/cards?ids=89631139\"\n```\n\n`src/routes/api/README.md` has the full seed/smoke test (creating and driving a draft, the public cube library, and friends).\n\n### Card image scripts (optional)\n\nThe app reads card art from the public R2 domain, so without uploaded images it shows placeholders. Two standalone Node scripts (`scripts/README.md`) manage that data:\n\n- `scripts/seed-images.mjs` — resumable, rate-limited download of card images into `data/card-images/`. Env: `OUT_DIR`, `RATE` (15 req/s), `CONCURRENCY` (4), `LIMIT`.\n- `scripts/upload-images.mjs` — resumable bulk upload of those images to R2 via the S3-compatible API. Env: `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT`, `R2_BUCKET` (= `ygo-draft-images`), plus `OUT_DIR`, `CONCURRENCY`, `PREFIX`, `DRY_RUN`.\n\n## Accounts & social\n\n- **Anonymous by default.** A first visit mints an anonymous better-auth `user` row (`isAnonymous: true`) and a session, so anyone can draft immediately with no sign-up.\n- **Permanent accounts** are email + password. A permanent account must **verify its email** before it can publish a cube, upvote, favourite or add friends; verification mail is sent through the `send_email` binding. A verified account can also set a unique display name (obscenity-checked) and a profile picture: pick a card and choose a circular crop (`pfp_card_id` + `pfp_crop`, rendered with CSS over the card image — no extra image hosting).\n- **Social sign-in.** You can also sign in — and link an anonymous session — with **GitHub** or **Discord**. **Google** is wired the same way but stays disabled until its credentials are provided. The six keys are `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET`, `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET` and `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (the Google pair is unused until supplied), read from the Worker env. Each provider console needs the callback URL `https://ygo.moriarty-media.uk/api/auth/callback/<provider>` (e.g. `…/callback/github`), or `http://localhost:4173/api/auth/callback/<provider>` for local dev. The provider shares your email (and display name and avatar) on link; the account keeps its own generated display name.\n- **Anon → permanent migration.** Linking an anonymous session to a permanent account fires better-auth's `onLinkAccount` callback, which re-points the guest's `drafts.created_by`, `cubes.owner` and `drafts.participants` at the new user id _before_ better-auth deletes the anonymous row (`src/lib/server/auth.ts`).\n- **Friends** (verified accounts only): send a request by display name, accept/decline, and see who is **online**. Presence is a lightweight heartbeat — non-anonymous signed-in clients `POST /api/presence` once a minute, and a friend counts as online when their `presence.last_seen_at` is within **120 s**. The GDPR sweep skips users that still hold a friendship or presence row.\n\n## Public cube library\n\n- **`/cubes`** browses cubes published to the public library. Sort by **upvotes**, **uses** or **recent**, each with a **7d / 30d / all** time window (default: upvotes, 30d). Search by **name/description**, by **cards** (cubes containing all of them), and by **archetype**, plus **card-id** and **card-release-date** ranges. Sort/window/search are client-side state, so the canonical `/cubes` URL stays clean.\n- **`/cubes/[id]`** shows a cube's detail and full card list, with upvote, favourite and \"draft this cube\" controls.\n- **Publishing.** Build or edit a cube with the editor on **`/`** (or the `/builder`), or from the browse cards, then publish it as `public` or `unlisted` (default `unlisted`). Publishing requires a verified account and is subject to a **per-account quota** (≤ 20 published, and ≤ 3 in any 24 h).\n- **Duplicate warning.** Publishing (or saving a card list) that is byte-for-byte identical to an existing published public cube returns `409` with `existingCube`; the UI links to the existing cube and offers **\"publish anyway\"** (`allowDuplicate`).\n- **Upvotes** are one per verified account per cube. **Favourites** are private to the account (no public count).\n- **Uses** (\"rooms launched\") count a cube only on a **finished** draft, and only when it looks like a real multi-account draft: **≥ 2 distinct non-anonymous participants**, and at most **3 counted launches per user per cube per day**. Abandoned or single-account self-play drafts never count. Counting is analytics-only and never blocks the draft.\n\n## Routes\n\n| Route            | What it is                                                                                                         |\n| ---------------- | ------------------------------------------------------------------------------------------------------------------ |\n| `/`              | Landing + cube creator/publisher: hero, draft-method info, the create-a-draft form, cube preview and publish panel |\n| `/cubes`         | Public cube library browser (sort, search, range filters)                                                          |\n| `/cubes/[id]`    | Public cube detail + card list                                                                                     |\n| `/guides`        | Index of the four draft-method guides                                                                              |\n| `/guides/[slug]` | One guide per method: `winston`, `rochester`, `grid`, `asynchronous`                                               |\n| `/my`            | Account page: friends, requests and who's online                                                                   |\n| `/draft`         | Live draft room                                                                                                    |\n| `/async-draft`   | Asynchronous draft room                                                                                            |\n| `/sitemap.xml`   | Dynamic, DB-backed sitemap (static routes + published cubes, edge-cached 1 h)                                      |\n| `/robots.txt`    | Static robots file (disallows `/api/`, points at the sitemap)                                                      |\n\nThe landing, `/guides`, `/guides/*`, `/draft` and `/async-draft` are prerendered; `/cubes`, `/cubes/[id]`, `/my` and `/sitemap.xml` are server-rendered on request (`prerender = false`) so they can read D1. `/create` is retired and 308-redirects to `/`.\n\n## Testing\n\n```bash\npnpm check              # wrangler types + svelte-kit sync + svelte-check (expect 0 errors / 0 warnings)\npnpm lint               # Prettier check (covers .md) + ESLint\npnpm test:unit          # Vitest — draft-engine rules, card classification, profanity, avatar crop math\npnpm test:e2e           # Playwright (builds with VITE_E2E=1, serves on port 4173)\npnpm test:screens       # Playwright visual/screenshot harness (playwright.screens.config.ts, port 4173)\npnpm test:realtime      # Node WebSocket e2e + engine rule checks (needs `pnpm build`; port 4175)\npnpm test:cubes         # Node e2e for the public cube library (needs `pnpm build`; port 4177)\nnode scripts/async-draft-e2e.mjs   # async-draft HTTP flow (needs `pnpm build`; port 4175)\n```\n\n`pnpm test:e2e` runs `playwright test`; its config builds with `VITE_E2E=1` and starts `pnpm preview` on port 4173. The realtime and async-draft scripts spawn their own `wrangler dev` on port 4175 and the cube-library script on port 4177; each clears its own port at startup, so they never collide with the Playwright server.\n\n**Tests never scrape YGOProDeck.** Every regularly-run test seeds its own `cards` rows locally (see `seedLocalDb` in `scripts/draft-realtime-e2e.mjs`) and uses only those ids — `/api/cards` reaches upstream only for ids that are _not_ already in the table, so an unseeded id in a test is a bug. Image fetches (`CARD_IMAGES`) are enqueued only by the daily cron, never by a test path.\n\n## Deploy\n\nRun these in order:\n\n```bash\n# 1. Build and migrate the remote D1.\npnpm build\npnpm db:migrate:remote\n\n# 2. Set the production secrets (never in the repo).\npnpm exec wrangler secret put BETTER_AUTH_SECRET\npnpm exec wrangler secret put TURNSTILE_SECRET_KEY\npnpm exec wrangler secret put LIVE_TICKET_SECRET\n# Social sign-in (GitHub and Discord), plus Google once its credentials exist:\npnpm exec wrangler secret put GITHUB_CLIENT_ID\npnpm exec wrangler secret put GITHUB_CLIENT_SECRET\npnpm exec wrangler secret put DISCORD_CLIENT_ID\npnpm exec wrangler secret put DISCORD_CLIENT_SECRET\npnpm exec wrangler secret put GOOGLE_CLIENT_ID      # unused until provided\npnpm exec wrangler secret put GOOGLE_CLIENT_SECRET  # unused until provided\n\n# 3. Deploy the Worker.\npnpm exec wrangler deploy\n```\n\n- **Turnstile sitekey.** Replace the committed test value in `wrangler.jsonc` → `vars.TURNSTILE_SITEKEY` with the real sitekey registered for the production origin.\n- **`BETTER_AUTH_URL`.** `wrangler.jsonc` → `vars.BETTER_AUTH_URL` must equal the deployed origin **exactly** (`https://ygo.moriarty-media.uk`) — better-auth's SvelteKit handler drops every auth request on an origin mismatch.\n- **Custom domains.** `ygo.moriarty-media.uk` for the Worker (`routes` in `wrangler.jsonc`, `custom_domain: true`) and `img.ygo.moriarty-media.uk` for the `ygo-draft-images` R2 bucket (attach with... (truncated)
+[L2] "content": "<div class=\"title-block\" style=\"text-align: center;\" align=\"center\">\n\n# YGO Draft\n\n<p><img title=\"ygo draft logo\" src=\"static/favicon.svg\" height=\"200\" ></p>\n\n[![Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/atbNpQ4PVP)\n\n</div>\n\nA web application for creating and participating in custom Yu-Gi-Oh! card drafts with your friends. Upload your cube, configure your draft settings, and draft cards in real-time.\n\nBuilt with SvelteKit 5 as a single-page app and deployed as a **single Cloudflare Worker** — the SPA, the data API, the per-draft realtime engine and the scheduled jobs all run in one Worker.\n\n## Features\n\n- **Custom Cubes**: Upload your Yu-Gi-Oh! cube in CSV format, or build one card-by-card with search\n- **Multiple Draft Formats**: Support for Winston Draft and Rochester Draft\n- **Pack Rarity Customisation**: Choose how many cards of each rarity are in a pack\n- **Custom Card Rarities**: You choose how rare each card should be, or just use the Master Duel rarities.\n- **Real-time Drafting**: Draft cards with friends with real-time updates\n- **Card Visualisation**: View your drafted deck with card images and statistics\n- **YDK Export**: Download your drafted deck in YDK format for use in simulators\n- **Draft Statistics**: Analyse your draft with built-in charts and analytics\n- **Public Cube Library**: Browse, search and draft cubes the community has shared, and publish your own\n- **Accounts & Friends**: Draft anonymously; creating an account keeps your cubes, drafts and favourites. Publishing, upvoting and adding friends need a **verified email** — favouriting needs only a session.\n\n## Architecture\n\nEverything runs in one Cloudflare Worker (`worker/index.ts`), which fronts the SvelteKit build and owns the realtime and scheduled surfaces:\n\n- **D1** (SQLite, via [Drizzle ORM](https://orm.drizzle.team/)) holds `cards`, `drafts`, `cubes` (a draft's card list), the better-auth tables (`user`/`session`/`account`/`verification`), the public-library tables (`public_cubes`, `cube_upvotes`, `cube_launches`, `cube_favourites`), the social tables (`friendships`, `presence`) and the `meta` key/value store. Schema in `src/lib/server/db/schema.ts`, migrations in `drizzle/`.\n- **`DraftRoom` Durable Object**, one instance per draft (`getByName(draftId)`), is the authoritative engine for every live draft (winston / rochester / grid plus asynchronous). It holds presence, applies each action server-side (`worker/draft-engine.ts`) and broadcasts the full state after every change. It is reached only through the Worker, which verifies a short-lived signed WebSocket ticket (HMAC, `LIVE_TICKET_SECRET`) before forwarding the socket.\n- **R2** bucket `ygo-draft-images` serves the card art as passthrough JPEGs (`cards/{id}` and `cards/{id}_small`) under the public custom domain `img.ygo.moriarty-media.uk`.\n- **`CARD_IMAGES` Queue** carries the image deltas produced by the card-data refresh; the Worker's `queue` consumer re-hosts each new card's images into R2 (idempotent, per-message retries).\n- **Email Sending** (`send_email` binding, `EMAIL`): transactional mail for account verification and email-change confirmation. `EMAIL_FROM` is a committed `var`; the sending domain must be onboarded (see [Deploy](#deploy)).\n- **Cron Triggers** drive three scheduled jobs: a daily YGOProDeck card-data refresh, a weekly GDPR sweep of stale anonymous users, and a weekly draft-retention sweep (90 days).\n- **better-auth** with the `anonymous` plugin (default drafting), `emailAndPassword` + `emailVerification` for permanent accounts, and **Cloudflare Turnstile** captcha on the anonymous sign-in and email sign-up endpoints.\n\n## Prerequisites\n\n- Node.js 26\n- [pnpm](https://pnpm.io/) package manager\n- [Wrangler](https://developers.cloudflare.com/workers/wrangler/) (installed as a dev dependency — use `pnpm exec wrangler`)\n- A Cloudflare account with a D1 database, an R2 bucket, a Queue, Durable Objects and Email Sending enabled\n\n## Local development\n\n### 1. Install dependencies\n\n`bash\ngit clone https://github.com/a-ws-m/ygo-draft.git\ncd ygo-draft\npnpm install\n`\n\n### 2. Configure `.dev.vars`\n\n`wrangler dev` reads local secrets and overrides from a gitignored `.dev.vars` (the committed `wrangler.jsonc` only carries the public `vars`). Create it with these keys (values redacted — use locally generated ones except the Turnstile test keys):\n\n| Name | Purpose | Local value |\n| ------------------------ | ----------------------------------------------------- | ---------------------------- |\n| `BETTER_AUTH_SECRET` | better-auth session/cookie signing secret | any long random string |\n| `BETTER_AUTH_URL` | Auth base URL — must match the request origin exactly | `http://localhost:4173` |\n| `TURNSTILE_SECRET_KEY` | Turnstile server secret | the always-pass test secret |\n| `VITE_TURNSTILE_SITEKEY` | Turnstile widget sitekey sent to the browser | the always-pass test sitekey |\n| `LIVE_TICKET_SECRET` | HMAC key signing the 60s WebSocket tickets | any long random string |\n\nFor local work use Cloudflare's Turnstile test keys — the always-pass test secret and the always-pass test sitekey — so the widget and the server both accept the dummy token.\n\n`EMAIL_FROM` is **not** a secret: it is a committed `var` in `wrangler.jsonc` (the `from` address for outbound mail). In local dev the `send_email` binding writes mail to a temp file instead of sending it — verification links can be read from the log.\n\n### 3. Build, migrate and run\n\n``bash\npnpm build             # emits .svelte-kit/cloudflare, which `wrangler dev` serves\npnpm db:migrate:local  # apply the drizzle migrations to the local D1\npnpm preview           # wrangler dev on http://localhost:4173\n``\n\n`pnpm preview` runs the real Worker (D1, the `DraftRoom` Durable Object, R2, the queue and the `send_email` binding), so it serves the build output — run `pnpm build` again after front-end changes. It binds **localhost only** (`--port 4173`), so it is not reachable from the LAN. (`pnpm dev` is a plain Vite dev server; Cloudflare bindings are not available there.)\n\n### 4. Seed a couple of cards\n\nCards live in D1 and are populated on demand: `/api/cards` fetches any missing ids from YGOProDeck and caches them. With `pnpm preview` running:\n\n`bash\nBASE=http://localhost:4173\n\n# Anonymous session (Turnstile always-pass test token) — writes the session cookie.\ncurl -s -c /tmp/ygo.cookies -X POST \"$BASE/api/auth/sign-in/anonymous\" \\\n  -H 'content-type: application/json' -H 'x-captcha-response: XXXX.DUMMY.TOKEN.XXXX' -d '{}'\n\n# Fetch and cache card ids (89631139 = Blue-Eyes White Dragon; comma-separate more).\ncurl -s \"$BASE/api/cards?ids=89631139\"\n`\n\n`src/routes/api/README.md` has the full seed/smoke test (creating and driving a draft, the public cube library, and friends).\n\n### Card image scripts (optional)\n\nThe app reads card art from the public R2 domain, so without uploaded images it shows placeholders. Two standalone Node scripts (`scripts/README.md`) manage that data:\n\n- `scripts/seed-images.mjs` — resumable, rate-limited download of card images into `data/card-images/`. Env: `OUT_DIR`, `RATE` (15 req/s), `CONCURRENCY` (4), `LIMIT`.\n- `scripts/upload-images.mjs` — resumable bulk upload of those images to R2 via the S3-compatible API. Env: `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_ENDPOINT`, `R2_BUCKET` (= `ygo-draft-images`), plus `OUT_DIR`, `CONCURRENCY`, `PREFIX`, `DRY_RUN`.\n\n## Accounts & social\n\n- **Anonymous by default.** A first visit mints an anonymous better-auth `user` row (`isAnonymous: true`) and a session, so anyone can draft immediately with no sign-up.\n- **Permanent accounts** are email + password. A permanent account must **verify its email** before it can publish a cube, upvote, favourite or add friends; verification mail is sent through the `send_email` binding. A verified account can also set a unique display name (obscenity-checked) and a profile picture: pick a card and choose a circular crop (`pfp_card_id` + `pfp_crop`, rendered with CSS over the card image — no extra image hosting).\n- **Social sign-in.** You can also sign in — and link an anonymous session — with **GitHub** or **Discord**. **Google** is wired the same way but stays disabled until its credentials are provided. The six keys are `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET`, `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET` and `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (the Google pair is unused until supplied), read from the Worker env. Each provider console needs the callback URL `https://ygo.moriarty-media.uk/api/auth/callback/<provider>` (e.g. `…/callback/github`), or `http://localhost:4173/api/auth/callback/<provider>` for local dev. The provider shares your email (and display name and avatar) on link; the account keeps its own generated display name.\n- **Anon → permanent migration.** Linking an anonymous session to a permanent account fires better-auth's `onLinkAccount` callback, which re-points the guest's `drafts.created_by`, `cubes.owner` and `drafts.participants` at the new user id _before_ better-auth deletes the anonymous row (`src/lib/server/auth.ts`).\n- **Friends** (verified accounts only): send a request by display name, accept/decline, and see who is **online**. Presence is a lightweight heartbeat — non-anonymous signed-in clients `POST /api/presence` once a minute, and a friend counts as online when their `presence.last_seen_at` is within **120 s**. The GDPR sweep skips users that still hold a friendship or presence row.\n\n## Public cube library\n\n- **`/cubes`** browses cubes published to the public library. Sort by **upvotes**, **uses** or **recent**, each with a **7d / 30d / all** time window (default: upvotes, 30d). Search by **name/description**, by **cards** (cubes containing all of them), and by **archetype**, plus **card-id** and **card-release-date** ranges. Sort/window/search are client-side state, so the canonical `/cubes` URL stays clean.\n- **`/cubes/[id]`** shows a cube's detail and full card list, with upvote, favourite and \"draft this cube\" controls.\n- **Publishing.** Build or edit a cube with the editor on **`/`** (or the `/builder`), or from the browse cards, then publish it as `public` or `unlisted` (default `unlisted`). Publishing requires a verified account and is subject to a **per-account quota** (≤ 20 published, and ≤ 3 in any 24 h).\n- **Duplicate warning.** Publishing (or saving a card list) that is byte-for-byte identical to an existing published public cube returns `409` with `existingCube`; the UI links to the existing cube and offers **\"publish anyway\"** (`allowDuplicate`).\n- **Upvotes** are one per verified account per cube. **Favourites** are private to the account (no public count).\n- **Uses** (\"rooms launched\") count a cube only on a **finished** draft, and only when it looks like a real multi-account draft: **≥ 2 distinct non-anonymous participants**, and at most **3 counted launches per user per cube per day**. Abandoned or single-account self-play drafts never count. Counting is analytics-only and never blocks the draft.\n\n## Routes\n\n| Route | What it is |\n| ---------------- | ------------------------------------------------------------------------------------------------------------------ |\n| `/` | Landing + cube creator/publisher: hero, draft-method info, the create-a-draft form, cube preview and publish panel |\n| `/cubes` | Public cube library browser (sort, search, range filters) |\n| `/cubes/[id]` | Public cube detail + card list |\n| `/guides` | Index of the four draft-method guides |\n| `/guides/[slug]` | One guide per method: `winston`, `rochester`, `grid`, `asynchronous` |\n| `/my` | Account page: friends, requests and who's online |\n| `/draft` | Live draft room |\n| `/async-draft` | Asynchronous draft room |\n| `/sitemap.xml` | Dynamic, DB-backed sitemap (static routes + published cubes, edge-cached 1 h) |\n| `/robots.txt` | Static robots file (disallows `/api/`, points at the sitemap) |\n\nThe landing, `/guides`, `/guides/*`, `/draft` and `/async-draft` are prerendered; `/cubes`, `/cubes/[id]`, `/my` and `/sitemap.xml` are server-rendered on request (`prerender = false`) so they can read D1. `/create` is retired and 308-redirects to `/`.\n\n## Testing\n\n``bash\npnpm check              # wrangler types + svelte-kit sync + svelte-check (expect 0 errors / 0 warnings)\npnpm lint               # Prettier check (covers .md) + ESLint\npnpm test:unit          # Vitest — draft-engine rules, card classification, profanity, avatar crop math\npnpm test:e2e           # Playwright (builds with VITE_E2E=1, serves on port 4173)\npnpm test:screens       # Playwright visual/screenshot harness (playwright.screens.config.ts, port 4173)\npnpm test:realtime      # Node WebSocket e2e + engine rule checks (needs `pnpm build`; port 4175)\npnpm test:cubes         # Node e2e for the public cube library (needs `pnpm build`; port 4177)\nnode scripts/async-draft-e2e.mjs   # async-draft HTTP flow (needs `pnpm build`; port 4175)\n``\n\n`pnpm test:e2e` runs `playwright test`; its config builds with `VITE_E2E=1` and starts `pnpm preview` on port 4173. The realtime and async-draft scripts spawn their own `wrangler dev` on port 4175 and the cube-library script on port 4177; each clears its own port at startup, so they never collide with the Playwright server.\n\n**Tests never scrape YGOProDeck.** Every regularly-run test seeds its own `cards` rows locally (see `seedLocalDb` in `scripts/draft-realtime-e2e.mjs`) and uses only those ids — `/api/cards` reaches upstream only for ids that are _not_ already in the table, so an unseeded id in a test is a bug. Image fetches (`CARD_IMAGES`) are enqueued only by the daily cron, never by a test path.\n\n## Deploy\n\nRun these in order:\n\n`bash\n# 1. Build and migrate the remote D1.\npnpm build\npnpm db:migrate:remote\n\n# 2. Set the production secrets (never in the repo).\npnpm exec wrangler secret put BETTER_AUTH_SECRET\npnpm exec wrangler secret put TURNSTILE_SECRET_KEY\npnpm exec wrangler secret put LIVE_TICKET_SECRET\n# Social sign-in (GitHub and Discord), plus Google once its credentials exist:\npnpm exec wrangler secret put GITHUB_CLIENT_ID\npnpm exec wrangler secret put GITHUB_CLIENT_SECRET\npnpm exec wrangler secret put DISCORD_CLIENT_ID\npnpm exec wrangler secret put DISCORD_CLIENT_SECRET\npnpm exec wrangler secret put GOOGLE_CLIENT_ID      # unused until provided\npnpm exec wrangler secret put GOOGLE_CLIENT_SECRET  # unused until provided\n\n# 3. Deploy the Worker.\npnpm exec wrangler deploy\n`\n\n- **Turnstile sitekey.** Replace the committed test value in `wrangler.jsonc` → `vars.TURNSTILE_SITEKEY` with the real sitekey registered for the production origin.\n- **`BETTER_AUTH_URL`.** `wrangler.jsonc` → `vars.BETTER_AUTH_URL` must equal the deployed origin **exactly** (`https://ygo.moriarty-media.uk`) — better-auth's SvelteKit handler drops every auth request on an origin mismatch.\n- **Custom domains.** `ygo.moriarty-media.uk` for the Worker (`routes` in `wrangler.jsonc`, `custom_domain: true`) and `img.ygo.moriarty-media.uk` for the `ygo-draft-images` R2 bucket (attach with... (truncated)
 
 ---
 
@@ -1040,11 +1039,11 @@ Showing 7 of 7 lines.
 Citation Marker: fileciteturn4file0
 
 [L1] {
-[L2]   "content": "/**\n * Rochester pack order.\n *\n * A round's schedule is a list of offsets: at pick `t`, seat `s` holds pack\n * `(s + round + offset[t]) mod players`. Offsets come from a precomputed table\n * for the (seats, pack length) shapes where the fairness MIP is tractable\n * (`rochester-exact-table.ts`); every other shape falls back to the reflected\n * Latin square this module shipped before the table, which reverses direction\n * every block of `players` picks.\n */\nimport { EXACT_ROCHESTER_OFFSETS } from './rochester-exact-table.ts';\n\n/** The reflected Latin-square offsets: one direction per block, reversed each block. */\nfunction reflectedOffsets(players: number, roundLength: number): number[] {\n\treturn Array.from({ length: roundLength }, (_, t) =>\n\t\tMath.floor(t / players) % 2 === 0 ? t % players : players - 1 - (t % players)\n\t);\n}\n\n/** A round's offsets: the exact table when one exists for this shape, else reflection. */\nexport function fairOffsets(players: number, roundLength: number): readonly number[] {\n\treturn (\n\t\tEXACT_ROCHESTER_OFFSETS[`${players}:${roundLength}`] ?? reflectedOffsets(players, roundLength)\n\t);\n}\n\n/**\n * The pack seat `seat` holds at pick `pick` of round `round`. `roundLength` is the\n * round's pack size (a full round uses `packSize`; a short final round uses its\n * own length) and selects the schedule.\n */\nexport function fairPackIndex(\n\tseat: number,\n\tplayers: number,\n\tround: number,\n\tpick: number,\n\troundLength: number\n): number {\n\tconst offsets = fairOffsets(players, roundLength);\n\tconst offset = offsets[pick] ?? offsets[offsets.length - 1] ?? 0;\n\treturn (seat + round + offset) % players;\n}\n",
-[L3]   "encoding": "utf-8",
-[L4]   "sha": "d39a7fc6a3d8ba932ef335aa341a4172d90bb9b3",
-[L5]   "display_url": "https://github.com/a-ws-m/ygo-draft/blob/master/src/lib/utils/rochester-order.ts",
-[L6]   "display_title": "rochester-order.ts"
+[L2] "content": "/**\n * Rochester pack order.\n _\n * A round's schedule is a list of offsets: at pick `t`, seat `s` holds pack\n * `(s + round + offset[t]) mod players`. Offsets come from a precomputed table\n * for the (seats, pack length) shapes where the fairness MIP is tractable\n * (`rochester-exact-table.ts`); every other shape falls back to the reflected\n * Latin square this module shipped before the table, which reverses direction\n * every block of `players` picks.\n */\nimport { EXACT_ROCHESTER_OFFSETS } from './rochester-exact-table.ts';\n\n/*_ The reflected Latin-square offsets: one direction per block, reversed each block. _/\nfunction reflectedOffsets(players: number, roundLength: number): number[] {\n\treturn Array.from({ length: roundLength }, (\_, t) =>\n\t\tMath.floor(t / players) % 2 === 0 ? t % players : players - 1 - (t % players)\n\t);\n}\n\n/_* A round's offsets: the exact table when one exists for this shape, else reflection. \*/\nexport function fairOffsets(players: number, roundLength: number): readonly number[] {\n\treturn (\n\t\tEXACT_ROCHESTER_OFFSETS[`${players}:${roundLength}`] ?? reflectedOffsets(players, roundLength)\n\t);\n}\n\n/**\n * The pack seat `seat` holds at pick `pick` of round `round`. `roundLength` is the\n * round's pack size (a full round uses `packSize`; a short final round uses its\n * own length) and selects the schedule.\n */\nexport function fairPackIndex(\n\tseat: number,\n\tplayers: number,\n\tround: number,\n\tpick: number,\n\troundLength: number\n): number {\n\tconst offsets = fairOffsets(players, roundLength);\n\tconst offset = offsets[pick] ?? offsets[offsets.length - 1] ?? 0;\n\treturn (seat + round + offset) % players;\n}\n",
+[L3] "encoding": "utf-8",
+[L4] "sha": "d39a7fc6a3d8ba932ef335aa341a4172d90bb9b3",
+[L5] "display_url": "https://github.com/a-ws-m/ygo-draft/blob/master/src/lib/utils/rochester-order.ts",
+[L6] "display_title": "rochester-order.ts"
 [L7] }
 
 ---
@@ -1056,11 +1055,11 @@ Showing 7 of 7 lines.
 Citation Marker: fileciteturn5file0
 
 [L1] {
-[L2]   "content": "import { describe, expect, it } from 'vitest';\nimport { EXACT_ROCHESTER_OFFSETS } from './rochester-exact-table.ts';\nimport { fairOffsets, fairPackIndex } from './rochester-order.ts';\n\n/** The pre-table fallback: one direction per block, reversed each block. */\nconst reflected = (players: number, roundLength: number) =>\n\tArray.from({ length: roundLength }, (_, t) =>\n\t\tMath.floor(t / players) % 2 === 0 ? t % players : players - 1 - (t % players)\n\t);\n\n/** The (linear, squared) fairness gaps for one pack, matching the benchmark. */\nfunction gaps(order: readonly number[], players: number): [number, number] {\n\tconst k = order.length;\n\tconst curves = [\n\t\tArray.from({ length: k }, (_, t) => k - t),\n\t\tArray.from({ length: k }, (_, t) => (k - t) ** 2)\n\t];\n\tconst out = curves.map((curve) => {\n\t\tconst totals = Array.from({ length: players }, () => 0);\n\t\tcurve.forEach((weight, t) => (totals[order[t]] += weight));\n\t\treturn Math.max(...totals) - Math.min(...totals);\n\t});\n\treturn [out[0], out[1]];\n}\n\nconst SEATS = [2, 3, 4, 5, 6, 8, 10];\n\ndescribe('fairOffsets', () => {\n\tit('falls back to reflection for a shape with no exact table entry', () => {\n\t\t// 999 is far outside any generated length, so the table cannot have it.\n\t\texpect(EXACT_ROCHESTER_OFFSETS['4:999']).toBeUndefined();\n\t\texpect([...fairOffsets(4, 999)]).toEqual(reflected(4, 999));\n\t});\n\n\tit('is full length and visits each pack once per full block', () => {\n\t\tfor (const players of SEATS) {\n\t\t\tfor (const roundLength of [players, players * 2, players * 2 + 1]) {\n\t\t\t\tconst offsets = fairOffsets(players, roundLength);\n\t\t\t\texpect(offsets).toHaveLength(roundLength);\n\t\t\t\tfor (let start = 0; start < roundLength; start += players) {\n\t\t\t\t\tconst block = offsets.slice(start, start + players);\n\t\t\t\t\texpect(new Set(block).size).toBe(block.length);\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t});\n\n\tit('assigns every pack to exactly one seat at every pick', () => {\n\t\tfor (const players of SEATS) {\n\t\t\tconst roundLength = players * 3;\n\t\t\tfor (let pick = 0; pick < roundLength; pick++) {\n\t\t\t\tconst packs = Array.from({ length: players }, (_, seat) =>\n\t\t\t\t\tfairPackIndex(seat, players, 0, pick, roundLength)\n\t\t\t\t);\n\t\t\t\texpect(new Set(packs).size).toBe(players);\n\t\t\t}\n\t\t}\n\t});\n\n\tit('hits the certified fairness gaps for the admitted shapes', () => {\n\t\t// Targets from docs/galois/PLAN.md (linear, squared); reflection gives\n\t\t// (0,8), (2,28) and (0,48) for these shapes, so the table must beat it.\n\t\texpect(gaps(fairOffsets(2, 8), 2)).toEqual([0, 0]);\n\t\texpect(gaps(fairOffsets(4, 10), 4)).toEqual([1, 25]);\n\t\texpect(gaps(fairOffsets(4, 15), 4)).toEqual([0, 8]);\n\t});\n});\n",
-[L3]   "encoding": "utf-8",
-[L4]   "sha": "bea23114d8eee59088c3f5b52c199726b9c226dd",
-[L5]   "display_url": "https://github.com/a-ws-m/ygo-draft/blob/master/src/lib/utils/rochester-order.test.ts",
-[L6]   "display_title": "rochester-order.test.ts"
+[L2] "content": "import { describe, expect, it } from 'vitest';\nimport { EXACT_ROCHESTER_OFFSETS } from './rochester-exact-table.ts';\nimport { fairOffsets, fairPackIndex } from './rochester-order.ts';\n\n/** The pre-table fallback: one direction per block, reversed each block. _/\nconst reflected = (players: number, roundLength: number) =>\n\tArray.from({ length: roundLength }, (\_, t) =>\n\t\tMath.floor(t / players) % 2 === 0 ? t % players : players - 1 - (t % players)\n\t);\n\n/_* The (linear, squared) fairness gaps for one pack, matching the benchmark. */\nfunction gaps(order: readonly number[], players: number): [number, number] {\n\tconst k = order.length;\n\tconst curves = [\n\t\tArray.from({ length: k }, (_, t) => k - t),\n\t\tArray.from({ length: k }, (_, t) => (k - t) ** 2)\n\t];\n\tconst out = curves.map((curve) => {\n\t\tconst totals = Array.from({ length: players }, () => 0);\n\t\tcurve.forEach((weight, t) => (totals[order[t]] += weight));\n\t\treturn Math.max(...totals) - Math.min(...totals);\n\t});\n\treturn [out[0], out[1]];\n}\n\nconst SEATS = [2, 3, 4, 5, 6, 8, 10];\n\ndescribe('fairOffsets', () => {\n\tit('falls back to reflection for a shape with no exact table entry', () => {\n\t\t// 999 is far outside any generated length, so the table cannot have it.\n\t\texpect(EXACT_ROCHESTER_OFFSETS['4:999']).toBeUndefined();\n\t\texpect([...fairOffsets(4, 999)]).toEqual(reflected(4, 999));\n\t});\n\n\tit('is full length and visits each pack once per full block', () => {\n\t\tfor (const players of SEATS) {\n\t\t\tfor (const roundLength of [players, players * 2, players * 2 + 1]) {\n\t\t\t\tconst offsets = fairOffsets(players, roundLength);\n\t\t\t\texpect(offsets).toHaveLength(roundLength);\n\t\t\t\tfor (let start = 0; start < roundLength; start += players) {\n\t\t\t\t\tconst block = offsets.slice(start, start + players);\n\t\t\t\t\texpect(new Set(block).size).toBe(block.length);\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t});\n\n\tit('assigns every pack to exactly one seat at every pick', () => {\n\t\tfor (const players of SEATS) {\n\t\t\tconst roundLength = players * 3;\n\t\t\tfor (let pick = 0; pick < roundLength; pick++) {\n\t\t\t\tconst packs = Array.from({ length: players }, (_, seat) =>\n\t\t\t\t\tfairPackIndex(seat, players, 0, pick, roundLength)\n\t\t\t\t);\n\t\t\t\texpect(new Set(packs).size).toBe(players);\n\t\t\t}\n\t\t}\n\t});\n\n\tit('hits the certified fairness gaps for the admitted shapes', () => {\n\t\t// Targets from docs/galois/PLAN.md (linear, squared); reflection gives\n\t\t// (0,8), (2,28) and (0,48) for these shapes, so the table must beat it.\n\t\texpect(gaps(fairOffsets(2, 8), 2)).toEqual([0, 0]);\n\t\texpect(gaps(fairOffsets(4, 10), 4)).toEqual([1, 25]);\n\t\texpect(gaps(fairOffsets(4, 15), 4)).toEqual([0, 8]);\n\t});\n});\n",
+[L3] "encoding": "utf-8",
+[L4] "sha": "bea23114d8eee59088c3f5b52c199726b9c226dd",
+[L5] "display_url": "https://github.com/a-ws-m/ygo-draft/blob/master/src/lib/utils/rochester-order.test.ts",
+[L6] "display_title": "rochester-order.test.ts"
 [L7] }
 
 ---
@@ -1072,7 +1071,7 @@ Showing 7 of 7 lines.
 Citation Marker: fileciteturn6file0
 
 [L1] {
-[L2]   "content": "\"\"\"Generate the exact Rochester offset table.\n\nFor every admitted (seats, pack length) shape, solve the fairness MIP (the same\nmodel as scripts/rochester-solver-benchmark.py) with the `highs` executable and\nemit the winning offsets as a TypeScript constant. Reflection is preferred\nwhenever it ties the certified optimum, so the table only differs from the\ncurrent fallback where it helps.\n\n    python3 scripts/rochester-exact-table.py > src/lib/utils/rochester-exact-table.ts\n\nShapes are solved in parallel across CPUs (each solve is single-threaded; MIP\nparallelism does not help here). Progress goes to stderr, so stdout stays a\nclean TS file. Shapes whose bundle enumeration is too large are skipped and\nstay on the reflection fallback.\n\"\"\"\n\nimport os\nimport subprocess\nimport sys\nfrom concurrent.futures import ProcessPoolExecutor, as_completed\nfrom itertools import product\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom tqdm import tqdm\n\n# Admitted seat counts and the pack lengths to solve. A round length below the\n# seat count is not legal (\"pack size must be at least the number of players\").\nSEATS = range(2, 11)\nMAX_LENGTH = 30\n# Skip a shape whose bundle enumeration exceeds this (the LP becomes unsolvable).\nMAX_BUNDLES = 250_000\n# A single solve may not run longer than this; treat a timeout as \"skip\".\nSOLVE_TIMEOUT_S = 600\n\n\ndef scores(order, n):\n    \"\"\"The (linear, squared) fairness gaps for one seat-0 order; lower is better.\"\"\"\n    k = len(order)\n    curves = [range(k, 0, -1), [(k - t) ** 2 for t in range(k)]]\n    gaps = []\n    for curve in curves:\n        totals = [sum(w for w, who in zip(curve, order) if who == i) for i in range(n)]\n        gaps.append(max(totals) - min(totals))\n    return tuple(gaps)\n\n\ndef reflected(k, n):\n    return [t % n if t // n % 2 == 0 else n - 1 - t % n for t in range(k)]\n\n\ndef bundle_count(n, k):\n    total = 1\n    for t in range(0, k, n):\n        size = min(n, k - t)\n        total *= size + (1 if size < n else 0)\n    return total\n\n\ndef solve_exact(n, k):\n    \"\"\"Solve the bundle MIP; return the decoded order, or None if not optimal.\"\"\"\n    blocks = [list(range(t, min(t + n, k))) for t in range(0, k, n)]\n    if len(blocks[-1]) < n:\n        blocks[-1].append(None)\n    bundles = [tuple(t for t in b if t is not None) for b in product(*blocks)]\n    values = [[sum(k - t for t in b), sum((k - t) ** 2 for t in b)] for b in bundles]\n    limits = [max(v[d] for v in values) for d in range(2)]\n    objective, weight = \"\", 1\n    for d in (1, 0):\n        objective += f\" + {weight} hi{d} - {weight} lo{d}\"\n        weight *= limits[d] + 1\n    lines = [\"Minimize\", \" obj:\" + objective, \"Subject To\"]\n    for t in range(k):\n        lines.append(\" + \".join(f\"x{i}\" for i, b in enumerate(bundles) if t in b) + \" = 1\")\n    for t in range(n):\n        for d in (0, 1):\n            score = \" + \".join(\n                f\"{v[d]} x{i}\" for i, v in enumerate(values) if bundles[i][0] == t\n            )\n            lines.extend([score + f\" - hi{d} <= 0\", score + f\" - lo{d} >= 0\"])\n    lines += [\"Binary\", \" \".join(f\"x{i}\" for i in range(len(bundles))), \"End\"]\n    with TemporaryDirectory() as path:\n        root = Path(path)\n        (root / \"model.lp\").write_text(\"\\n\".join(lines))\n        (root / \"options\").write_text(\"mip_rel_gap = 0\\nmip_abs_gap = 0\\n\")\n        try:\n            subprocess.run(\n                [\"highs\", \"--threads\", \"1\", \"--parallel\", \"off\", \"--random_seed\", \"0\",\n                 \"--options_file\", \"options\", \"--solution_file\", \"result\", \"model.lp\"],\n                cwd=root, capture_output=True, text=True, timeout=SOLVE_TIMEOUT_S,\n            )\n        except subprocess.TimeoutExpired:\n            return None\n        result = (root / \"result\").read_text() if (root / \"result\").exists() else \"\"\n        if \"Model status\\nOptimal\" not in result:\n            return None\n        order = [None] * k\n        for line in result.split(\"# Rows\")[0].splitlines():\n            parts = line.split()\n            if len(parts) == 2 and parts[0].startswith(\"x\") and float(parts[1]) > 0.5:\n                b = bundles[int(parts[0][1:])]\n                for t in b:\n                    order[t] = b[0]\n        return order if None not in order else None\n\n\ndef solve_shape(shape):\n    \"\"\"Worker entry point: solve one (seats, length), preferring reflection on ties.\"\"\"\n    n, k = shape\n    order = solve_exact(n, k)\n    if order is None:\n        return shape, None, None\n    fallback = reflected(k, n)\n    chosen = fallback if scores(fallback, n) == scores(order, n) else order\n    return shape, chosen, scores(order, n)\n\n\ndef main():\n    shapes = [\n        (n, k)\n        for n in SEATS\n        for k in range(n, MAX_LENGTH + 1)\n        if bundle_count(n, k) <= MAX_BUNDLES\n    ]\n    results = {}\n    with ProcessPoolExecutor(max_workers=os.cpu_count()) as pool:\n        futures = {pool.submit(solve_shape, s): s for s in shapes}\n        bar = tqdm(as_completed(futures), total=len(shapes), desc=\"shapes\", file=sys.stderr)\n        for future in bar:\n            shape, chosen, optimum = future.result()\n            if chosen is None:\n                bar.write(f\"skip {shape[0]}x{shape[1]}: not optimal\", file=sys.stderr)\n                continue\n            results[shape] = chosen\n            bar.write(\n                f\"{shape[0]}x{shape[1]} gaps={scores(chosen, shape[0])} \"\n                f\"optimum={optimum}\",\n                file=sys.stderr,\n            )\n\n    out = sys.stdout\n    out.write(\"/**\\n\")\n    out.write(\" * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\\n\")\n    out.write(\" *\\n\")\n    out.write(' * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\\n')\n    out.write(\" * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\\n\")\n    out.write(\" * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\\n\")\n    out.write(\" */\\n\")\n    out.write(\"export const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\\n\")\n    for (n, k) in sorted(results):\n        order = results[(n, k)]\n        out.write(f\"\\t'{n}:{k}': [{', '.join(str(x) for x in order)}],\\n\")\n    out.write(\"};\\n\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+[L2]   "content": "\"\"\"Generate the exact Rochester offset table.\n\nFor every admitted (seats, pack length) shape, solve the fairness MIP (the same\nmodel as scripts/rochester-solver-benchmark.py) with the `highs` executable and\nemit the winning offsets as a TypeScript constant. Reflection is preferred\nwhenever it ties the certified optimum, so the table only differs from the\ncurrent fallback where it helps.\n\n    python3 scripts/rochester-exact-table.py > src/lib/utils/rochester-exact-table.ts\n\nShapes are solved in parallel across CPUs (each solve is single-threaded; MIP\nparallelism does not help here). Progress goes to stderr, so stdout stays a\nclean TS file. Shapes whose bundle enumeration is too large are skipped and\nstay on the reflection fallback.\n\"\"\"\n\nimport os\nimport subprocess\nimport sys\nfrom concurrent.futures import ProcessPoolExecutor, as_completed\nfrom itertools import product\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nfrom tqdm import tqdm\n\n# Admitted seat counts and the pack lengths to solve. A round length below the\n# seat count is not legal (\"pack size must be at least the number of players\").\nSEATS = range(2, 11)\nMAX_LENGTH = 30\n# Skip a shape whose bundle enumeration exceeds this (the LP becomes unsolvable).\nMAX_BUNDLES = 250_000\n# A single solve may not run longer than this; treat a timeout as \"skip\".\nSOLVE_TIMEOUT_S = 600\n\n\ndef scores(order, n):\n    \"\"\"The (linear, squared) fairness gaps for one seat-0 order; lower is better.\"\"\"\n    k = len(order)\n    curves = [range(k, 0, -1), [(k - t) ** 2 for t in range(k)]]\n    gaps = []\n    for curve in curves:\n        totals = [sum(w for w, who in zip(curve, order) if who == i) for i in range(n)]\n        gaps.append(max(totals) - min(totals))\n    return tuple(gaps)\n\n\ndef reflected(k, n):\n    return [t % n if t // n % 2 == 0 else n - 1 - t % n for t in range(k)]\n\n\ndef bundle_count(n, k):\n    total = 1\n    for t in range(0, k, n):\n        size = min(n, k - t)\n        total *= size + (1 if size < n else 0)\n    return total\n\n\ndef solve_exact(n, k):\n    \"\"\"Solve the bundle MIP; return the decoded order, or None if not optimal.\"\"\"\n    blocks = [list(range(t, min(t + n, k))) for t in range(0, k, n)]\n    if len(blocks[-1]) < n:\n        blocks[-1].append(None)\n    bundles = [tuple(t for t in b if t is not None) for b in product(*blocks)]\n    values = [[sum(k - t for t in b), sum((k - t) ** 2 for t in b)] for b in bundles]\n    limits = [max(v[d] for v in values) for d in range(2)]\n    objective, weight = \"\", 1\n    for d in (1, 0):\n        objective += f\" + {weight} hi{d} - {weight} lo{d}\"\n        weight *= limits[d] + 1\n    lines = [\"Minimize\", \" obj:\" + objective, \"Subject To\"]\n    for t in range(k):\n        lines.append(\" + \".join(f\"x{i}\" for i, b in enumerate(bundles) if t in b) + \" = 1\")\n    for t in range(n):\n        for d in (0, 1):\n            score = \" + \".join(\n                f\"{v[d]} x{i}\" for i, v in enumerate(values) if bundles[i][0] == t\n            )\n            lines.extend([score + f\" - hi{d} <= 0\", score + f\" - lo{d} >= 0\"])\n    lines += [\"Binary\", \" \".join(f\"x{i}\" for i in range(len(bundles))), \"End\"]\n    with TemporaryDirectory() as path:\n        root = Path(path)\n        (root / \"model.lp\").write_text(\"\\n\".join(lines))\n        (root / \"options\").write_text(\"mip_rel_gap = 0\\nmip_abs_gap = 0\\n\")\n        try:\n            subprocess.run(\n                [\"highs\", \"--threads\", \"1\", \"--parallel\", \"off\", \"--random_seed\", \"0\",\n                 \"--options_file\", \"options\", \"--solution_file\", \"result\", \"model.lp\"],\n                cwd=root, capture_output=True, text=True, timeout=SOLVE_TIMEOUT_S,\n            )\n        except subprocess.TimeoutExpired:\n            return None\n        result = (root / \"result\").read_text() if (root / \"result\").exists() else \"\"\n        if \"Model status\\nOptimal\" not in result:\n            return None\n        order = [None] * k\n        for line in result.split(\"# Rows\")[0].splitlines():\n            parts = line.split()\n            if len(parts) == 2 and parts[0].startswith(\"x\") and float(parts[1]) > 0.5:\n                b = bundles[int(parts[0][1:])]\n                for t in b:\n                    order[t] = b[0]\n        return order if None not in order else None\n\n\ndef solve_shape(shape):\n    \"\"\"Worker entry point: solve one (seats, length), preferring reflection on ties.\"\"\"\n    n, k = shape\n    order = solve_exact(n, k)\n    if order is None:\n        return shape, None, None\n    fallback = reflected(k, n)\n    chosen = fallback if scores(fallback, n) == scores(order, n) else order\n    return shape, chosen, scores(order, n)\n\n\ndef main():\n    shapes = [\n        (n, k)\n        for n in SEATS\n        for k in range(n, MAX_LENGTH + 1)\n        if bundle_count(n, k) <= MAX_BUNDLES\n    ]\n    results = {}\n    with ProcessPoolExecutor(max_workers=os.cpu_count()) as pool:\n        futures = {pool.submit(solve_shape, s): s for s in shapes}\n        bar = tqdm(as_completed(futures), total=len(shapes), desc=\"shapes\", file=sys.stderr)\n        for future in bar:\n            shape, chosen, optimum = future.result()\n            if chosen is None:\n                bar.write(f\"skip {shape[0]}x{shape[1]}: not optimal\", file=sys.stderr)\n                continue\n            results[shape] = chosen\n            bar.write(\n                f\"{shape[0]}x{shape[1]} gaps={scores(chosen, shape[0])} \"\n                f\"optimum={optimum}\",\n                file=sys.stderr,\n            )\n\n    out = sys.stdout\n    out.write(\"/**\\n\")\n    out.write(\" * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\\n\")\n    out.write(\" *\\n\")\n    out.write(' * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\\n')\n    out.write(\" * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\\n\")\n    out.write(\" * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\\n\")\n    out.write(\" */\\n\")\n    out.write(\"export const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\\n\")\n    for (n, k) in sorted(results):\n        order = results[(n, k)]\n        out.write(f\"\\t'{n}:{k}': [{', '.join(str(x) for x in order)}],\\n\")\n    out.write(\"};\\n\")\n\n\nif **name** == \"**main**\":\n    main()\n",
 [L3]   "encoding": "utf-8",
 [L4]   "sha": "ef023143ea10a69a86d675a34d3fd791e294a476",
 [L5]   "display_url": "https://github.com/a-ws-m/ygo-draft/blob/master/scripts/rochester-exact-table.py",
@@ -1089,7 +1088,7 @@ Response output was truncated at a line boundary to fit the tool response budget
 Citation Marker: fileciteturn7file0
 
 [L1] {
-[L2]   "content": "/**\n * Server-side draft engine — the winston/rochester/grid rules as plain TS over a\n * plain state object, decoupled from Svelte `$state`/`#lib/stores/draftStore`.\n * It only imports the pure Rochester scheduler, so the `DraftRoom` Durable Object (and a Node test)\n * can load it directly.\n *\n * Faithfulness: this mirrors the client strategies' picks, turn order, pack\n * rotation and grid refill. Divergences forced by removing per-client state:\n *  - `draftedDeck` was per-client (each player only tracked their own picks);\n *    here it is `draftedDecks[playerIndex]` for every player, so the server can\n *    hold and broadcast all picks.\n *  - `playerFinished`/`hasSelected`/`allFinished` were per-client UI flags; here\n *    only the shared `finished` flag is kept. A client derives per-player\n *    \"finished\" (rochester: last round + empty pack; grid: `completedPlayers`).\n *  - winston's decline bug is preserved (declining the last pile leaves\n *    `currentPileIndex` on the last pile for the next player — see declinePile).\n */\n\nimport { fairPackIndex } from '../src/lib/utils/rochester-order.ts';\n\nexport interface EngineCard {\n\t/** The cube row index; the only field the engine reads (rochester looks cards up by it). */\n\tindex: number;\n\t[key: string]: unknown;\n}\n\nexport interface DraftAction {\n\taction: 'pick' | 'decline' | 'grid-select';\n\tcardIndex?: number;\n\tselectionType?: 'row' | 'column';\n\tindex?: number;\n\t/** Winston: the pile the pressed button was rendered for, so a stale button is rejected. */\n\texpectedPile?: number;\n}\n\nexport interface DraftEvent {\n\tevent: string;\n\tpayload: Record<string, unknown>;\n}\n\nexport interface DraftState {\n\tdraftId: string;\n\tdraftMethod: 'winston' | 'rochester' | 'grid' | 'asynchronous';\n\tparticipants: string[];\n\tnumberOfPlayers: number;\n\tnumberOfPiles: number;\n\tpackSize: number;\n\tfairRochesterOrder?: boolean;\n\tdraftedDeckSize: number;\n\t/** Whether the finished results show every player's deck (privacy gate for the recap). */\n\tshowAllDecks: boolean;\n\tstarted: boolean;\n\tfinished: boolean;\n\tcurrentPlayer: number;\n\tdeck: EngineCard[];\n\tpiles: EngineCard[][];\n\tcurrentPileIndex: number;\n\tlastAcceptedPile: number | null;\n\trounds: EngineCard[][][];\n\tcurrentRound: number;\n\tcurrentPackIndex: Record<number, number>;\n\tselectedPlayers: number[];\n\tgrid: (EngineCard | null)[][];\n\tcompletedPlayers: number[];\n\tdraftedDecks: EngineCard[][];\n}\n\n/** Compact card reference sent over the socket: its D1 card `id` + cube `index`. */\nexport interface WireCard {\n\tid: number;\n\tindex: number;\n}\n\n/** The broadcast state: identical to `DraftState` but every card is a `WireCard`. */\nexport interface WireState\n\textends Omit<DraftState, 'deck' | 'piles' | 'rounds' | 'grid' | 'draftedDecks'> {\n\tdeck: WireCard[];\n\tpiles: WireCard[][];\n\trounds: WireCard[][][];\n\tgrid: (WireCard | null)[][];\n\tdraftedDecks: WireCard[][];\n}\n\n/** The slim per-broadcast projection: keep the cube index (engine key), drop card bodies. */\nexport function toWireState(state: DraftState): WireState {\n\tconst slim = (c: EngineCard): WireCard => ({ id: c.id as number, index: c.index });\n\treturn {\n\t\t...state,\n\t\tdeck: state.deck.map(slim),\n\t\tpiles: state.piles.map((pile) => pile.map(slim)),\n\t\trounds: state.rounds.map((round) => round.map((pack) => pack.map(slim))),\n\t\tgrid: state.grid.map((row) => row.map((card) => (card ? slim(card) : null))),\n\t\tdraftedDecks: state.draftedDecks.map((deck) => deck.map(slim))\n\t};\n}\n\nexport interface DraftInit {\n\tdraftId: string;\n\tdraftMethod: string;\n\tparticipants: string[];\n\tnumberOfPlayers: number;\n\tnumberOfPiles: number;\n\tpackSize: number;\n\tfairRochesterOrder?: boolean;\n\tdraftedDeckSize: number;\n\t/** Defaults to false when omitted (web-created drafts pass it through explicitly). */\n\tshowAllDecks?: boolean;\n}\n\nexport type ApplyResult = { ok: true; events: DraftEvent[] } | { ok: false; error: string };\n\n/** Build the initial state for a draft from its cards (already fetched from D1). */\nexport function init(init: DraftInit, cards: EngineCard[]): DraftState {\n\tconst method = (init.draftMethod || '').toLowerCase();\n\tconst state: DraftState = {\n\t\tdraftId: init.draftId,\n\t\tdraftMethod: method as DraftState['draftMethod'],\n\t\tparticipants: [...init.participants],\n\t\tnumberOfPlayers: init.numberOfPlayers,\n\t\tnumberOfPiles: init.numberOfPiles || 3,\n\t\tpackSize: init.packSize || 15,\n\t\t...(method === 'rochester' && init.fairRochesterOrder === true && { fairRochesterOrder: true }),\n\t\tdraftedDeckSize: init.draftedDeckSize,\n\t\tshowAllDecks: init.showAllDecks ?? false,\n\t\tstarted: true,\n\t\tfinished: false,\n\t\tcurrentPlayer: 0,\n\t\tdeck: [],\n\t\tpiles: [],\n\t\tcurrentPileIndex: 0,\n\t\tlastAcceptedPile: null,\n\t\trounds: [],\n\t\tcurrentRound: 0,\n\t\tcurrentPackIndex: {},\n\t\tselectedPlayers: [],\n\t\tgrid: [],\n\t\tcompletedPlayers: [],\n\t\tdraftedDecks: init.participants.map(() => [])\n\t};\n\n\t// The client filters out already-owned cards before initializing.\n\tstate.deck = cards.filter((card) => !card.owner);\n\n\tif (method === 'winston') initWinston(state);\n\telse if (method === 'rochester') initRochester(state);\n\telse if (method === 'grid') initGrid(state);\n\n\treturn state;\n}\n\n/**\n * Apply one user action. Mutates `state` in place (the DO persists then\n * broadcasts it) and returns the semantic events to fan out, or an error to\n * send to the acting socket only.\n */\nexport function applyAction(state: DraftState, action: DraftAction, userId: string): ApplyResult {\n\tif (!state.started) return { ok: false, error: 'Draft has not started' };\n\tif (state.finished) return { ok: false, error: 'Draft is finished' };\n\n\tconst playerIndex = state.participants.indexOf(userId);\n\tif (playerIndex === -1) return { ok: false, error: 'Not a participant in this draft' };\n\n\tswitch (state.draftMethod) {\n\t\tcase 'winston':\n\t\t\treturn applyWinston(state, action, playerIndex);\n\t\tcase 'rochester':\n\t\t\treturn applyRochester(state, action, playerIndex);\n\t\tcase 'grid':\n\t\t\treturn applyGrid(state, action, playerIndex);\n\t\tdefault:\n\t\t\treturn { ok: false, error: `Unsupported draft method: ${state.draftMethod}` };\n\t}\n}\n\n// ── Winston ─────────────────────────────────────────────────────────────────\n\nfunction initWinston(s: DraftState): void {\n\tconst piles: EngineCard[][] = [];\n\tfor (let i = 0; i < s.numberOfPiles; i++) {\n\t\tconst card = s.deck.shift();\n\t\tpiles.push(card ? [card] : []);\n\t}\n\ts.piles = piles;\n\ts.currentPileIndex = 0;\n}\n\nfunction applyWinston(s: DraftState, action: DraftAction, playerIndex: number): ApplyResult {\n\t// Winston is strictly turn-based, so the acting user must be the current player.\n\tif (s.currentPlayer !== playerIndex) return { ok: false, error: 'Not your turn' };\n\t// A Discord button carries the pile it was rendered for; a mismatch means the\n\t// message is stale (old DM, re-posted room message) and must not act on the\n\t// pile that happens to be current now. The web sends no `expectedPile`.\n\tif (action.expectedPile !== undefined && action.expectedPile !== s.currentPileIndex)\n\t\treturn { ok: false, error: 'That button is stale — the pile moved on.' };\n\tif (action.action === 'pick') return acceptPile(s, playerIndex);\n\tif (action.action === 'decline') return declinePile(s, playerIndex);\n\treturn { ok: false, error: `Unsupported winston action: ${action.action}` };\n}\n\n/** `handleAcceptPile`: take the current pile, refill it, then pass the turn. */\nfunction acceptPile(s: DraftState, playerIndex: number): ApplyResult {\n\tconst acceptedPileIndex = s.currentPileIndex;\n\tconst pile = s.piles[acceptedPileIndex] ?? [];\n\ts.draftedDecks[playerIndex].push(...pile);\n\ts.lastAcceptedPile = acceptedPileIndex;\n\ts.piles[acceptedPileIndex] = s.deck.length > 0 ? [s.deck.shift()!] : [];\n\n\tconst events = moveToNextPlayer(s, acceptedPileIndex);\n\t// Mirrors `finally { resetCurrentPileIndex() }` in handleAcceptPile.\n\tresetCurrentPileIndex(s);\n\treturn { ok: true, events };\n}\n\n/** `handleDeclineCurrentPile`: grow the pile from the deck, or take a card and pass. */\nfunction declinePile(s: DraftState, playerIndex: number): ApplyResult {\n\tconst isDeckEmpty = s.deck.length === 0;\n\tconst nonEmptyPileIndexes = s.piles\n\t\t.map((pile, index) => (pile.length > 0 ? index : -1))\n\t\t.filter((index) => index !== -1);\n\tconst isLastNonEmptyPile =\n\t\tisDeckEmpty &&\n\t\tnonEmptyPileIndexes.length === 1 &&\n\t\tnonEmptyPileIndexes[0] === s.currentPileIndex;\n\n\t// Last non-empty pile + empty deck: force the accept path.\n\tif (isLastNonEmptyPile) return acceptPile(s, playerIndex);\n\n\tif (!isDeckEmpty) {\n\t\tconst newCard = s.deck.shift();\n\t\tif (newCard) s.piles[s.currentPileIndex] = [...s.piles[s.currentPileIndex], newCard];\n\t}\n\n\tif (s.currentPileIndex < s.piles.length - 1) {\n\t\tincrementCurrentPileIndex(s);\n\t\tif (s.piles[s.currentPileIndex].length === 0) {\n\t\t\tconst nextNonEmptyPileIndex = s.piles\n\t\t\t\t.map((pile, index) => ({ pile, index }))\n\t\t\t\t.filter(({ pile, index }) => pile.length > 0 && index > s.currentPileIndex)\n\t\t\t\t.map(({ index }) => index)[0];\n\n\t\t\tif (nextNonEmptyPileIndex !== undefined) {\n\t\t\t\ts.currentPileIndex = nextNonEmptyPileIndex;\n\t\t\t} else {\n\t\t\t\tconst anyNonEmptyPileIndex = s.piles\n\t\t\t\t\t.map((pile, index) => ({ pile, index }))\n\t\t\t\t\t.filter(({ pile }) => pile.length > 0)\n\t\t\t\t\t.map(({ index }) => index)[0];\n\t\t\t\tif (anyNonEmptyPileIndex !== undefined) {\n\t\t\t\t\ts.currentPileIndex = anyNonEmptyPileIndex;\n\t\t\t\t} else {\n\t\t\t\t\tconst events = moveToNextPlayer(s, s.piles.length);\n\t\t\t\t\tresetCurrentPileIndex(s);\n\t\t\t\t\treturn { ok: true, events };\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t} else {\n\t\t// Last pile: take a card straight to the drafted deck, then pass.\n\t\t// NOTE: preserves the client's missing reset — currentPileIndex stays here.\n\t\tif (!isDeckEmpty) {\n\t\t\tconst newCard = s.deck.shift();\n\t\t\tif (newCard) s.draftedDecks[playerIndex].push(newCard);\n\t\t}\n\t\treturn { ok: true, events: moveToNextPlayer(s, s.currentPileIndex + 1) };\n\t}\n\treturn { ok: true, events: [] };\n}\n\n/** `moveToNextPlayer`: advance the turn, finishing the draft when the pool is dry. */\nfunction moveToNextPlayer(s: DraftState, acceptedPileIndex: number): DraftEvent[] {\n\tconst isDeckEmpty = s.deck.length === 0;\n\tconst areAllPilesEmpty = s.piles.every((pile) => pile.length === 0);\n\tconst finished = isDeckEmpty && areAllPilesEmpty;\n\n\tif (finished) {\n\t\ts.finished = true;\n\t\treturn [{ event: 'draft-finished', payload: {} }];\n\t}\n\n\tconst nextPlayer = (s.currentPlayer + 1) % s.numberOfPlayers;\n\tconst events: DraftEvent[] = [\n\t\t{\n\t\t\tevent: 'new-player',\n\t\t\tpayload: {\n\t\t\t\tplayerId: s.currentPlayer,\n\t\t\t\tcurrentPlayer: nextPlayer,\n\t\t\t\tacceptedPileIndex,\n\t\t\t\tfinished\n\t\t\t}\n\t\t}\n\t];\n\ts.currentPlayer = nextPlayer;\n\treturn events;\n}\n\nfunction resetCurrentPileIndex(s: DraftState): void {\n\tconst firstNonEmpty = s.piles.findIndex((pile) => pile && pile.length > 0);\n\ts.currentPileIndex = firstNonEmpty >= 0 ? firstNonEmpty : 0;\n}\n\nfunction incrementCurrentPileIndex(s: DraftState): void {\n\tif (s.currentPileIndex < s.piles.length - 1) s.currentPileIndex++;\n\telse resetCurrentPileIndex(s);\n}\n\n// ── Rochester ───────────────────────────────────────────────────────────────\n\nfunction initRochester(s: DraftState): void {\n\tconst totalCards = s.deck.length;\n\tconst cardsPerRound = s.numberOfPlayers * s.packSize;\n\tconst fullRounds = Math.floor(totalCards / cardsPerRound);\n\tconst remainingCards = totalCards % cardsPerRound;\n\n\ts.rounds = [];\n\tlet cardIndex = 0;\n\n\tfor (let round = 0; round < fullRounds; round++) {\n\t\tconst roundPacks: EngineCard[][] = [];\n\t\tfor (let player = 0; player < s.numberOfPlayers; player++) {\n\t\t\tconst pack: EngineCard[] = [];\n\t\t\tfor (let i = 0; i < s.packSize; i++) {\n\t\t\t\tif (cardIndex < s.deck.length) {\n\t\t\t\t\tpack.push(s.deck[cardIndex]);\n\t\t\t\t\tcardIndex++;\n\t\t\t\t}\n\t\t\t}\n\t\t\troundPacks.push(pack);\n\t\t}\n\t\ts.rounds.push(roundPacks);\n\t}\n\n\tif (remainingCards > 0) {\n\t\tconst cardsPerPack = Math.floor(remainingCards / s.numberOfPlayers);\n\t\tif (cardsPerPack > 0) {\n\t\t\tconst finalRound: EngineCard[][] = [];\n\t\t\tfor (let player = 0; player < s.numberOfPlayers; player++) {\n\t\t\t\tconst pack: EngineCard[] = [];\n\t\t\t\tfor (let i = 0; i < cardsPerPack; i++) {\n\t\t\t\t\tif (cardIndex < s.deck.length) {\n\t\t\t\t\t\tpack.push(s.deck[cardIndex]);\n\t\t\t\t\t\tcardIndex++;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tfinal... (truncated)
+[L2] "content": "/**\n * Server-side draft engine — the winston/rochester/grid rules as plain TS over a\n * plain state object, decoupled from Svelte `$state`/`#lib/stores/draftStore`.\n * It only imports the pure Rochester scheduler, so the `DraftRoom` Durable Object (and a Node test)\n * can load it directly.\n _\n * Faithfulness: this mirrors the client strategies' picks, turn order, pack\n * rotation and grid refill. Divergences forced by removing per-client state:\n * - `draftedDeck` was per-client (each player only tracked their own picks);\n * here it is `draftedDecks[playerIndex]` for every player, so the server can\n * hold and broadcast all picks.\n * - `playerFinished`/`hasSelected`/`allFinished` were per-client UI flags; here\n * only the shared `finished` flag is kept. A client derives per-player\n * \"finished\" (rochester: last round + empty pack; grid: `completedPlayers`).\n * - winston's decline bug is preserved (declining the last pile leaves\n * `currentPileIndex` on the last pile for the next player — see declinePile).\n */\n\nimport { fairPackIndex } from '../src/lib/utils/rochester-order.ts';\n\nexport interface EngineCard {\n\t/*_ The cube row index; the only field the engine reads (rochester looks cards up by it). _/\n\tindex: number;\n\t[key: string]: unknown;\n}\n\nexport interface DraftAction {\n\taction: 'pick' | 'decline' | 'grid-select';\n\tcardIndex?: number;\n\tselectionType?: 'row' | 'column';\n\tindex?: number;\n\t/_* Winston: the pile the pressed button was rendered for, so a stale button is rejected. _/\n\texpectedPile?: number;\n}\n\nexport interface DraftEvent {\n\tevent: string;\n\tpayload: Record<string, unknown>;\n}\n\nexport interface DraftState {\n\tdraftId: string;\n\tdraftMethod: 'winston' | 'rochester' | 'grid' | 'asynchronous';\n\tparticipants: string[];\n\tnumberOfPlayers: number;\n\tnumberOfPiles: number;\n\tpackSize: number;\n\tfairRochesterOrder?: boolean;\n\tdraftedDeckSize: number;\n\t/_* Whether the finished results show every player's deck (privacy gate for the recap). _/\n\tshowAllDecks: boolean;\n\tstarted: boolean;\n\tfinished: boolean;\n\tcurrentPlayer: number;\n\tdeck: EngineCard[];\n\tpiles: EngineCard[][];\n\tcurrentPileIndex: number;\n\tlastAcceptedPile: number | null;\n\trounds: EngineCard[][][];\n\tcurrentRound: number;\n\tcurrentPackIndex: Record<number, number>;\n\tselectedPlayers: number[];\n\tgrid: (EngineCard | null)[][];\n\tcompletedPlayers: number[];\n\tdraftedDecks: EngineCard[][];\n}\n\n/_* Compact card reference sent over the socket: its D1 card `id` + cube `index`. _/\nexport interface WireCard {\n\tid: number;\n\tindex: number;\n}\n\n/_* The broadcast state: identical to `DraftState` but every card is a `WireCard`. _/\nexport interface WireState\n\textends Omit<DraftState, 'deck' | 'piles' | 'rounds' | 'grid' | 'draftedDecks'> {\n\tdeck: WireCard[];\n\tpiles: WireCard[][];\n\trounds: WireCard[][][];\n\tgrid: (WireCard | null)[][];\n\tdraftedDecks: WireCard[][];\n}\n\n/_* The slim per-broadcast projection: keep the cube index (engine key), drop card bodies. _/\nexport function toWireState(state: DraftState): WireState {\n\tconst slim = (c: EngineCard): WireCard => ({ id: c.id as number, index: c.index });\n\treturn {\n\t\t...state,\n\t\tdeck: state.deck.map(slim),\n\t\tpiles: state.piles.map((pile) => pile.map(slim)),\n\t\trounds: state.rounds.map((round) => round.map((pack) => pack.map(slim))),\n\t\tgrid: state.grid.map((row) => row.map((card) => (card ? slim(card) : null))),\n\t\tdraftedDecks: state.draftedDecks.map((deck) => deck.map(slim))\n\t};\n}\n\nexport interface DraftInit {\n\tdraftId: string;\n\tdraftMethod: string;\n\tparticipants: string[];\n\tnumberOfPlayers: number;\n\tnumberOfPiles: number;\n\tpackSize: number;\n\tfairRochesterOrder?: boolean;\n\tdraftedDeckSize: number;\n\t/_* Defaults to false when omitted (web-created drafts pass it through explicitly). _/\n\tshowAllDecks?: boolean;\n}\n\nexport type ApplyResult = { ok: true; events: DraftEvent[] } | { ok: false; error: string };\n\n/_* Build the initial state for a draft from its cards (already fetched from D1). \*/\nexport function init(init: DraftInit, cards: EngineCard[]): DraftState {\n\tconst method = (init.draftMethod || '').toLowerCase();\n\tconst state: DraftState = {\n\t\tdraftId: init.draftId,\n\t\tdraftMethod: method as DraftState['draftMethod'],\n\t\tparticipants: [...init.participants],\n\t\tnumberOfPlayers: init.numberOfPlayers,\n\t\tnumberOfPiles: init.numberOfPiles || 3,\n\t\tpackSize: init.packSize || 15,\n\t\t...(method === 'rochester' && init.fairRochesterOrder === true && { fairRochesterOrder: true }),\n\t\tdraftedDeckSize: init.draftedDeckSize,\n\t\tshowAllDecks: init.showAllDecks ?? false,\n\t\tstarted: true,\n\t\tfinished: false,\n\t\tcurrentPlayer: 0,\n\t\tdeck: [],\n\t\tpiles: [],\n\t\tcurrentPileIndex: 0,\n\t\tlastAcceptedPile: null,\n\t\trounds: [],\n\t\tcurrentRound: 0,\n\t\tcurrentPackIndex: {},\n\t\tselectedPlayers: [],\n\t\tgrid: [],\n\t\tcompletedPlayers: [],\n\t\tdraftedDecks: init.participants.map(() => [])\n\t};\n\n\t// The client filters out already-owned cards before initializing.\n\tstate.deck = cards.filter((card) => !card.owner);\n\n\tif (method === 'winston') initWinston(state);\n\telse if (method === 'rochester') initRochester(state);\n\telse if (method === 'grid') initGrid(state);\n\n\treturn state;\n}\n\n/**\n * Apply one user action. Mutates `state` in place (the DO persists then\n * broadcasts it) and returns the semantic events to fan out, or an error to\n * send to the acting socket only.\n _/\nexport function applyAction(state: DraftState, action: DraftAction, userId: string): ApplyResult {\n\tif (!state.started) return { ok: false, error: 'Draft has not started' };\n\tif (state.finished) return { ok: false, error: 'Draft is finished' };\n\n\tconst playerIndex = state.participants.indexOf(userId);\n\tif (playerIndex === -1) return { ok: false, error: 'Not a participant in this draft' };\n\n\tswitch (state.draftMethod) {\n\t\tcase 'winston':\n\t\t\treturn applyWinston(state, action, playerIndex);\n\t\tcase 'rochester':\n\t\t\treturn applyRochester(state, action, playerIndex);\n\t\tcase 'grid':\n\t\t\treturn applyGrid(state, action, playerIndex);\n\t\tdefault:\n\t\t\treturn { ok: false, error: `Unsupported draft method: ${state.draftMethod}` };\n\t}\n}\n\n// ── Winston ─────────────────────────────────────────────────────────────────\n\nfunction initWinston(s: DraftState): void {\n\tconst piles: EngineCard[][] = [];\n\tfor (let i = 0; i < s.numberOfPiles; i++) {\n\t\tconst card = s.deck.shift();\n\t\tpiles.push(card ? [card] : []);\n\t}\n\ts.piles = piles;\n\ts.currentPileIndex = 0;\n}\n\nfunction applyWinston(s: DraftState, action: DraftAction, playerIndex: number): ApplyResult {\n\t// Winston is strictly turn-based, so the acting user must be the current player.\n\tif (s.currentPlayer !== playerIndex) return { ok: false, error: 'Not your turn' };\n\t// A Discord button carries the pile it was rendered for; a mismatch means the\n\t// message is stale (old DM, re-posted room message) and must not act on the\n\t// pile that happens to be current now. The web sends no `expectedPile`.\n\tif (action.expectedPile !== undefined && action.expectedPile !== s.currentPileIndex)\n\t\treturn { ok: false, error: 'That button is stale — the pile moved on.' };\n\tif (action.action === 'pick') return acceptPile(s, playerIndex);\n\tif (action.action === 'decline') return declinePile(s, playerIndex);\n\treturn { ok: false, error: `Unsupported winston action: ${action.action}` };\n}\n\n/_* `handleAcceptPile`: take the current pile, refill it, then pass the turn. _/\nfunction acceptPile(s: DraftState, playerIndex: number): ApplyResult {\n\tconst acceptedPileIndex = s.currentPileIndex;\n\tconst pile = s.piles[acceptedPileIndex] ?? [];\n\ts.draftedDecks[playerIndex].push(...pile);\n\ts.lastAcceptedPile = acceptedPileIndex;\n\ts.piles[acceptedPileIndex] = s.deck.length > 0 ? [s.deck.shift()!] : [];\n\n\tconst events = moveToNextPlayer(s, acceptedPileIndex);\n\t// Mirrors `finally { resetCurrentPileIndex() }` in handleAcceptPile.\n\tresetCurrentPileIndex(s);\n\treturn { ok: true, events };\n}\n\n/_* `handleDeclineCurrentPile`: grow the pile from the deck, or take a card and pass. _/\nfunction declinePile(s: DraftState, playerIndex: number): ApplyResult {\n\tconst isDeckEmpty = s.deck.length === 0;\n\tconst nonEmptyPileIndexes = s.piles\n\t\t.map((pile, index) => (pile.length > 0 ? index : -1))\n\t\t.filter((index) => index !== -1);\n\tconst isLastNonEmptyPile =\n\t\tisDeckEmpty &&\n\t\tnonEmptyPileIndexes.length === 1 &&\n\t\tnonEmptyPileIndexes[0] === s.currentPileIndex;\n\n\t// Last non-empty pile + empty deck: force the accept path.\n\tif (isLastNonEmptyPile) return acceptPile(s, playerIndex);\n\n\tif (!isDeckEmpty) {\n\t\tconst newCard = s.deck.shift();\n\t\tif (newCard) s.piles[s.currentPileIndex] = [...s.piles[s.currentPileIndex], newCard];\n\t}\n\n\tif (s.currentPileIndex < s.piles.length - 1) {\n\t\tincrementCurrentPileIndex(s);\n\t\tif (s.piles[s.currentPileIndex].length === 0) {\n\t\t\tconst nextNonEmptyPileIndex = s.piles\n\t\t\t\t.map((pile, index) => ({ pile, index }))\n\t\t\t\t.filter(({ pile, index }) => pile.length > 0 && index > s.currentPileIndex)\n\t\t\t\t.map(({ index }) => index)[0];\n\n\t\t\tif (nextNonEmptyPileIndex !== undefined) {\n\t\t\t\ts.currentPileIndex = nextNonEmptyPileIndex;\n\t\t\t} else {\n\t\t\t\tconst anyNonEmptyPileIndex = s.piles\n\t\t\t\t\t.map((pile, index) => ({ pile, index }))\n\t\t\t\t\t.filter(({ pile }) => pile.length > 0)\n\t\t\t\t\t.map(({ index }) => index)[0];\n\t\t\t\tif (anyNonEmptyPileIndex !== undefined) {\n\t\t\t\t\ts.currentPileIndex = anyNonEmptyPileIndex;\n\t\t\t\t} else {\n\t\t\t\t\tconst events = moveToNextPlayer(s, s.piles.length);\n\t\t\t\t\tresetCurrentPileIndex(s);\n\t\t\t\t\treturn { ok: true, events };\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t} else {\n\t\t// Last pile: take a card straight to the drafted deck, then pass.\n\t\t// NOTE: preserves the client's missing reset — currentPileIndex stays here.\n\t\tif (!isDeckEmpty) {\n\t\t\tconst newCard = s.deck.shift();\n\t\t\tif (newCard) s.draftedDecks[playerIndex].push(newCard);\n\t\t}\n\t\treturn { ok: true, events: moveToNextPlayer(s, s.currentPileIndex + 1) };\n\t}\n\treturn { ok: true, events: [] };\n}\n\n/_* `moveToNextPlayer`: advance the turn, finishing the draft when the pool is dry. */\nfunction moveToNextPlayer(s: DraftState, acceptedPileIndex: number): DraftEvent[] {\n\tconst isDeckEmpty = s.deck.length === 0;\n\tconst areAllPilesEmpty = s.piles.every((pile) => pile.length === 0);\n\tconst finished = isDeckEmpty && areAllPilesEmpty;\n\n\tif (finished) {\n\t\ts.finished = true;\n\t\treturn [{ event: 'draft-finished', payload: {} }];\n\t}\n\n\tconst nextPlayer = (s.currentPlayer + 1) % s.numberOfPlayers;\n\tconst events: DraftEvent[] = [\n\t\t{\n\t\t\tevent: 'new-player',\n\t\t\tpayload: {\n\t\t\t\tplayerId: s.currentPlayer,\n\t\t\t\tcurrentPlayer: nextPlayer,\n\t\t\t\tacceptedPileIndex,\n\t\t\t\tfinished\n\t\t\t}\n\t\t}\n\t];\n\ts.currentPlayer = nextPlayer;\n\treturn events;\n}\n\nfunction resetCurrentPileIndex(s: DraftState): void {\n\tconst firstNonEmpty = s.piles.findIndex((pile) => pile && pile.length > 0);\n\ts.currentPileIndex = firstNonEmpty >= 0 ? firstNonEmpty : 0;\n}\n\nfunction incrementCurrentPileIndex(s: DraftState): void {\n\tif (s.currentPileIndex < s.piles.length - 1) s.currentPileIndex++;\n\telse resetCurrentPileIndex(s);\n}\n\n// ── Rochester ───────────────────────────────────────────────────────────────\n\nfunction initRochester(s: DraftState): void {\n\tconst totalCards = s.deck.length;\n\tconst cardsPerRound = s.numberOfPlayers * s.packSize;\n\tconst fullRounds = Math.floor(totalCards / cardsPerRound);\n\tconst remainingCards = totalCards % cardsPerRound;\n\n\ts.rounds = [];\n\tlet cardIndex = 0;\n\n\tfor (let round = 0; round < fullRounds; round++) {\n\t\tconst roundPacks: EngineCard[][] = [];\n\t\tfor (let player = 0; player < s.numberOfPlayers; player++) {\n\t\t\tconst pack: EngineCard[] = [];\n\t\t\tfor (let i = 0; i < s.packSize; i++) {\n\t\t\t\tif (cardIndex < s.deck.length) {\n\t\t\t\t\tpack.push(s.deck[cardIndex]);\n\t\t\t\t\tcardIndex++;\n\t\t\t\t}\n\t\t\t}\n\t\t\troundPacks.push(pack);\n\t\t}\n\t\ts.rounds.push(roundPacks);\n\t}\n\n\tif (remainingCards > 0) {\n\t\tconst cardsPerPack = Math.floor(remainingCards / s.numberOfPlayers);\n\t\tif (cardsPerPack > 0) {\n\t\t\tconst finalRound: EngineCard[][] = [];\n\t\t\tfor (let player = 0; player < s.numberOfPlayers; player++) {\n\t\t\t\tconst pack: EngineCard[] = [];\n\t\t\t\tfor (let i = 0; i < cardsPerPack; i++) {\n\t\t\t\t\tif (cardIndex < s.deck.length) {\n\t\t\t\t\t\tpack.push(s.deck[cardIndex]);\n\t\t\t\t\t\tcardIndex++;\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t\tfinal... (truncated)
 
 ---
 
@@ -1101,7 +1100,7 @@ Response output was truncated at a line boundary to fit the tool response budget
 Citation Marker: fileciteturn8file0
 
 [L1] {
-[L2]   "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
+[L2] "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
 
 ---
 
@@ -1112,11 +1111,11 @@ Showing 7 of 7 lines.
 Citation Marker: fileciteturn9file0
 
 [L1] {
-[L2]   "content": "#!/usr/bin/env node\n\n// Compare default snake rotation with fairPackIndex using common decreasing\n// card values. Run with: node --experimental-strip-types scripts/rochester-fairness-benchmark.mjs\nimport { fairPackIndex } from '../src/lib/utils/rochester-order.ts';\n\nconst ROUND_SIZES = [15, 15, 10];\n\nfunction packIndex(seat, players, round, pick, size, fair) {\n\tif (fair) return fairPackIndex(seat, players, round, pick, size);\n\tconst direction = round % 2 === 0 ? 1 : -1;\n\treturn (((seat + direction * pick) % players) + players) % players;\n}\n\nfunction valueAt(pick, packSize, squared) {\n\tconst value = packSize - pick;\n\treturn squared ? value ** 2 : value;\n}\n\nfunction range(values) {\n\treturn Math.max(...values) - Math.min(...values);\n}\n\nfunction maxPackRange(scores) {\n\treturn Math.max(...scores.map(range));\n}\n\nfunction simulate(players, roundSizes, fair) {\n\tconst roundScores = roundSizes.map((size, round) => {\n\t\tconst linear = Array.from({ length: players }, () => Array(players).fill(0));\n\t\tconst squared = Array.from({ length: players }, () => Array(players).fill(0));\n\t\tfor (let pick = 0; pick < size; pick++) {\n\t\t\tfor (let seat = 0; seat < players; seat++) {\n\t\t\t\tconst pack = packIndex(seat, players, round, pick, size, fair);\n\t\t\t\tlinear[pack][seat] += valueAt(pick, size, false);\n\t\t\t\tsquared[pack][seat] += valueAt(pick, size, true);\n\t\t\t}\n\t\t}\n\t\treturn { size, linear, squared };\n\t});\n\n\t// Pack index remains the identity used across rounds. Fair scheduling rotates\n\t// which seat opens each index, so this deliberately does not relabel by seat.\n\tconst cumulativeByOriginalPackIndex = {\n\t\tlinear: Array.from({ length: players }, () => Array(players).fill(0)),\n\t\tsquared: Array.from({ length: players }, () => Array(players).fill(0))\n\t};\n\tfor (const result of roundScores) {\n\t\tfor (let pack = 0; pack < players; pack++) {\n\t\t\tfor (let seat = 0; seat < players; seat++) {\n\t\t\t\tcumulativeByOriginalPackIndex.linear[pack][seat] += result.linear[pack][seat];\n\t\t\t\tcumulativeByOriginalPackIndex.squared[pack][seat] += result.squared[pack][seat];\n\t\t\t}\n\t\t}\n\t}\n\n\treturn {\n\t\tperRound: roundScores.map(({ size, linear, squared }, round) => ({\n\t\t\tround: round + 1,\n\t\t\tpackSize: size,\n\t\t\twithinPhysicalPack: { linear: maxPackRange(linear), squared: maxPackRange(squared) }\n\t\t})),\n\t\tworstWithinPhysicalPack: {\n\t\t\tlinear: Math.max(...roundScores.map(({ linear }) => maxPackRange(linear))),\n\t\t\tsquared: Math.max(...roundScores.map(({ squared }) => maxPackRange(squared)))\n\t\t},\n\t\tcumulativeByOriginalPackIndex: {\n\t\t\tlinear: maxPackRange(cumulativeByOriginalPackIndex.linear),\n\t\t\tsquared: maxPackRange(cumulativeByOriginalPackIndex.squared)\n\t\t}\n\t};\n}\n\nfunction permutations(players) {\n\tconst result = [];\n\tfunction visit(prefix, remaining) {\n\t\tif (remaining.length === 0) {\n\t\t\tresult.push(prefix);\n\t\t\treturn;\n\t\t}\n\t\tfor (let index = 0; index < remaining.length; index++) {\n\t\t\tvisit(\n\t\t\t\t[...prefix, remaining[index]],\n\t\t\t\t[...remaining.slice(0, index), ...remaining.slice(index + 1)]\n\t\t\t);\n\t\t}\n\t}\n\tvisit(\n\t\t[],\n\t\tArray.from({ length: players }, (_, index) => index)\n\t);\n\treturn result;\n}\n\n// Each aligned N-pick block must be Latin: every seat-pack pair occurs once.\n// A partial final block may contain no repeated seat-pack pair either.\nfunction exhaustiveLatinBaseline(players, length) {\n\tconst allPermutations = permutations(players);\n\tconst visitsByBlock = Array.from({ length: Math.ceil(length / players) }, () =>\n\t\tArray.from({ length: players }, () => Array(players).fill(0))\n\t);\n\tconst linear = Array.from({ length: players }, () => Array(players).fill(0));\n\tconst squared = Array.from({ length: players }, () => Array(players).fill(0));\n\tlet schedules = 0;\n\tlet best = [Infinity, Infinity];\n\n\tfunction visit(pick) {\n\t\tif (pick === length) {\n\t\t\tschedules++;\n\t\t\tconst candidate = [maxPackRange(linear), maxPackRange(squared)];\n\t\t\tif (candidate[0] < best[0] || (candidate[0] === best[0] && candidate[1] < best[1])) {\n\t\t\t\tbest = candidate;\n\t\t\t}\n\t\t\treturn;\n\t\t}\n\n\t\tconst blockVisits = visitsByBlock[Math.floor(pick / players)];\n\t\tfor (const assignment of allPermutations) {\n\t\t\tlet valid = true;\n\t\t\tfor (let seat = 0; seat < players; seat++) {\n\t\t\t\tif (blockVisits[assignment[seat]][seat] === 1) {\n\t\t\t\t\tvalid = false;\n\t\t\t\t\tbreak;\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (!valid) continue;\n\n\t\t\tfor (let seat = 0; seat < players; seat++) {\n\t\t\t\tconst pack = assignment[seat];\n\t\t\t\tblockVisits[pack][seat]++;\n\t\t\t\tlinear[pack][seat] += valueAt(pick, length, false);\n\t\t\t\tsquared[pack][seat] += valueAt(pick, length, true);\n\t\t\t}\n\t\t\tvisit(pick + 1);\n\t\t\tfor (let seat = 0; seat < players; seat++) {\n\t\t\t\tconst pack = assignment[seat];\n\t\t\t\tblockVisits[pack][seat]--;\n\t\t\t\tlinear[pack][seat] -= valueAt(pick, length, false);\n\t\t\t\tsquared[pack][seat] -= valueAt(pick, length, true);\n\t\t\t}\n\t\t}\n\t}\n\n\tvisit(0);\n\tconst fair = simulate(players, [length], true);\n\tconst defaultOrder = simulate(players, [length], false);\n\treturn {\n\t\tplayers,\n\t\tlength,\n\t\tvalidAlignedLatinSchedules: schedules,\n\t\toptimum: { linear: best[0], squared: best[1] },\n\t\tfairSchedule: fair.worstWithinPhysicalPack,\n\t\tdefaultSchedule: defaultOrder.worstWithinPhysicalPack\n\t};\n}\n\nconst scenarios = [2, 3, 4, 6, 8].map((players) => ({\n\tplayers,\n\troundSizes: ROUND_SIZES,\n\tdefault: simulate(players, ROUND_SIZES, false),\n\tfair: simulate(players, ROUND_SIZES, true)\n}));\nconst exhaustive = [\n\t[2, 4],\n\t[3, 6],\n\t[2, 3],\n\t[3, 4]\n].map(([players, length]) => exhaustiveLatinBaseline(players, length));\n\nconsole.log('Rochester fairness benchmark');\nconsole.log(\n\t`Scenario: ${ROUND_SIZES.join('+')} cards per pack; each round uses v(pick) = K - pick and v(pick)^2, where K is that round's pack size and pick is zero-based.`\n);\nconsole.log('Ranges are maximum across-pack spreads among seats; lower is better.');\nconsole.log(\n\t'Within-pack = worst range for one physical pack in any round. Cumulative = range by original pack index; fair rotation shifts which seat opens each index.'\n);\nconsole.log('');\nconsole.log('seats method within(linear,squared) cumulative-by-original-pack(linear,squared)');\nfor (const scenario of scenarios) {\n\tfor (const method of ['default', 'fair']) {\n\t\tconst result = scenario[method];\n\t\tconsole.log(\n\t\t\t`${scenario.players} ${method} (${result.worstWithinPhysicalPack.linear},${result.worstWithinPhysicalPack.squared}) (${result.cumulativeByOriginalPackIndex.linear},${result.cumulativeByOriginalPackIndex.squared})`\n\t\t);\n\t}\n}\nconsole.log('');\nconsole.log(\n\t'Exhaustive aligned Latin-block baselines (each full N-pick block visits every seat-pack pair once; partial blocks have no repeats):'\n);\nfor (const result of exhaustive) {\n\tconsole.log(\n\t\t`${result.players} seats / ${result.length} picks: optimum (${result.optimum.linear},${result.optimum.squared}), fair (${result.fairSchedule.linear},${result.fairSchedule.squared}), default (${result.defaultSchedule.linear},${result.defaultSchedule.squared}); ${result.validAlignedLatinSchedules} schedules checked`\n\t);\n}\nconsole.log('');\nconsole.log(\n\tJSON.stringify(\n\t\t{ scenario: ROUND_SIZES, scenarios, exhaustiveAlignedLatinBaselines: exhaustive },\n\t\tnull,\n\t\t2\n\t)\n);\n",
-[L3]   "encoding": "utf-8",
-[L4]   "sha": "319df7a5319fc8a6d9da69036c059477a76470b2",
-[L5]   "display_url": "https://github.com/a-ws-m/ygo-draft/blob/master/scripts/rochester-fairness-benchmark.mjs",
-[L6]   "display_title": "rochester-fairness-benchmark.mjs"
+[L2] "content": "#!/usr/bin/env node\n\n// Compare default snake rotation with fairPackIndex using common decreasing\n// card values. Run with: node --experimental-strip-types scripts/rochester-fairness-benchmark.mjs\nimport { fairPackIndex } from '../src/lib/utils/rochester-order.ts';\n\nconst ROUND_SIZES = [15, 15, 10];\n\nfunction packIndex(seat, players, round, pick, size, fair) {\n\tif (fair) return fairPackIndex(seat, players, round, pick, size);\n\tconst direction = round % 2 === 0 ? 1 : -1;\n\treturn (((seat + direction * pick) % players) + players) % players;\n}\n\nfunction valueAt(pick, packSize, squared) {\n\tconst value = packSize - pick;\n\treturn squared ? value ** 2 : value;\n}\n\nfunction range(values) {\n\treturn Math.max(...values) - Math.min(...values);\n}\n\nfunction maxPackRange(scores) {\n\treturn Math.max(...scores.map(range));\n}\n\nfunction simulate(players, roundSizes, fair) {\n\tconst roundScores = roundSizes.map((size, round) => {\n\t\tconst linear = Array.from({ length: players }, () => Array(players).fill(0));\n\t\tconst squared = Array.from({ length: players }, () => Array(players).fill(0));\n\t\tfor (let pick = 0; pick < size; pick++) {\n\t\t\tfor (let seat = 0; seat < players; seat++) {\n\t\t\t\tconst pack = packIndex(seat, players, round, pick, size, fair);\n\t\t\t\tlinear[pack][seat] += valueAt(pick, size, false);\n\t\t\t\tsquared[pack][seat] += valueAt(pick, size, true);\n\t\t\t}\n\t\t}\n\t\treturn { size, linear, squared };\n\t});\n\n\t// Pack index remains the identity used across rounds. Fair scheduling rotates\n\t// which seat opens each index, so this deliberately does not relabel by seat.\n\tconst cumulativeByOriginalPackIndex = {\n\t\tlinear: Array.from({ length: players }, () => Array(players).fill(0)),\n\t\tsquared: Array.from({ length: players }, () => Array(players).fill(0))\n\t};\n\tfor (const result of roundScores) {\n\t\tfor (let pack = 0; pack < players; pack++) {\n\t\t\tfor (let seat = 0; seat < players; seat++) {\n\t\t\t\tcumulativeByOriginalPackIndex.linear[pack][seat] += result.linear[pack][seat];\n\t\t\t\tcumulativeByOriginalPackIndex.squared[pack][seat] += result.squared[pack][seat];\n\t\t\t}\n\t\t}\n\t}\n\n\treturn {\n\t\tperRound: roundScores.map(({ size, linear, squared }, round) => ({\n\t\t\tround: round + 1,\n\t\t\tpackSize: size,\n\t\t\twithinPhysicalPack: { linear: maxPackRange(linear), squared: maxPackRange(squared) }\n\t\t})),\n\t\tworstWithinPhysicalPack: {\n\t\t\tlinear: Math.max(...roundScores.map(({ linear }) => maxPackRange(linear))),\n\t\t\tsquared: Math.max(...roundScores.map(({ squared }) => maxPackRange(squared)))\n\t\t},\n\t\tcumulativeByOriginalPackIndex: {\n\t\t\tlinear: maxPackRange(cumulativeByOriginalPackIndex.linear),\n\t\t\tsquared: maxPackRange(cumulativeByOriginalPackIndex.squared)\n\t\t}\n\t};\n}\n\nfunction permutations(players) {\n\tconst result = [];\n\tfunction visit(prefix, remaining) {\n\t\tif (remaining.length === 0) {\n\t\t\tresult.push(prefix);\n\t\t\treturn;\n\t\t}\n\t\tfor (let index = 0; index < remaining.length; index++) {\n\t\t\tvisit(\n\t\t\t\t[...prefix, remaining[index]],\n\t\t\t\t[...remaining.slice(0, index), ...remaining.slice(index + 1)]\n\t\t\t);\n\t\t}\n\t}\n\tvisit(\n\t\t[],\n\t\tArray.from({ length: players }, (_, index) => index)\n\t);\n\treturn result;\n}\n\n// Each aligned N-pick block must be Latin: every seat-pack pair occurs once.\n// A partial final block may contain no repeated seat-pack pair either.\nfunction exhaustiveLatinBaseline(players, length) {\n\tconst allPermutations = permutations(players);\n\tconst visitsByBlock = Array.from({ length: Math.ceil(length / players) }, () =>\n\t\tArray.from({ length: players }, () => Array(players).fill(0))\n\t);\n\tconst linear = Array.from({ length: players }, () => Array(players).fill(0));\n\tconst squared = Array.from({ length: players }, () => Array(players).fill(0));\n\tlet schedules = 0;\n\tlet best = [Infinity, Infinity];\n\n\tfunction visit(pick) {\n\t\tif (pick === length) {\n\t\t\tschedules++;\n\t\t\tconst candidate = [maxPackRange(linear), maxPackRange(squared)];\n\t\t\tif (candidate[0] < best[0] || (candidate[0] === best[0] && candidate[1] < best[1])) {\n\t\t\t\tbest = candidate;\n\t\t\t}\n\t\t\treturn;\n\t\t}\n\n\t\tconst blockVisits = visitsByBlock[Math.floor(pick / players)];\n\t\tfor (const assignment of allPermutations) {\n\t\t\tlet valid = true;\n\t\t\tfor (let seat = 0; seat < players; seat++) {\n\t\t\t\tif (blockVisits[assignment[seat]][seat] === 1) {\n\t\t\t\t\tvalid = false;\n\t\t\t\t\tbreak;\n\t\t\t\t}\n\t\t\t}\n\t\t\tif (!valid) continue;\n\n\t\t\tfor (let seat = 0; seat < players; seat++) {\n\t\t\t\tconst pack = assignment[seat];\n\t\t\t\tblockVisits[pack][seat]++;\n\t\t\t\tlinear[pack][seat] += valueAt(pick, length, false);\n\t\t\t\tsquared[pack][seat] += valueAt(pick, length, true);\n\t\t\t}\n\t\t\tvisit(pick + 1);\n\t\t\tfor (let seat = 0; seat < players; seat++) {\n\t\t\t\tconst pack = assignment[seat];\n\t\t\t\tblockVisits[pack][seat]--;\n\t\t\t\tlinear[pack][seat] -= valueAt(pick, length, false);\n\t\t\t\tsquared[pack][seat] -= valueAt(pick, length, true);\n\t\t\t}\n\t\t}\n\t}\n\n\tvisit(0);\n\tconst fair = simulate(players, [length], true);\n\tconst defaultOrder = simulate(players, [length], false);\n\treturn {\n\t\tplayers,\n\t\tlength,\n\t\tvalidAlignedLatinSchedules: schedules,\n\t\toptimum: { linear: best[0], squared: best[1] },\n\t\tfairSchedule: fair.worstWithinPhysicalPack,\n\t\tdefaultSchedule: defaultOrder.worstWithinPhysicalPack\n\t};\n}\n\nconst scenarios = [2, 3, 4, 6, 8].map((players) => ({\n\tplayers,\n\troundSizes: ROUND_SIZES,\n\tdefault: simulate(players, ROUND_SIZES, false),\n\tfair: simulate(players, ROUND_SIZES, true)\n}));\nconst exhaustive = [\n\t[2, 4],\n\t[3, 6],\n\t[2, 3],\n\t[3, 4]\n].map(([players, length]) => exhaustiveLatinBaseline(players, length));\n\nconsole.log('Rochester fairness benchmark');\nconsole.log(\n\t`Scenario: ${ROUND_SIZES.join('+')} cards per pack; each round uses v(pick) = K - pick and v(pick)^2, where K is that round's pack size and pick is zero-based.`\n);\nconsole.log('Ranges are maximum across-pack spreads among seats; lower is better.');\nconsole.log(\n\t'Within-pack = worst range for one physical pack in any round. Cumulative = range by original pack index; fair rotation shifts which seat opens each index.'\n);\nconsole.log('');\nconsole.log('seats method within(linear,squared) cumulative-by-original-pack(linear,squared)');\nfor (const scenario of scenarios) {\n\tfor (const method of ['default', 'fair']) {\n\t\tconst result = scenario[method];\n\t\tconsole.log(\n\t\t\t`${scenario.players} ${method} (${result.worstWithinPhysicalPack.linear},${result.worstWithinPhysicalPack.squared}) (${result.cumulativeByOriginalPackIndex.linear},${result.cumulativeByOriginalPackIndex.squared})`\n\t\t);\n\t}\n}\nconsole.log('');\nconsole.log(\n\t'Exhaustive aligned Latin-block baselines (each full N-pick block visits every seat-pack pair once; partial blocks have no repeats):'\n);\nfor (const result of exhaustive) {\n\tconsole.log(\n\t\t`${result.players} seats / ${result.length} picks: optimum (${result.optimum.linear},${result.optimum.squared}), fair (${result.fairSchedule.linear},${result.fairSchedule.squared}), default (${result.defaultSchedule.linear},${result.defaultSchedule.squared}); ${result.validAlignedLatinSchedules} schedules checked`\n\t);\n}\nconsole.log('');\nconsole.log(\n\tJSON.stringify(\n\t\t{ scenario: ROUND_SIZES, scenarios, exhaustiveAlignedLatinBaselines: exhaustive },\n\t\tnull,\n\t\t2\n\t)\n);\n",
+[L3] "encoding": "utf-8",
+[L4] "sha": "319df7a5319fc8a6d9da69036c059477a76470b2",
+[L5] "display_url": "https://github.com/a-ws-m/ygo-draft/blob/master/scripts/rochester-fairness-benchmark.mjs",
+[L6] "display_title": "rochester-fairness-benchmark.mjs"
 [L7] }
 
 ---
@@ -1128,11 +1127,11 @@ Showing 7 of 7 lines.
 Citation Marker: fileciteturn10file0
 
 [L1] {
-[L2]   "content": "\"\"\"Run with python scripts/rochester-solver-benchmark.py (requires the highs executable).\"\"\"\n\nimport subprocess\nfrom itertools import product\nfrom math import comb\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\n\ndef scores(order, n):\n    k = len(order)\n    weights = [\n        range(k, 0, -1),\n        [(k - t) ** 2 for t in range(k)],\n        [int(t == 0) for t in range(k)],\n        [int(t < 2) for t in range(k)],\n        [8, 4] + [1] * (k - 2),\n    ]\n    gaps = []\n    for curve in weights:\n        totals = [\n            sum(w for w, recipient in zip(curve, order) if recipient == i)\n            for i in range(n)\n        ]\n        gaps.append(max(totals) - min(totals))\n    return tuple(gaps)\n\n\ndef constructions(n, k):\n    histories = [[] for _ in range(n)]\n    greedy = []\n    tm = []\n    for t in range(k):\n        # Select the smallest previous sum of q^r near q=1 from below.\n        # Cyclic shifts give all players compatible minimum-cost matchings.\n        candidates = [\n            i for i in range(n) if not histories[i] or histories[i][-1] < t - t % n\n        ]\n        i = min(\n            candidates,\n            key=lambda j: tuple(\n                (-1) ** d * sum(comb(r, d) for r in histories[j]) for d in range(t + 1)\n            ),\n        )\n        greedy.append(i)\n        histories[i].append(t)\n        digits, value = 0, t\n        while value:\n            digits += value % n\n            value //= n\n        tm.append(digits % n)\n    return {\n        \"cyclic\": [t % n for t in range(k)],\n        \"reflected\": [t % n if t // n % 2 == 0 else n - 1 - t % n for t in range(k)],\n        \"digit-sum\": tm,\n        \"greedy\": greedy,\n    }\n\n\ndef optimize(n, k, models, tier_first=False):\n    # A bundle is one seat's permitted visit times in a single physical pack.\n    # Select disjoint bundles covering all times. Shifting seat labels constructs\n    # the other packs, so any solution extends to the full simultaneous table.\n    blocks = [list(range(t, min(t + n, k))) for t in range(0, k, n)]\n    if len(blocks[-1]) < n:\n        blocks[-1].append(None)\n    bundles = [tuple(t for t in bundle if t is not None) for bundle in product(*blocks)]\n    # Each seat has a first visit (all benchmark cases have k >= n).\n    values = [\n        [\n            sum(k - t for t in b),\n            sum((k - t) ** 2 for t in b),\n            sum(8 if t == 0 else 4 if t == 1 else 1 for t in b),\n        ]\n        for b in bundles\n    ]\n    priority = [2, 0, 1] if tier_first else [0, 1]\n    # An integer radix exceeding every lower-priority gap implements lex ordering.\n    limits = [max(v[d] for v in values) for d in range(3)]\n    objective = \"\"\n    weight = 1\n    for d in reversed(priority):\n        objective += f\" + {weight} hi{d} - {weight} lo{d}\"\n        weight *= limits[d] + 1\n    lines = [\"Minimize\", \" obj: \" + objective, \"Subject To\"]\n    for t in range(k):\n        lines.append(\n            \" + \".join(f\"x{i}\" for i, b in enumerate(bundles) if t in b) + \" = 1\"\n        )\n    # Exactly one bundle starts at each first-block position. Its value is linear.\n    for t in range(n):\n        for d in priority:\n            score = \" + \".join(\n                f\"{v[d]} x{i}\" for i, v in enumerate(values) if bundles[i][0] == t\n            )\n            lines.extend([score + f\" - hi{d} <= 0\", score + f\" - lo{d} >= 0\"])\n    lines += [\"Binary\", \" \".join(f\"x{i}\" for i in range(len(bundles))), \"End\"]\n    with TemporaryDirectory() as path:\n        root = Path(path)\n        (root / \"model.lp\").write_text(\"\\n\".join(lines))\n        (root / \"options\").write_text(\"mip_rel_gap = 0\\nmip_abs_gap = 0\\n\")\n        proc = subprocess.run(\n            [\n                \"highs\",\n                \"--threads\",\n                \"1\",\n                \"--parallel\",\n                \"off\",\n                \"--random_seed\",\n                \"0\",\n                \"--options_file\",\n                \"options\",\n                \"--solution_file\",\n                \"result\",\n                \"model.lp\",\n            ],\n            check=True,\n            cwd=root,\n            capture_output=True,\n            text=True,\n        )\n        result = (root / \"result\").read_text() if (root / \"result\").exists() else \"\"\n        order = [None] * k\n        for line in result.split(\"# Rows\")[0].splitlines():\n            parts = line.split()\n            if len(parts) == 2 and parts[0].startswith(\"x\") and float(parts[1]) > 0.5:\n                b = bundles[int(parts[0][1:])]\n                for t in b:\n                    order[t] = b[0]\n        optimal = \"Model status\\nOptimal\" in result\n        if not optimal and \"Time limit reached\" not in (result + proc.stdout):\n            raise RuntimeError(proc.stdout[-2000:])\n        candidates = list(models.values())\n        if None not in order:\n            candidates.append(order)\n\n        def key(s):\n            a, b, _, _, c = scores(s, n)\n            return (c, a, b) if tier_first else (a, b)\n\n        winner = min(candidates, key=key)\n        if optimal:\n            assert None not in order and key(winner) == key(order)\n        return winner, \"exact\" if optimal else \"best found\"\n\n\nif __name__ == \"__main__\":\n    print(\"seats cards | gaps: linear/squared/top1/top2/tier(8,4,1...)\", flush=True)\n    four_seat_orders = {}\n    for n, k in [(2, 8), *product(range(2, 11), (10, 15))]:\n        methods = constructions(n, k)\n        for tier_first in (False, True):\n            schedule, status = optimize(n, k, methods, tier_first)\n            methods[(\"tier-first\" if tier_first else \"linear-first\") + \" \" + status] = (\n                schedule\n            )\n        if n == 4:\n            four_seat_orders[k] = methods.copy()\n        for name, schedule in methods.items():\n            for start in range(0, k, n):\n                block = schedule[start : start + n]\n                assert len(set(block)) == len(block)\n            print(n, k, name, \"/\".join(map(str, scores(schedule, n))), flush=True)\n\n    # One exceptional pack per round. Its first two picks earn +7/+3;\n    # every other card has the same base value. Enumerate all 4^3 placements.\n    # Orders are pack offsets for seat zero; shifting labels fills the table.\n    print(\"Four-seat 15/15/10 draft: premium-score seat gaps (mean / worst)\")\n    for name in four_seat_orders[15]:\n        gaps = []\n        for hot_packs in product(range(4), repeat=3):\n            totals = [0] * 4\n            for r, (hot, k) in enumerate(zip(hot_packs, (15, 15, 10))):\n                order = four_seat_orders[k][name]\n                for t, bonus in enumerate((7, 3)):\n                    totals[(hot - r - order[t]) % 4] += bonus\n            gaps.append(max(totals) - min(totals))\n        print(name, sum(gaps) / len(gaps), max(gaps))\n",
-[L3]   "encoding": "utf-8",
-[L4]   "sha": "75bd2f2b1cbbce511fa4a2815ef8d23818263d25",
-[L5]   "display_url": "https://github.com/a-ws-m/ygo-draft/blob/master/scripts/rochester-solver-benchmark.py",
-[L6]   "display_title": "rochester-solver-benchmark.py"
+[L2] "content": "\"\"\"Run with python scripts/rochester-solver-benchmark.py (requires the highs executable).\"\"\"\n\nimport subprocess\nfrom itertools import product\nfrom math import comb\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\n\ndef scores(order, n):\n k = len(order)\n weights = [\n range(k, 0, -1),\n [(k - t) ** 2 for t in range(k)],\n [int(t == 0) for t in range(k)],\n [int(t < 2) for t in range(k)],\n [8, 4] + [1] * (k - 2),\n ]\n gaps = []\n for curve in weights:\n totals = [\n sum(w for w, recipient in zip(curve, order) if recipient == i)\n for i in range(n)\n ]\n gaps.append(max(totals) - min(totals))\n return tuple(gaps)\n\n\ndef constructions(n, k):\n histories = [[] for _ in range(n)]\n greedy = []\n tm = []\n for t in range(k):\n # Select the smallest previous sum of q^r near q=1 from below.\n # Cyclic shifts give all players compatible minimum-cost matchings.\n candidates = [\n i for i in range(n) if not histories[i] or histories[i][-1] < t - t % n\n ]\n i = min(\n candidates,\n key=lambda j: tuple(\n (-1) ** d * sum(comb(r, d) for r in histories[j]) for d in range(t + 1)\n ),\n )\n greedy.append(i)\n histories[i].append(t)\n digits, value = 0, t\n while value:\n digits += value % n\n value //= n\n tm.append(digits % n)\n return {\n \"cyclic\": [t % n for t in range(k)],\n \"reflected\": [t % n if t // n % 2 == 0 else n - 1 - t % n for t in range(k)],\n \"digit-sum\": tm,\n \"greedy\": greedy,\n }\n\n\ndef optimize(n, k, models, tier_first=False):\n # A bundle is one seat's permitted visit times in a single physical pack.\n # Select disjoint bundles covering all times. Shifting seat labels constructs\n # the other packs, so any solution extends to the full simultaneous table.\n blocks = [list(range(t, min(t + n, k))) for t in range(0, k, n)]\n if len(blocks[-1]) < n:\n blocks[-1].append(None)\n bundles = [tuple(t for t in bundle if t is not None) for bundle in product(*blocks)]\n # Each seat has a first visit (all benchmark cases have k >= n).\n values = [\n [\n sum(k - t for t in b),\n sum((k - t) ** 2 for t in b),\n sum(8 if t == 0 else 4 if t == 1 else 1 for t in b),\n ]\n for b in bundles\n ]\n priority = [2, 0, 1] if tier_first else [0, 1]\n # An integer radix exceeding every lower-priority gap implements lex ordering.\n limits = [max(v[d] for v in values) for d in range(3)]\n objective = \"\"\n weight = 1\n for d in reversed(priority):\n objective += f\" + {weight} hi{d} - {weight} lo{d}\"\n weight *= limits[d] + 1\n lines = [\"Minimize\", \" obj: \" + objective, \"Subject To\"]\n for t in range(k):\n lines.append(\n \" + \".join(f\"x{i}\" for i, b in enumerate(bundles) if t in b) + \" = 1\"\n )\n # Exactly one bundle starts at each first-block position. Its value is linear.\n for t in range(n):\n for d in priority:\n score = \" + \".join(\n f\"{v[d]} x{i}\" for i, v in enumerate(values) if bundles[i][0] == t\n )\n lines.extend([score + f\" - hi{d} <= 0\", score + f\" - lo{d} >= 0\"])\n lines += [\"Binary\", \" \".join(f\"x{i}\" for i in range(len(bundles))), \"End\"]\n with TemporaryDirectory() as path:\n root = Path(path)\n (root / \"model.lp\").write_text(\"\\n\".join(lines))\n (root / \"options\").write_text(\"mip_rel_gap = 0\\nmip_abs_gap = 0\\n\")\n proc = subprocess.run(\n [\n \"highs\",\n \"--threads\",\n \"1\",\n \"--parallel\",\n \"off\",\n \"--random_seed\",\n \"0\",\n \"--options_file\",\n \"options\",\n \"--solution_file\",\n \"result\",\n \"model.lp\",\n ],\n check=True,\n cwd=root,\n capture_output=True,\n text=True,\n )\n result = (root / \"result\").read_text() if (root / \"result\").exists() else \"\"\n order = [None] * k\n for line in result.split(\"# Rows\")[0].splitlines():\n parts = line.split()\n if len(parts) == 2 and parts[0].startswith(\"x\") and float(parts[1]) > 0.5:\n b = bundles[int(parts[0][1:])]\n for t in b:\n order[t] = b[0]\n optimal = \"Model status\\nOptimal\" in result\n if not optimal and \"Time limit reached\" not in (result + proc.stdout):\n raise RuntimeError(proc.stdout[-2000:])\n candidates = list(models.values())\n if None not in order:\n candidates.append(order)\n\n def key(s):\n a, b, _, _, c = scores(s, n)\n return (c, a, b) if tier_first else (a, b)\n\n winner = min(candidates, key=key)\n if optimal:\n assert None not in order and key(winner) == key(order)\n return winner, \"exact\" if optimal else \"best found\"\n\n\nif **name** == \"**main**\":\n print(\"seats cards | gaps: linear/squared/top1/top2/tier(8,4,1...)\", flush=True)\n four_seat_orders = {}\n for n, k in [(2, 8), *product(range(2, 11), (10, 15))]:\n methods = constructions(n, k)\n for tier_first in (False, True):\n schedule, status = optimize(n, k, methods, tier_first)\n methods[(\"tier-first\" if tier_first else \"linear-first\") + \" \" + status] = (\n schedule\n )\n if n == 4:\n four_seat_orders[k] = methods.copy()\n for name, schedule in methods.items():\n for start in range(0, k, n):\n block = schedule[start : start + n]\n assert len(set(block)) == len(block)\n print(n, k, name, \"/\".join(map(str, scores(schedule, n))), flush=True)\n\n # One exceptional pack per round. Its first two picks earn +7/+3;\n # every other card has the same base value. Enumerate all 4^3 placements.\n # Orders are pack offsets for seat zero; shifting labels fills the table.\n print(\"Four-seat 15/15/10 draft: premium-score seat gaps (mean / worst)\")\n for name in four_seat_orders[15]:\n gaps = []\n for hot_packs in product(range(4), repeat=3):\n totals = [0] * 4\n for r, (hot, k) in enumerate(zip(hot_packs, (15, 15, 10))):\n order = four_seat_orders[k][name]\n for t, bonus in enumerate((7, 3)):\n totals[(hot - r - order[t]) % 4] += bonus\n gaps.append(max(totals) - min(totals))\n print(name, sum(gaps) / len(gaps), max(gaps))\n",
+[L3] "encoding": "utf-8",
+[L4] "sha": "75bd2f2b1cbbce511fa4a2815ef8d23818263d25",
+[L5] "display_url": "https://github.com/a-ws-m/ygo-draft/blob/master/scripts/rochester-solver-benchmark.py",
+[L6] "display_title": "rochester-solver-benchmark.py"
 [L7] }
 
 ---
@@ -1162,13 +1161,13 @@ The implementation is shared with the authoritative server-side draft engine.
 
 The relevant source files are:
 
-| File | Purpose |
-|---|---|
-| [rochester-order.ts](https://github.com/a-ws-m/ygo-draft/blob/master/src/lib/utils/rochester-order.ts) | Runtime scheduling algorithm |
-| [rochester-exact-table.ts](https://github.com/a-ws-m/ygo-draft/blob/master/src/lib/utils/rochester-exact-table.ts) | Precomputed optimal schedules |
-| [rochester-exact-table.py](https://github.com/a-ws-m/ygo-draft/blob/master/scripts/rochester-exact-table.py) | Offline MIP solver |
-| [rochester-order.test.ts](https://github.com/a-ws-m/ygo-draft/blob/master/src/lib/utils/rochester-order.test.ts) | Fairness and invariant tests |
-| [draft-engine.ts](https://github.com/a-ws-m/ygo-draft/blob/master/worker/draft-engine.ts) | Server-side application of the schedule |
+| File                                                                                                               | Purpose                                 |
+| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| [rochester-order.ts](https://github.com/a-ws-m/ygo-draft/blob/master/src/lib/utils/rochester-order.ts)             | Runtime scheduling algorithm            |
+| [rochester-exact-table.ts](https://github.com/a-ws-m/ygo-draft/blob/master/src/lib/utils/rochester-exact-table.ts) | Precomputed optimal schedules           |
+| [rochester-exact-table.py](https://github.com/a-ws-m/ygo-draft/blob/master/scripts/rochester-exact-table.py)       | Offline MIP solver                      |
+| [rochester-order.test.ts](https://github.com/a-ws-m/ygo-draft/blob/master/src/lib/utils/rochester-order.test.ts)   | Fairness and invariant tests            |
+| [draft-engine.ts](https://github.com/a-ws-m/ygo-draft/blob/master/worker/draft-engine.ts)                          | Server-side application of the schedule |
 
 ## 2. The elegant simplification in your implementation
 
@@ -1374,21 +1373,20 @@ $
 
 Your implementation:
 
-
 This is essentially the formal-series Greedy Galois generalisation we discussed, with the additional restriction that a player cannot visit the same pack twice within an aligned Latin block.
 
 You also benchmark base-$N$ digit-sum Thue-Morse, making the comparison between the approaches explicit.
 
-| Approach | Repository status |
-|---|---|
-| Cyclic Latin square | Conventional baseline |
-| Reflected Latin square | Production fallback |
-| Generalised Thue-Morse | Benchmark |
-| Greedy Galois | Benchmark |
-| Lexicographic exact optimisation | Production algorithm |
-| Prefix-balanced allocation | Structural constraint |
-| Perfect matching | Implicitly achieved through cyclic shifts |
-| Alternative tiered valuations | Benchmark |
+| Approach                         | Repository status                         |
+| -------------------------------- | ----------------------------------------- |
+| Cyclic Latin square              | Conventional baseline                     |
+| Reflected Latin square           | Production fallback                       |
+| Generalised Thue-Morse           | Benchmark                                 |
+| Greedy Galois                    | Benchmark                                 |
+| Lexicographic exact optimisation | Production algorithm                      |
+| Prefix-balanced allocation       | Structural constraint                     |
+| Perfect matching                 | Implicitly achieved through cyclic shifts |
+| Alternative tiered valuations    | Benchmark                                 |
 
 ## 7. What remains mathematically unresolved
 
@@ -1438,7 +1436,7 @@ If you were to formalise this academically, I would focus on three results:
 2. **Prefix discrepancy theorem:** the aligned Latin-block constraint achieves the optimal worst-case prefix-count bound of $1-1/N$.
 3. **Finite-horizon generalisation:** Thue-Morse emerges as an optimal solution in certain classical two-player cases, while exact optimisation generates alternative sequences for arbitrary $N$ and $K$.
 
-A potential paper title would be *Fair Multi-Pool Drafting: A Finite-Horizon Generalisation of Greedy Galois Games*.
+A potential paper title would be _Fair Multi-Pool Drafting: A Finite-Horizon Generalisation of Greedy Galois Games_.
 
 The cyclic reduction theorem is especially worth formalising because it explains why your relatively compact implementation can solve what initially appears to be a much larger multidimensional assignment problem.
 
@@ -1491,16 +1489,16 @@ Crucially, you can now choose $M$ for its mathematical properties and $K$ for th
 
 ## 2. What different choices of M buy you
 
-| Picks per pack $M$ | Guaranteed fairness construction |
-|---|---|
-| Arbitrary $M$ | Balanced prefix counts |
-| $N$ | Equal card counts |
-| $2N$ | Exact linear fairness |
-| $jN$ | Equal card counts |
-| $2jN$ | Exact linear fairness |
-| $N^2$ | Exact linear fairness |
-| $N^3$ | Exact quadratic fairness |
-| $N^{d+1}$ | Exact polynomial fairness through degree $d$ |
+| Picks per pack $M$ | Guaranteed fairness construction             |
+| ------------------ | -------------------------------------------- |
+| Arbitrary $M$      | Balanced prefix counts                       |
+| $N$                | Equal card counts                            |
+| $2N$               | Exact linear fairness                        |
+| $jN$               | Equal card counts                            |
+| $2jN$              | Exact linear fairness                        |
+| $N^2$              | Exact linear fairness                        |
+| $N^3$              | Exact quadratic fairness                     |
+| $N^{d+1}$          | Exact polynomial fairness through degree $d$ |
 
 Here $j$ is any positive integer. These are sufficient conditions, not exhaustive characterisations.
 
@@ -1620,10 +1618,10 @@ Nevertheless, the following schedule achieves exact quadratic fairness while pre
 </card>
 
 | Player | Pick positions (1-indexed) | Sum | Sum of squares |
-|---|---|---:|---:|
-| A | 1, 6, 8, 11, 15, 16 | 57 | 703 |
-| B | 2, 4, 9, 12, 13, 17 | 57 | 703 |
-| C | 3, 5, 7, 10, 14, 18 | 57 | 703 |
+| ------ | -------------------------- | --: | -------------: |
+| A      | 1, 6, 8, 11, 15, 16        |  57 |            703 |
+| B      | 2, 4, 9, 12, 13, 17        |  57 |            703 |
+| C      | 3, 5, 7, 10, 14, 18        |  57 |            703 |
 
 This construction gives each player exactly the same value under **any quadratic polynomial valuation function**, regardless of the initial pack size $K$.
 
@@ -1645,10 +1643,10 @@ $
 For the first three moments, this means:
 
 | Fairness criterion | Necessary divisibility condition |
-|---|---|
-| Equal counts | $N\mid M$ |
-| Linear fairness | $N\mid \frac{M(M+1)}2$ |
-| Quadratic fairness | $N\mid\frac{M(M+1)(2M+1)}6$ |
+| ------------------ | -------------------------------- |
+| Equal counts       | $N\mid M$                        |
+| Linear fairness    | $N\mid \frac{M(M+1)}2$           |
+| Quadratic fairness | $N\mid\frac{M(M+1)(2M+1)}6$      |
 
 These conditions are necessary but not generally sufficient, particularly under your aligned Latin-block constraint.
 
@@ -1742,16 +1740,16 @@ Discarding cards effectively decouples card-pool richness from solver complexity
 Suppose you want players to see relatively large packs while maintaining exact linear positional fairness.
 
 | Players | Initial pack $K$ | Drafted $M$ | Discarded | Picks per player per pack |
-|---:|---:|---:|---:|---:|
-| 2 | 10 | 8 | 2 | 4 |
-| 3 | 10 | 6 | 4 | 2 |
-| 4 | 15 | 8 | 7 | 2 |
-| 5 | 15 | 10 | 5 | 2 |
-| 6 | 15 | 12 | 3 | 2 |
-| 7 | 15 | 14 | 1 | 2 |
-| 8 | 20 | 16 | 4 | 2 |
-| 9 | 20 | 18 | 2 | 2 |
-| 10 | 25 | 20 | 5 | 2 |
+| ------: | ---------------: | ----------: | --------: | ------------------------: |
+|       2 |               10 |           8 |         2 |                         4 |
+|       3 |               10 |           6 |         4 |                         2 |
+|       4 |               15 |           8 |         7 |                         2 |
+|       5 |               15 |          10 |         5 |                         2 |
+|       6 |               15 |          12 |         3 |                         2 |
+|       7 |               15 |          14 |         1 |                         2 |
+|       8 |               20 |          16 |         4 |                         2 |
+|       9 |               20 |          18 |         2 |                         2 |
+|      10 |               25 |          20 |         5 |                         2 |
 
 The two-player configuration additionally achieves exact quadratic fairness through classical Thue-Morse.
 
@@ -1761,15 +1759,14 @@ I'd introduce a new draft parameter, `picksPerPack`, independent of `packSize`.
 
 Your existing [rochester-order.ts](https://github.com/a-ws-m/ygo-draft/blob/master/src/lib/utils/rochester-order.ts) could largely remain unchanged:
 
-
 The draft engine would advance to the next pack-opening round after `picksPerPack` rotations rather than waiting until every pack is empty.
 
 You could then offer three fairness modes:
 
-| Mode | Constraint | Solver required |
-|---|---|---|
-| Balanced | $M=N$ | No |
-| Linear fair | $M=2N$ | No |
+| Mode           | Constraint                 | Solver required                             |
+| -------------- | -------------------------- | ------------------------------------------- |
+| Balanced       | $M=N$                      | No                                          |
+| Linear fair    | $M=2N$                     | No                                          |
 | Quadratic fair | Precomputed admissible $M$ | Offline, unless constructive solution known |
 
 The existing lookup table could also be searched for the smallest $M$ that achieves a target fairness level for each player count.
@@ -1834,7 +1831,7 @@ Response output was truncated at a line boundary to fit the tool response budget
 Citation Marker: fileciteturn11file0
 
 [L1] {
-[L2]   "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
+[L2] "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
 
 ---
 
@@ -1877,13 +1874,13 @@ The comparison uses your production objective: lexicographically minimising the 
   <caption>Number of configurations where the analytical construction attains the same objective value as the stored MIP optimum. Categories overlap.</caption>
 </card>
 
-| Analytical construction | Identical objective | Identical sequence |
-|---|---:|---:|
-| Cyclic | 9 | 9 |
-| Reflection | 63 | 63 |
-| Base-$N$ Thue–Morse | 38 | 20 |
-| Greedy Galois | **109** | **93** |
-| Binary Thue–Morse reflection | 107 | 92 |
+| Analytical construction      | Identical objective | Identical sequence |
+| ---------------------------- | ------------------: | -----------------: |
+| Cyclic                       |                   9 |                  9 |
+| Reflection                   |                  63 |                 63 |
+| Base-$N$ Thue–Morse          |                  38 |                 20 |
+| Greedy Galois                |             **109** |             **93** |
+| Binary Thue–Morse reflection |                 107 |                 92 |
 
 Identical objective values are the more important metric, since optimal schedules need not be unique. Your table generator also explicitly prefers reflection whenever it ties the optimum.
 
@@ -1893,17 +1890,17 @@ Let $M$ denote the number of cards actually drafted per pack, corresponding to t
 
 The audit reveals the following patterns.
 
-| Condition | Analytical solution | Audit result |
-|---|---|---|
-| $M=N$ | Cyclic | Always optimal |
-| $N\leq M\leq2N$ | Reflection | Always optimal |
-| $M=2N+1$ | Greedy Galois | Always optimal |
-| $M=4N-2$ | Binary Thue–Morse reflection | Always optimal where tested |
-| $M=4N-1$ | Binary Thue–Morse reflection | Always optimal where tested |
-| $M=4N$ | Binary Thue–Morse reflection | Always optimal where tested |
-| $N=2$, arbitrary tested $M$ | Classical Thue–Morse | Always optimal |
-| $M=N^j$ | Base-$N$ Thue–Morse | Depends on $j$ |
-| Other configurations | No universal pattern identified | MIP generally superior |
+| Condition                   | Analytical solution             | Audit result                |
+| --------------------------- | ------------------------------- | --------------------------- |
+| $M=N$                       | Cyclic                          | Always optimal              |
+| $N\leq M\leq2N$             | Reflection                      | Always optimal              |
+| $M=2N+1$                    | Greedy Galois                   | Always optimal              |
+| $M=4N-2$                    | Binary Thue–Morse reflection    | Always optimal where tested |
+| $M=4N-1$                    | Binary Thue–Morse reflection    | Always optimal where tested |
+| $M=4N$                      | Binary Thue–Morse reflection    | Always optimal where tested |
+| $N=2$, arbitrary tested $M$ | Classical Thue–Morse            | Always optimal              |
+| $M=N^j$                     | Base-$N$ Thue–Morse             | Depends on $j$              |
+| Other configurations        | No universal pattern identified | MIP generally superior      |
 
 Here, “always optimal” means every applicable configuration in the repository's certified table matched. It is not necessarily a proof for untested player counts.
 
@@ -1999,11 +1996,11 @@ Less than one might initially expect.
 
 Base-$N$ Thue–Morse guarantees:
 
-| Draft length | Guaranteed moment equality |
-|---|---|
-| $N$ | Counts |
-| $N^2$ | Counts and linear |
-| $N^3$ | Counts, linear and quadratic |
+| Draft length | Guaranteed moment equality   |
+| ------------ | ---------------------------- |
+| $N$          | Counts                       |
+| $N^2$        | Counts and linear            |
+| $N^3$        | Counts, linear and quadratic |
 
 However, your MIP optimises both linear and quadratic fairness. Consequently, $M=N^2$ need not be sufficient for optimality.
 
@@ -2019,16 +2016,16 @@ Powers of $N$ are therefore not the most useful general design criterion for you
 If you introduce the option to draft only $M$ cards from a larger pack of $K$ cards, I would prioritise the following configurations.
 
 | Players | Linear-fair length | Thue–Morse reflection length |
-|---:|---:|---:|
-| 2 | 4 | 8 |
-| 3 | 6 | 12 |
-| 4 | 8 | 16 |
-| 5 | 10 | 20 |
-| 6 | 12 | 24 |
-| 7 | 14 | 28 |
-| 8 | 16 | 32* |
-| 9 | 18 | 36* |
-| 10 | 20 | 40* |
+| ------: | -----------------: | ---------------------------: |
+|       2 |                  4 |                            8 |
+|       3 |                  6 |                           12 |
+|       4 |                  8 |                           16 |
+|       5 |                 10 |                           20 |
+|       6 |                 12 |                           24 |
+|       7 |                 14 |                           28 |
+|       8 |                 16 |                          32* |
+|       9 |                 18 |                          36* |
+|      10 |                 20 |                          40* |
 
 *Beyond the repository's current certified table.
 
@@ -2070,7 +2067,7 @@ Unlike generalised Thue-Morse, which follows a predetermined digit-sum pattern, 
 
 ## 1. The underlying idea
 
-In Cooper and Dutle's *Greedy Galois Games* (2013), successive opportunities have geometrically decreasing values:
+In Cooper and Dutle's _Greedy Galois Games_ (2013), successive opportunities have geometrically decreasing values:
 
 $
 1,q,q^2,q^3,\ldots
@@ -2107,14 +2104,14 @@ $
 
 This means that the algorithm compares players according to the following hierarchy:
 
-| Priority | Criterion | Prefer |
-|---:|---|---|
-| 1 | Number of previous picks | Fewer |
-| 2 | Sum of pick positions | Higher |
-| 3 | Sum of squared positions | Lower |
-| 4 | Third-order binomial moment | Higher |
-| 5 | Fourth-order binomial moment | Lower |
-| … | Higher-order moments | Alternating |
+| Priority | Criterion                    | Prefer      |
+| -------: | ---------------------------- | ----------- |
+|        1 | Number of previous picks     | Fewer       |
+|        2 | Sum of pick positions        | Higher      |
+|        3 | Sum of squared positions     | Lower       |
+|        4 | Third-order binomial moment  | Higher      |
+|        5 | Fourth-order binomial moment | Lower       |
+|        … | Higher-order moments         | Alternating |
 
 It only proceeds to the next criterion when the previous criterion is tied.
 
@@ -2129,10 +2126,10 @@ Since A received the strongest pick and C received the weakest, the next block r
 After six picks:
 
 | Player | Previous positions (0-indexed) | Count | Sum | Sum of squares |
-|---|---|---:|---:|---:|
-| A | 0, 5 | 2 | 5 | 25 |
-| B | 1, 4 | 2 | 5 | 17 |
-| C | 2, 3 | 2 | 5 | 13 |
+| ------ | ------------------------------ | ----: | --: | -------------: |
+| A      | 0, 5                           |     2 |   5 |             25 |
+| B      | 1, 4                           |     2 |   5 |             17 |
+| C      | 2, 3                           |     2 |   5 |             13 |
 
 Everyone is tied on counts and linear moments.
 
@@ -2160,45 +2157,44 @@ The third block is therefore `CBA`, rather than `ABC` as in conventional reflect
 {@body const N=Number(n)}
 {@body const K=N*8}
 {@body const comb=(n,k)=>{if(k>n)return 0;let a=1;for(let i=1;i<=k;i++)a=a*(n-i+1)/i;return Math.round(a)}}
-{@body const greedy=DIL.useMemo(()=>{let h=Array.from({length:N},()=>[]),o=[];for(let t=0;t<K;t++){let c=h.map((a,i)=>i).filter(i=>!h[i].length||h[i].at(-1)<t-t%N);c.sort((i,j)=>{for(let d=0;d<=t;d++){let a=(-1)**d*(h[i].reduce((s,r)=>s+comb(r,d),0)-h[j].reduce((s,r)=>s+comb(r,d),0));if(a)return a}return i-j});o.push(c[0]);h[c[0]].push(t)}return o},[N,K])}
+{@body const greedy=DIL.useMemo(()=>{let h=Array.from({length:N},()=>[]),o=[];for(let t=0;t<K;t++){let c=h.map((a,i)=>i).filter(i=>!h[i].length||h[i].at(-1)<t-t%N);c.sort((i,j)=>{for(let d=0;d<=t;d++){let a=(-1)_*d*(h[i].reduce((s,r)=>s+comb(r,d),0)-h[j].reduce((s,r)=>s+comb(r,d),0));if(a)return a}return i-j});o.push(c[0]);h[c[0]].push(t)}return o},[N,K])}
 {@body const digit=(t,b)=>{let s=0;while(t){s+=t%b;t=Math.floor(t/b)}return s%b}}
 {@body const colors=["#2563eb","#d97732","#15966b","#9365cb","#cb526b","#159ba6","#a18b32","#64748b"]}
-{@body const methods=[{name:"Reflected Latin square",o:Array.from({length:K},(_,t)=>Math.floor(t/N)%2?N-1-t%N:t%N)},{name:"Base-N Thue-Morse",o:Array.from({length:K},(_,t)=>digit(t,N))},{name:"Greedy Galois",o:greedy}]}
+{@body const methods=[{name:"Reflected Latin square",o:Array.from({length:K},(_,t)=>Math.floor(t/N)%2?N-1-t%N:t%N)},{name:"Base-N Thue-Morse",o:Array.from({length:K},(*,t)=>digit(t,N))},{name:"Greedy Galois",o:greedy}]}
 <card gap={3}>
-  <label>Number of players</label>
-  <segmented-control value={n} onChange={setN} options={[2,3,4,5,6,7,8].map(x=>({label:String(x),value:String(x)}))}/>
-  {#each methods as m,i}
-    <text weight="medium">{m.name}</text>
-    <grid columns={2} gap={1}>
-      {#each Array.from({length:8},(_,b)=>b) as b}
-        <grid-item>
-          <row gap="2px">
-            {#each m.o.slice(b*N,(b+1)*N) as p}
-              <box flex={1} background={colors[p]} radius="sm" height="25px" align="center" justify="center">
-                <text color="#ffffff" size="xs" weight="medium">{String.fromCharCode(65+p)}</text>
-              </box>
-            {/each}
-          </row>
-        </grid-item>
-      {/each}
-    </grid>
-    <row>
-      {#each [1,2] as d}
-        <box flex={1} gap=0>
-          <caption>{d===1?"Linear":"Quadratic"} gap</caption>
-          <title size="lg">{Math.max(...Array.from({length:N},(_,p)=>m.o.reduce((a,v,t)=>a+(p===v?(K-t)**d:0),0)))-Math.min(...Array.from({length:N},(_,p)=>m.o.reduce((a,v,t)=>a+(p===v?(K-t)**d:0),0)))}</title>
-        </box>
-      {/each}
-    </row>
-    {#if i!==2}<divider/>{/if}
-  {/each}
+<label>Number of players</label>
+<segmented-control value={n} onChange={setN} options={[2,3,4,5,6,7,8].map(x=>({label:String(x),value:String(x)}))}/>
+{#each methods as m,i}
+<text weight="medium">{m.name}</text>
+<grid columns={2} gap={1}>
+{#each Array.from({length:8},(\_,b)=>b) as b}
+<grid-item>
+<row gap="2px">
+{#each m.o.slice(b*N,(b+1)*N) as p}
+<box flex={1} background={colors[p]} radius="sm" height="25px" align="center" justify="center">
+<text color="#ffffff" size="xs" weight="medium">{String.fromCharCode(65+p)}</text>
+</box>
+{/each}
+</row>
+</grid-item>
+{/each}
+</grid>
+<row>
+{#each [1,2] as d}
+<box flex={1} gap=0>
+<caption>{d===1?"Linear":"Quadratic"} gap</caption>
+<title size="lg">{Math.max(...Array.from({length:N},(_,p)=>m.o.reduce((a,v,t)=>a+(p===v?(K-t)\**d:0),0)))-Math.min(...Array.from({length:N},(_,p)=>m.o.reduce((a,v,t)=>a+(p===v?(K-t)**d:0),0)))}</title>
+</box>
+{/each}
+</row>
+{#if i!==2}<divider/>{/if}
+{/each}
   <caption>First eight Latin blocks. Fairness scores use the same valuation functions as your MIP.</caption>
 </card>
 
 ## 5. How your code implements it
 
 From your [rochester-solver-benchmark.py](https://github.com/a-ws-m/ygo-draft/blob/master/scripts/rochester-solver-benchmark.py):
-
 
 The `candidates` restriction guarantees that no offset is used twice within the same Latin block.
 
@@ -2208,17 +2204,17 @@ The sequence is deterministic, independent of actual card values, and independen
 
 ## 6. Greedy Galois versus your MIP
 
-| Property | Greedy Galois | MIP |
-|---|---|---|
-| Knows final draft length | No | Yes |
-| Requires solver | No | Yes |
-| Balances card counts | Yes | Yes |
-| Balances linear values | Greedily | Globally |
-| Balances quadratic values | Greedily | Globally |
-| Considers higher moments | Yes | No |
-| Extendable without changing earlier picks | Yes | Not necessarily |
-| Guaranteed finite-horizon optimum | No | Yes, for certified shapes |
-| Matched stored MIP objective in audit | 109/216 | 216/216 |
+| Property                                  | Greedy Galois | MIP                       |
+| ----------------------------------------- | ------------- | ------------------------- |
+| Knows final draft length                  | No            | Yes                       |
+| Requires solver                           | No            | Yes                       |
+| Balances card counts                      | Yes           | Yes                       |
+| Balances linear values                    | Greedily      | Globally                  |
+| Balances quadratic values                 | Greedily      | Globally                  |
+| Considers higher moments                  | Yes           | No                        |
+| Extendable without changing earlier picks | Yes           | Not necessarily           |
+| Guaranteed finite-horizon optimum         | No            | Yes, for certified shapes |
+| Matched stored MIP objective in audit     | 109/216       | 216/216                   |
 
 The fundamental difference is that **Greedy Galois corrects past unfairness, whereas the MIP anticipates future unfairness.**
 
@@ -2295,11 +2291,11 @@ However, they are not tied in terms of quadratic value.
 Using your repository's valuation functions, the accumulated values after eight picks are:
 
 | Player | Pick values | Linear value | Quadratic value |
-|---|---|---:|---:|
-| A | 15, 8 | 23 | 289 |
-| B | 14, 9 | 23 | 277 |
-| C | 13, 10 | 23 | 269 |
-| D | 12, 11 | 23 | 265 |
+| ------ | ----------- | -----------: | --------------: |
+| A      | 15, 8       |           23 |             289 |
+| B      | 14, 9       |           23 |             277 |
+| C      | 13, 10      |           23 |             269 |
+| D      | 12, 11      |           23 |             265 |
 
 D is the most disadvantaged under a convex valuation function. A is the most advantaged.
 
@@ -2412,12 +2408,12 @@ For each player, sum the values of their allocated picks from a particular pack.
 
 `ABCD DCBA ABCD DCB`
 
-| Player | Card values | Linear sum | Quadratic sum |
-|---|---|---:|---:|
-| A | 15, 8, 7 | 30 | 338 |
-| B | 14, 9, 6, 1 | 30 | 314 |
-| C | 13, 10, 5, 2 | 30 | 298 |
-| D | 12, 11, 4, 3 | 30 | 290 |
+| Player | Card values  | Linear sum | Quadratic sum |
+| ------ | ------------ | ---------: | ------------: |
+| A      | 15, 8, 7     |         30 |           338 |
+| B      | 14, 9, 6, 1  |         30 |           314 |
+| C      | 13, 10, 5, 2 |         30 |           298 |
+| D      | 12, 11, 4, 3 |         30 |           290 |
 
 Quadratic disparity:
 
@@ -2429,12 +2425,12 @@ $
 
 `ABCD DCBA DCBA ABC`
 
-| Player | Card values | Linear sum | Quadratic sum |
-|---|---|---:|---:|
-| A | 15, 8, 4, 3 | 30 | 314 |
-| B | 14, 9, 5, 2 | 30 | 306 |
-| C | 13, 10, 6, 1 | 30 | 306 |
-| D | 12, 11, 7 | 30 | 314 |
+| Player | Card values  | Linear sum | Quadratic sum |
+| ------ | ------------ | ---------: | ------------: |
+| A      | 15, 8, 4, 3  |         30 |           314 |
+| B      | 14, 9, 5, 2  |         30 |           306 |
+| C      | 13, 10, 6, 1 |         30 |           306 |
+| D      | 12, 11, 7    |         30 |           314 |
 
 Quadratic disparity:
 
@@ -2547,13 +2543,13 @@ Every row is a permutation of the players, and every column is equivalent to eve
 
 Using the quadratic valuation $v(t)=(15-t)^2$:
 
-| Player | Pack 1 | Pack 2 | Pack 3 | Pack 4 | Total |
-|---|---:|---:|---:|---:|---:|
-| A | 314 | 306 | 306 | 314 | 1240 |
-| B | 314 | 314 | 306 | 306 | 1240 |
-| C | 306 | 314 | 314 | 306 | 1240 |
-| D | 306 | 306 | 314 | 314 | 1240 |
-| **Disparity** | **8** | **8** | **8** | **8** | **0** |
+| Player        | Pack 1 | Pack 2 | Pack 3 | Pack 4 | Total |
+| ------------- | -----: | -----: | -----: | -----: | ----: |
+| A             |    314 |    306 |    306 |    314 |  1240 |
+| B             |    314 |    314 |    306 |    306 |  1240 |
+| C             |    306 |    314 |    314 |    306 |  1240 |
+| D             |    306 |    306 |    314 |    314 |  1240 |
+| **Disparity** |  **8** |  **8** |  **8** |  **8** | **0** |
 
 Each player also receives exactly 15 cards overall.
 
@@ -2582,7 +2578,7 @@ Then:
 Therefore,
 
 $
-\boxed{D^*_{\text{multi-pack}}=D^*_{\text{single-pack}}}
+\boxed{D^_\_{\text{multi-pack}}=D^__{\text{single-pack}}}
 $
 
 This holds for your lexicographic objective as well, not merely for a scalar disparity.
@@ -2605,11 +2601,11 @@ Yes. Your repository already considers this in [`rochester-solver-benchmark.py`]
 
 The benchmark includes three relevant alternative valuation models:
 
-| Model | Card values |
-|---|---|
+| Model   | Card values   |
+| ------- | ------------- |
 | Top-one | 1, 0, 0, 0, … |
 | Top-two | 1, 1, 0, 0, … |
-| Tiered | 8, 4, 1, 1, … |
+| Tiered  | 8, 4, 1, 1, … |
 
 The tiered model is particularly close to what you're describing: two premium cards followed by relatively interchangeable cards.
 
@@ -2659,14 +2655,14 @@ The reason is that ordinary reflection gives the recipient of the strongest card
 {@body const [b,setB]=DIL.useState(4)}
 {@body const methods=[{name:"Reflection",c:[3,4,4,4]},{name:"Thue–Morse",c:[4,4,4,3]},{name:"Tier-first optimum",c:[3,4,4,4]}]}
 <card gap={3}>
-  <row>
-    <label>First card value</label><spacer/>**{a}**
-  </row>
-  <slider min={1} max={20} step={1} value={a} onChange={v=>{setA(v);if(b>v)setB(v)}}/>
-  <row>
-    <label>Second card value</label><spacer/>**{b}**
-  </row>
-  <slider min={1} max={a} step={1} value={b} onChange={setB}/>
+<row>
+<label>First card value</label><spacer/>**{a}**
+</row>
+<slider min={1} max={20} step={1} value={a} onChange={v=>{setA(v);if(b>v)setB(v)}}/>
+<row>
+<label>Second card value</label><spacer/>**{b}**
+</row>
+<slider min={1} max={a} step={1} value={b} onChange={setB}/>
   <caption>All remaining cards have value 1.</caption>
   <divider/>
   {#each methods as m}
@@ -2718,11 +2714,11 @@ Your benchmark already includes an experiment with one exceptional pack per roun
 
 That would suggest three separate fairness objectives:
 
-| Objective | Protects against |
-|---|---|
-| Prefix fairness | A few exceptional cards |
-| Polynomial moment fairness | Gradually declining card quality |
-| Cross-round fairness | Repeated access to exceptionally strong packs |
+| Objective                  | Protects against                              |
+| -------------------------- | --------------------------------------------- |
+| Prefix fairness            | A few exceptional cards                       |
+| Polynomial moment fairness | Gradually declining card quality              |
+| Cross-round fairness       | Repeated access to exceptionally strong packs |
 
 The first is already optimally addressed by your Latin-block constraint. The second is addressed by Thue–Morse and your MIP. The third is potentially the most interesting remaining optimisation problem.
 
@@ -2776,11 +2772,11 @@ $
 
 This gives us the following equivalence conditions:
 
-| Condition | Linear optimisation equivalent? | Quadratic optimisation equivalent? |
-|---|---|---|
-| Arbitrary $M$ | Not necessarily | Not necessarily |
-| $N\mid M$ | Yes | Not necessarily |
-| Equal counts and exact linear fairness | Yes | Yes |
+| Condition                              | Linear optimisation equivalent? | Quadratic optimisation equivalent? |
+| -------------------------------------- | ------------------------------- | ---------------------------------- |
+| Arbitrary $M$                          | Not necessarily                 | Not necessarily                    |
+| $N\mid M$                              | Yes                             | Not necessarily                    |
+| Equal counts and exact linear fairness | Yes                             | Yes                                |
 
 For the last case, this follows from
 
@@ -2793,13 +2789,13 @@ When counts and linear scores are equal, the additional terms cancel when compar
 ## 3. Practical implications for ygo-draft
 
 | Draft configuration | Reuse existing MIP table without modification? |
-|---|---|
-| $M=N$ | Yes |
-| $M=2N$ | Yes |
-| $M=4N$ | Yes |
-| $M=2jN$ | Yes |
-| $M=N^j,\ j\geq2$ | Yes |
-| Arbitrary $M$ | Depends on valuation model |
+| ------------------- | ---------------------------------------------- |
+| $M=N$               | Yes                                            |
+| $M=2N$              | Yes                                            |
+| $M=4N$              | Yes                                            |
+| $M=2jN$             | Yes                                            |
+| $M=N^j,\ j\geq2$    | Yes                                            |
+| Arbitrary $M$       | Depends on valuation model                     |
 
 In particular, for four players:
 
@@ -2810,7 +2806,6 @@ In particular, for four players:
 ## Conclusion
 
 I would separate the two parameters in your implementation:
-
 
 Then reuse your existing lookup table indexed by `(N, M)`.
 
@@ -2858,13 +2853,13 @@ Every consecutive aligned pair of blocks consists of one forward and one reverse
 
 However, our earlier repository audit distinguishes the following cases:
 
-| Draft length | Equal counts | Exact linear fairness | Matches MIP |
-|---|---|---|---|
-| $2N$ | Yes | Yes | Proven |
-| $4N$ | Yes | Yes | All tested cases |
-| $6N$ | Yes | Yes | Not generally |
-| $8N$ | Yes | Yes | Not generally |
-| $2jN$ | Yes | Yes | Not guaranteed |
+| Draft length | Equal counts | Exact linear fairness | Matches MIP      |
+| ------------ | ------------ | --------------------- | ---------------- |
+| $2N$         | Yes          | Yes                   | Proven           |
+| $4N$         | Yes          | Yes                   | All tested cases |
+| $6N$         | Yes          | Yes                   | Not generally    |
+| $8N$         | Yes          | Yes                   | Not generally    |
+| $2jN$        | Yes          | Yes                   | Not guaranteed   |
 
 For example, our audit found that binary Thue–Morse reflection is optimal for 4×8 and 4×16, but not for 4×24.
 
@@ -2894,7 +2889,7 @@ Response output was truncated at a line boundary to fit the tool response budget
 Citation Marker: fileciteturn12file0
 
 [L1] {
-[L2]   "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
+[L2] "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
 
 ---
 
@@ -2902,7 +2897,7 @@ Citation Marker: fileciteturn12file0
 
 **Yes, the additional degrees of freedom are a major reason - but there is also a difference in the definition of optimality.**
 
-Cooper and Dutle's *Greedy Galois Games* proves that the two-participant greedy allocation sequence converges to Thue-Morse as the geometric decay parameter approaches zero. It does not establish that Thue-Morse globally minimises every finite-horizon allocation objective. <Cite refs={["turn648589academia17","turn648589search18"]}/>
+Cooper and Dutle's _Greedy Galois Games_ proves that the two-participant greedy allocation sequence converges to Thue-Morse as the geometric decay parameter approaches zero. It does not establish that Thue-Morse globally minimises every finite-horizon allocation objective. <Cite refs={["turn648589academia17","turn648589search18"]}/>
 
 Our Rochester problem differs in three respects:
 
@@ -2964,13 +2959,13 @@ I retrieved the actual MIP solution from your repository and recalculated the sc
   </grid>
 </card>
 
-| Player | TM linear | MIP linear | TM quadratic | MIP quadratic |
-|---|---:|---:|---:|---:|
-| A | 75 | 75 | 1219 | 1223 |
-| B | 75 | 75 | 1215 | 1227 |
-| C | 75 | 75 | 1223 | 1227 |
-| D | 75 | 75 | 1243 | 1223 |
-| **Gap** | **0** | **0** | **28** | **4** |
+| Player  | TM linear | MIP linear | TM quadratic | MIP quadratic |
+| ------- | --------: | ---------: | -----------: | ------------: |
+| A       |        75 |         75 |         1219 |          1223 |
+| B       |        75 |         75 |         1215 |          1227 |
+| C       |        75 |         75 |         1223 |          1227 |
+| D       |        75 |         75 |         1243 |          1223 |
+| **Gap** |     **0** |      **0** |       **28** |         **4** |
 
 The optimiser exploits permutations such as `CDBA` and `DABC`, which binary Thue-Morse cannot express.
 
@@ -3014,19 +3009,19 @@ $
 2^2+3^2=13.
 $
 
-Thue-Morse can balance *when* players receive their respective positions, but it cannot change *which* positions they are eligible to receive.
+Thue-Morse can balance _when_ players receive their respective positions, but it cannot change _which_ positions they are eligible to receive.
 
 This is a structural restriction that does not exist in the original two-player problem.
 
 When $N=2$, forward and reverse are the entire permutation space. When $N>2$, they are only a small subset.
 
 | Players | L/R permutations | All permutations |
-|---:|---:|---:|
-| 2 | 2 | 2 |
-| 3 | 2 | 6 |
-| 4 | 2 | 24 |
-| 6 | 2 | 720 |
-| 8 | 2 | 40,320 |
+| ------: | ---------------: | ---------------: |
+|       2 |                2 |                2 |
+|       3 |                2 |                6 |
+|       4 |                2 |               24 |
+|       6 |                2 |              720 |
+|       8 |                2 |           40,320 |
 
 ## 3. What Thue-Morse actually cancels
 
@@ -3049,10 +3044,9 @@ Summing over $B$ blocks:
 $
 \sum_b t_{i,b}^2
 =
-\sum_b c_b^2
-+
-2x_i\sum_b c_bs_b
-+
+
+\sum_b c_b^2 +
+2x_i\sum_b c_bs_b +
 Bx_i^2.
 $
 
@@ -3099,11 +3093,11 @@ Your MIP finds shorter constructions by exploiting the additional permutation fr
 
 I would distinguish three levels of generalisation:
 
-| Method | Degrees of freedom | Mathematical property |
-|---|---|---|
-| Binary Thue-Morse | Two participants | Classical greedy limit |
-| Binary Thue-Morse reflection | Two directions | Balances directional advantages |
-| Multiplayer permutation optimisation | Arbitrary permutations | Balances positional advantages |
+| Method                               | Degrees of freedom     | Mathematical property           |
+| ------------------------------------ | ---------------------- | ------------------------------- |
+| Binary Thue-Morse                    | Two participants       | Classical greedy limit          |
+| Binary Thue-Morse reflection         | Two directions         | Balances directional advantages |
+| Multiplayer permutation optimisation | Arbitrary permutations | Balances positional advantages  |
 
 **Your intuition is correct: binary Thue-Morse is fundamentally a two-state solution, whereas our problem is a permutation-valued allocation problem.**
 
@@ -3133,7 +3127,7 @@ Response output was truncated at a line boundary to fit the tool response budget
 Citation Marker: fileciteturn13file0
 
 [L1] {
-[L2]   "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
+[L2] "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
 
 ---
 
@@ -3145,7 +3139,7 @@ Response output was truncated at a line boundary to fit the tool response budget
 Citation Marker: fileciteturn14file0
 
 [L1] {
-[L2]   "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
+[L2] "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
 
 ---
 
@@ -3157,7 +3151,7 @@ Response output was truncated at a line boundary to fit the tool response budget
 Citation Marker: fileciteturn15file0
 
 [L1] {
-[L2]   "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
+[L2] "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
 
 ---
 
@@ -3174,11 +3168,11 @@ The problem with ordinary binary reflection is that it reflects every positional
 For four players, encode their positions using two bits:
 
 | Player | Binary position |
-|---|---|
-| A | 00 |
-| B | 01 |
-| C | 10 |
-| D | 11 |
+| ------ | --------------- |
+| A      | 00              |
+| B      | 01              |
+| C      | 10              |
+| D      | 11              |
 
 Ordinary reflection flips both bits. But we could instead flip either bit independently.
 
@@ -3346,16 +3340,16 @@ This improves on the standard Prouhet upper bound of $N^3$ whenever $N>2$.
 ## 3. Comparing guaranteed exact quadratic fairness lengths
 
 | Players | Base-N Thue-Morse | Cyclic reflected pairs | Multidimensional TM |
-|---:|---:|---:|---:|
-| 2 | 8 | 8 | 8 |
-| 3 | 27 | **18** | - |
-| 4 | 64 | **32** | **32** |
-| 5 | 125 | **50** | - |
-| 6 | 216 | **72** | - |
-| 7 | 343 | **98** | - |
-| 8 | 512 | 128 | **64** |
-| 10 | 1,000 | **200** | - |
-| 16 | 4,096 | 512 | **128** |
+| ------: | ----------------: | ---------------------: | ------------------: |
+|       2 |                 8 |                      8 |                   8 |
+|       3 |                27 |                 **18** |                   - |
+|       4 |                64 |                 **32** |              **32** |
+|       5 |               125 |                 **50** |                   - |
+|       6 |               216 |                 **72** |                   - |
+|       7 |               343 |                 **98** |                   - |
+|       8 |               512 |                    128 |              **64** |
+|      10 |             1,000 |                **200** |                   - |
+|      16 |             4,096 |                    512 |             **128** |
 
 These are guaranteed construction lengths, not necessarily minimum possible lengths.
 
@@ -3365,14 +3359,14 @@ These are guaranteed construction lengths, not necessarily minimum possible leng
 
 I compared several constructions against all 216 entries in your [exact schedule table](https://github.com/a-ws-m/ygo-draft/blob/master/src/lib/utils/rochester-exact-table.ts).
 
-| Construction | Matched MIP | Match rate |
-|---|---:|---:|
-| Ordinary reflection | 63 | 29.2% |
-| Base-N Thue-Morse | 38 | 17.6% |
-| Binary TM reflection | 107 | 49.5% |
-| Constrained Greedy Galois | 109 | 50.5% |
-| **Cyclic reflected pairs** | **89** | **41.2%** |
-| Cyclically relabelled four-block TM | 109 | 50.5% |
+| Construction                        | Matched MIP | Match rate |
+| ----------------------------------- | ----------: | ---------: |
+| Ordinary reflection                 |          63 |      29.2% |
+| Base-N Thue-Morse                   |          38 |      17.6% |
+| Binary TM reflection                |         107 |      49.5% |
+| Constrained Greedy Galois           |         109 |      50.5% |
+| **Cyclic reflected pairs**          |      **89** |  **41.2%** |
+| Cyclically relabelled four-block TM |         109 |      50.5% |
 
 The cyclic reflected-pair construction additionally solves four configurations that none of our previous analytical methods solved:
 
@@ -3415,41 +3409,41 @@ This reinforces the distinction between **recursive cancellation** and **finite-
 {@body const N=Number(n),M=Number(m)}
 {@body const ds=(x,b)=>{let s=0;while(x){s+=x%b;x=Math.floor(x/b)}return s%b}}
 {@body const colors=["#2563eb","#d97732","#15966b","#9365cb","#cb526b","#159ba6","#a18b32","#64748b"]}
-{@body const methods=[{name:"Binary Thue-Morse",o:Array.from({length:M},(_,t)=>ds(Math.floor(t/N),2)?N-1-t%N:t%N)},{name:"Cyclic reflected pairs",o:Array.from({length:M},(_,t)=>{let j=t%(2*N);return (Math.floor(t/(2*N))+(j<N?j:2*N-1-j))%N})},{name:"Base-N Thue-Morse",o:Array.from({length:M},(_,t)=>ds(t,N))}]}
+{@body const methods=[{name:"Binary Thue-Morse",o:Array.from({length:M},(_,t)=>ds(Math.floor(t/N),2)?N-1-t%N:t%N)},{name:"Cyclic reflected pairs",o:Array.from({length:M},(_,t)=>{let j=t%(2*N);return (Math.floor(t/(2*N))+(j<N?j:2*N-1-j))%N})},{name:"Base-N Thue-Morse",o:Array.from({length:M},(\_,t)=>ds(t,N))}]}
 <card gap={3}>
-  <grid columns={2}>
-    <grid-item>
-      <label>Players</label>
-      <select value={n} onChange={setN} options={[2,3,4,5,6,7,8].map(x=>({label:String(x),value:String(x)}))}/>
-    </grid-item>
-    <grid-item>
-      <label>Picks per pack</label>
-      <select value={m} onChange={setM} options={[...new Set([N,2*N,4*N,6*N,8*N,2*N*N,N*N*N,15,24].sort((a,b)=>a-b))].map(x=>({label:String(x),value:String(x)}))}/>
-    </grid-item>
-  </grid>
-  {#each methods as method,i}
-    **{method.name}**
-    <box scrollable maxHeight="200px" gap={1}>
-      {#each Array.from({length:Math.ceil(M/N)},(_,j)=>j) as j}
-        <row gap="2px">
-          {#each method.o.slice(j*N,(j+1)*N) as p}
-            <box flex={1} background={colors[p]} radius="sm" height="24px" align="center" justify="center">
-              <text color="#ffffff" size="xs" weight="medium">{String.fromCharCode(65+p)}</text>
-            </box>
-          {/each}
-        </row>
-      {/each}
-    </box>
-    <grid columns={2}>
-      {#each [1,2] as d}
-        <grid-item>
-          <caption>{d===1?"Linear":"Quadratic"} gap</caption>
-          <title size="xl">{Math.max(...Array.from({length:N},(_,p)=>method.o.reduce((a,v,t)=>a+(p===v?(M-t)**d:0),0)))-Math.min(...Array.from({length:N},(_,p)=>method.o.reduce((a,v,t)=>a+(p===v?(M-t)**d:0),0)))}</title>
-        </grid-item>
-      {/each}
-    </grid>
-    {#if i!==2}<divider/>{/if}
-  {/each}
+<grid columns={2}>
+<grid-item>
+<label>Players</label>
+<select value={n} onChange={setN} options={[2,3,4,5,6,7,8].map(x=>({label:String(x),value:String(x)}))}/>
+</grid-item>
+<grid-item>
+<label>Picks per pack</label>
+<select value={m} onChange={setM} options={[...new Set([N,2*N,4*N,6*N,8*N,2*N*N,N*N*N,15,24].sort((a,b)=>a-b))].map(x=>({label:String(x),value:String(x)}))}/>
+</grid-item>
+</grid>
+{#each methods as method,i}
+**{method.name}**
+<box scrollable maxHeight="200px" gap={1}>
+{#each Array.from({length:Math.ceil(M/N)},(\_,j)=>j) as j}
+<row gap="2px">
+{#each method.o.slice(j*N,(j+1)*N) as p}
+<box flex={1} background={colors[p]} radius="sm" height="24px" align="center" justify="center">
+<text color="#ffffff" size="xs" weight="medium">{String.fromCharCode(65+p)}</text>
+</box>
+{/each}
+</row>
+{/each}
+</box>
+<grid columns={2}>
+{#each [1,2] as d}
+<grid-item>
+<caption>{d===1?"Linear":"Quadratic"} gap</caption>
+<title size="xl">{Math.max(...Array.from({length:N},(_,p)=>method.o.reduce((a,v,t)=>a+(p===v?(M-t)\**d:0),0)))-Math.min(...Array.from({length:N},(_,p)=>method.o.reduce((a,v,t)=>a+(p===v?(M-t)**d:0),0)))}</title>
+</grid-item>
+{/each}
+</grid>
+{#if i!==2}<divider/>{/if}
+{/each}
 </card>
 
 ## 7. Where I would take this next
@@ -3504,13 +3498,13 @@ That distinction is useful when searching the literature, because multidimension
 
 ## 1. The closest existing papers
 
-| Paper | Relevance |
-|---|---|
-| Hieu D. Nguyen (2015), [A Mixing of Prouhet-Thue-Morse Sequences and Rademacher Functions](https://arxiv.org/abs/1405.6958) | Generalises Thue-Morse using binary weight sequences and Walsh orthogonality. Very close to our algebraic mechanism. |
+| Paper                                                                                                                                               | Relevance                                                                                                              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Hieu D. Nguyen (2015), [A Mixing of Prouhet-Thue-Morse Sequences and Rademacher Functions](https://arxiv.org/abs/1405.6958)                         | Generalises Thue-Morse using binary weight sequences and Walsh orthogonality. Very close to our algebraic mechanism.   |
 | Coster and Cheng (1988), [The Construction of Trend-Free Run Orders of Two-Level Factorial Designs](https://doi.org/10.1080/01621459.1988.10478713) | Establishes polynomial trend cancellation using binary factorial contrasts. Particularly relevant to our construction. |
-| [Nearly Trend-Free Block Designs](https://doi.org/10.1080/01621459.1985.10478214) (1985) | Studies complete block designs under linear and quadratic trends, closely resembling our Latin-block constraints. |
-| Bolker et al. (2013), [The Prouhet-Tarry-Escott Problem and Generalized Thue-Morse Sequences](https://arxiv.org/abs/1304.6756) | General constructions for equal-power-sum partitions. |
-| Inagaki et al. (2026), [Combinatorial Designs and the Prouhet-Tarry-Escott Problem](https://arxiv.org/abs/2603.11100) | Connects equal-power-sum problems to orthogonal arrays and combinatorial designs. |
+| [Nearly Trend-Free Block Designs](https://doi.org/10.1080/01621459.1985.10478214) (1985)                                                            | Studies complete block designs under linear and quadratic trends, closely resembling our Latin-block constraints.      |
+| Bolker et al. (2013), [The Prouhet-Tarry-Escott Problem and Generalized Thue-Morse Sequences](https://arxiv.org/abs/1304.6756)                      | General constructions for equal-power-sum partitions.                                                                  |
+| Inagaki et al. (2026), [Combinatorial Designs and the Prouhet-Tarry-Escott Problem](https://arxiv.org/abs/2603.11100)                               | Connects equal-power-sum problems to orthogonal arrays and combinatorial designs.                                      |
 
 Of these, **the 1988 paper on trend-free run orders is potentially the most important precedent**. It establishes that a $k$-factor interaction contrast is orthogonal to polynomial trends through degree $k-1$. This is essentially the mathematical identity we exploited when selecting binary masks of Hamming weight at least two. <Cite refs={["turn549857search2","turn549857academia50","turn819897academia33"]}/>
 
@@ -3552,18 +3546,18 @@ The Walsh identities are therefore not novel. The question is whether this parti
 
 ## 3. What might actually be novel?
 
-| Component | Assessment |
-|---|---|
-| Binary parity sequences | Established |
-| Walsh moment cancellation | Established |
-| Polynomial trend-free sequencing | Established |
-| Thue-Morse for fair sequential allocation | Established |
-| XOR-based Latin-block permutation construction | Possibly previously known |
-| $O(N\log N)$ quadratic-fair construction under our constraints | Requires further literature verification |
-| Exact cyclic reduction to simultaneous multi-pack drafting | Potentially application-specific contribution |
-| Finite-horizon MIP comparison | Potentially application-specific contribution |
+| Component                                                      | Assessment                                    |
+| -------------------------------------------------------------- | --------------------------------------------- |
+| Binary parity sequences                                        | Established                                   |
+| Walsh moment cancellation                                      | Established                                   |
+| Polynomial trend-free sequencing                               | Established                                   |
+| Thue-Morse for fair sequential allocation                      | Established                                   |
+| XOR-based Latin-block permutation construction                 | Possibly previously known                     |
+| $O(N\log N)$ quadratic-fair construction under our constraints | Requires further literature verification      |
+| Exact cyclic reduction to simultaneous multi-pack drafting     | Potentially application-specific contribution |
+| Finite-horizon MIP comparison                                  | Potentially application-specific contribution |
 
-There is also a direct precedent for using Thue-Morse in fair division: Arthur Dolgopolov's *Equitable Sequencing and Allocation Under Uncertainty* (2016). However, the allocation problem described there principally concerns two agents. <Cite refs={["turn755484search36","turn755484search37"]}/>
+There is also a direct precedent for using Thue-Morse in fair division: Arthur Dolgopolov's _Equitable Sequencing and Allocation Under Uncertainty_ (2016). However, the allocation problem described there principally concerns two agents. <Cite refs={["turn755484search36","turn755484search37"]}/>
 
 ## 4. A potentially more productive research direction
 
@@ -3571,14 +3565,14 @@ Rather than searching exclusively for generalisations of Thue-Morse, I would inv
 
 The correspondence is surprisingly direct:
 
-| Experimental design | Rochester drafting |
-|---|---|
-| Treatment | Player |
-| Experimental run | Pick |
-| Complete block | Latin block |
-| Polynomial time trend | Declining card value |
-| Treatment contrast | Disparity between players |
-| Trend orthogonality | Exact positional fairness |
+| Experimental design   | Rochester drafting        |
+| --------------------- | ------------------------- |
+| Treatment             | Player                    |
+| Experimental run      | Pick                      |
+| Complete block        | Latin block               |
+| Polynomial time trend | Declining card value      |
+| Treatment contrast    | Disparity between players |
+| Trend orthogonality   | Exact positional fairness |
 
 This literature has existed for several decades and includes algorithms for constructing schedules resistant to both linear and quadratic trends. <Cite refs={["turn549857search9","turn549857search19","turn755484search11"]}/>
 
@@ -3630,7 +3624,7 @@ Response output was truncated at a line boundary to fit the tool response budget
 Citation Marker: fileciteturn16file0
 
 [L1] {
-[L2]   "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
+[L2] "content": "/**\n * Exact Rochester pack offsets, generated by scripts/rochester-exact-table.py.\n *\n * Keyed `\"<seats>:<packLength>\"`; the value is `offset[t]` for pick `t` of a\n * round, applied as `pack = (seat + round + offset[t]) mod seats`. Generated only\n * where the MIP is tractable; `fairPackIndex` falls back to reflection elsewhere.\n */\nexport const EXACT_ROCHESTER_OFFSETS: Record<string, readonly number[]> = {\n\t'2:2': [0, 1],\n\t'2:3': [0, 1, 1],\n\t'2:4': [0, 1, 1, 0],\n\t'2:5': [0, 1, 1, 0, 1],\n\t'2:6': [0, 1, 1, 0, 1, 0],\n\t'2:7': [0, 1, 1, 0, 1, 0, 0],\n\t'2:8': [0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:9': [0, 1, 1, 0, 1, 0, 0, 1, 0],\n\t'2:10': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0],\n\t'2:11': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0],\n\t'2:12': [0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1],\n\t'2:13': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0],\n\t'2:14': [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1],\n\t'2:15': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:16': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:17': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:18': [0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:19': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:20': [0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:21': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0],\n\t'2:22': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1],\n\t'2:23': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0],\n\t'2:24': [0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1],\n\t'2:25': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1],\n\t'2:26': [0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0],\n\t'3:3': [0, 1, 2],\n\t'3:4': [0, 1, 2, 2],\n\t'3:5': [0, 1, 2, 2, 1],\n\t'3:6': [0, 1, 2, 2, 1, 0],\n\t'3:7': [0, 1, 2, 2, 1, 0, 2],\n\t'3:8': [0, 1, 2, 1, 2, 0, 2, 0],\n\t'3:9': [0, 1, 2, 1, 2, 0, 2, 0, 1],\n\t'3:10': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0],\n\t'3:11': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1],\n\t'3:12': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2],\n\t'3:13': [0, 1, 2, 2, 1, 0, 2, 1, 0, 0, 1, 2, 1],\n\t'3:14': [0, 1, 2, 2, 1, 0, 2, 1, 0, 1, 0, 2, 0, 2],\n\t'3:15': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 1, 0, 2],\n\t'3:16': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 1, 0, 1, 0, 2, 0],\n\t'3:17': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1],\n\t'3:18': [0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 0, 2, 1, 2, 0, 0, 2, 1],\n\t'3:19': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0, 1, 2, 1],\n\t'3:20': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1],\n\t'3:21': [0, 1, 2, 2, 1, 0, 1, 0, 2, 2, 0, 1, 2, 1, 0, 0, 2, 1, 1, 0, 2],\n\t'3:22': [0, 1, 2, 2, 0, 1, 1, 2, 0, 1, 2, 0, 0, 2, 1, 2, 1, 0, 0, 1, 2, 1],\n\t'3:23': [0, 1, 2, 2, 1, 0, 0, 1, 2, 2, 1, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 2],\n\t'3:24': [0, 1, 2, 2, 0, 1, 1, 2, 0, 2, 0, 1, 1, 2, 0, 1, 0, 2, 0, 1, 2, 2, 0, 1],\n\t'3:25': [0, 1, 2, 1, 2, 0, 2, 0, 1, 2, 0, 1, 0, 1, 2, 1, 2, 0, 1, 2, 0, 2, 0, 1, 0],\n\t'3:26': [0, 1, 2, 1, 2, 0, 2, 1, 0, 2, 0, 1, 0, 1, 2, 0, 2, 1, 1, 2, 0, 2, 0, 1, 1, 0],\n\t'3:27': [0, 1, 2, 2, 0, 1, 2, 1, 0, 1, 2, 0, 0, 1, 2, 1, 0, 2, 2, 0, 1, 1, 2, 0, 0, 2, 1],\n\t'4:4': [0, 1, 2, 3],\n\t'4:5': [0, 1, 2, 3, 3],\n\t'4:6': [0, 1, 2, 3, 3, 2],\n\t'4:7': [0, 1, 2, 3, 3, 2, 1],\n\t'4:8': [0, 1, 2, 3, 3, 2, 1, 0],\n\t'4:9': [0, 1, 2, 3, 3, 2, 1, 0, 3],\n\t'4:10': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3],\n\t'4:11': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0],\n\t'4:12': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1],\n\t'4:13': [0, 1, 2, 3, 3, 1, 2, 0, 2, 3, 0, 1, 1],\n\t'4:14': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1],\n\t'4:15': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2],\n\t'4:16': [0, 1, 2, 3, 3, 2, 1, 0, 3, 2, 1, 0, 0, 1, 2, 3],\n\t'4:17': [0, 1, 2, 3, 3, 2, 1, 0, 3, 1, 2, 0, 2, 0, 1, 3, 0],\n\t'4:18': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1],\n\t'4:19': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2],\n\t'4:20': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3],\n\t'4:21': [0, 1, 2, 3, 3, 2, 0, 1, 1, 3, 2, 0, 2, 3, 1, 0, 0, 1, 2, 3, 3],\n\t'4:22': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 0, 1, 3, 1, 2, 3, 0, 0, 3],\n\t'4:23': [0, 1, 2, 3, 3, 2, 0, 1, 2, 3, 1, 0, 1, 3, 0, 2, 1, 0, 3, 2, 2, 0, 3],\n\t'4:24': [0, 1, 2, 3, 2, 3, 1, 0, 3, 0, 1, 2, 1, 2, 3, 0, 3, 2, 0, 1, 0, 1, 2, 3],\n\t'4:25': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 2, 1, 3, 0, 1, 3, 2, 3],\n\t'4:26': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3, 1, 3, 1],\n\t'4:27': [0, 1, 2, 3, 3, 1, 2, 0, 3, 2, 0, 1, 2, 1, 3, 0, 0, 1, 2, 3, 0, 2, 3,... (truncated)
 
 ---
 
@@ -3677,12 +3671,12 @@ For an arbitrary odd $N$, there are analogous three-permutation constructions.
 This gives us a broader range of partial-pack drafting lengths:
 
 | Players | Admissible exact linear-fair lengths |
-|---:|---|
-| 3 | 6, 9, 12, 15, 18, … |
-| 4 | 8, 16, 24, 32, … |
-| 5 | 10, 15, 20, 25, 30, … |
-| 6 | 12, 24, 36, 48, … |
-| 7 | 14, 21, 28, 35, 42, … |
+| ------: | ------------------------------------ |
+|       3 | 6, 9, 12, 15, 18, …                  |
+|       4 | 8, 16, 24, 32, …                     |
+|       5 | 10, 15, 20, 25, 30, …                |
+|       6 | 12, 24, 36, 48, …                    |
+|       7 | 14, 21, 28, 35, 42, …                |
 
 For odd player counts, every multiple of $N$ starting at $2N$ can achieve exact linear fairness.
 
@@ -3767,19 +3761,19 @@ $
 For example:
 
 | Players | Base-N TM | Cyclic reflected pairs | Finite-field construction |
-|---:|---:|---:|---:|
-| 4 | 64 | 32 | 32 |
-| 8 | 512 | 128 | 64 |
-| 9 | 729 | 162 | 81 |
-| 16 | 4,096 | 512 | 128 |
-| 27 | 19,683 | 1,458 | 729 |
-| 32 | 32,768 | 2,048 | 512 |
+| ------: | --------: | ---------------------: | ------------------------: |
+|       4 |        64 |                     32 |                        32 |
+|       8 |       512 |                    128 |                        64 |
+|       9 |       729 |                    162 |                        81 |
+|      16 |     4,096 |                    512 |                       128 |
+|      27 |    19,683 |                  1,458 |                       729 |
+|      32 |    32,768 |                  2,048 |                       512 |
 
 This is my adaptation of the algebraic principles from the literature, rather than a construction I have verified appears verbatim in the paper.
 
 ## 3. Optimal-assignment trend-free designs
 
-Another particularly relevant paper is Lin and Stufken (1999), [On Finding Trend-Free Block Designs](https://doi.org/10.1016/S0378-3758(98)00206-7).
+Another particularly relevant paper is Lin and Stufken (1999), [On Finding Trend-Free Block Designs](<https://doi.org/10.1016/S0378-3758(98)00206-7>).
 
 Their algorithm rearranges treatments within existing blocks without changing which treatments occur in those blocks. They explicitly establish a connection to optimal assignment problems and discuss extensions to higher-degree trends. <Cite ref="turn460345search3"/>
 
@@ -3806,11 +3800,11 @@ They specifically investigate complete-block designs under linear and quadratic 
 
 There is an important difference in objectives, however:
 
-| Experimental design | Our draft optimiser |
-|---|---|
+| Experimental design                    | Our draft optimiser             |
+| -------------------------------------- | ------------------------------- |
 | Minimise statistical estimation losses | Minimise player value disparity |
-| A- or D-optimality | Lexicographic minimax |
-| Variance-based criteria | Maximum minus minimum |
+| A- or D-optimality                     | Lexicographic minimax           |
+| Variance-based criteria                | Maximum minus minimum           |
 
 Consequently, a statistically optimal experimental design need not be MIP-optimal under our fairness objective.
 
@@ -3818,7 +3812,7 @@ Nevertheless, the constructions could provide very strong candidate schedules.
 
 ## 5. A particularly important distinction
 
-Most of the complete-block literature considers trends *within* experimental blocks.
+Most of the complete-block literature considers trends _within_ experimental blocks.
 
 Our quadratic valuation depends on the absolute pick position across all blocks.
 
@@ -3833,6 +3827,7 @@ Quadratic fairness requires balancing
 $
 \sum_b t_{i,b}^2
 =
+
 N^2\sum_b b^2
 +2N\sum_b bp_b(i)
 +\sum_b p_b(i)^2.
@@ -3850,13 +3845,13 @@ This is why the factorial run-order literature, which explicitly considers trend
 
 ## 6. Which constructions I would pursue
 
-| Construction | Arbitrary N | Finite-horizon | Potential |
-|---|---|---|---|
-| Odd-player three-block design | Odd N | Yes | High for linear fairness |
-| Generalised finite-field foldover | Prime powers | Complete cycles | High for analytical guarantees |
-| Iterative optimal assignment | Yes | Yes | Very high for practical draft sizes |
-| Nearly trend-free block designs | Depends | Yes | High |
-| Walsh multidimensional TM | Powers of two | Complete cycles | High for analytical guarantees |
+| Construction                      | Arbitrary N   | Finite-horizon  | Potential                           |
+| --------------------------------- | ------------- | --------------- | ----------------------------------- |
+| Odd-player three-block design     | Odd N         | Yes             | High for linear fairness            |
+| Generalised finite-field foldover | Prime powers  | Complete cycles | High for analytical guarantees      |
+| Iterative optimal assignment      | Yes           | Yes             | Very high for practical draft sizes |
+| Nearly trend-free block designs   | Depends       | Yes             | High                                |
+| Walsh multidimensional TM         | Powers of two | Complete cycles | High for analytical guarantees      |
 
 **The Lin-Stufken assignment approach is probably the most promising practical improvement to `ygo-draft`, whereas the Bailey-Cheng-Kipnis algebraic approach is the most promising theoretical extension of Thue-Morse.**
 
@@ -3963,13 +3958,13 @@ And this depends on the covariance structure of card qualities within packs.
 
 ## 3. When does pack circulation actually matter?
 
-| Pack quality model | Does circulation matter? |
-|---|---|
-| All packs have identical realised values | No |
-| Identically distributed packs, expected value only | No |
-| Independent values at every pick position | No, under the additive model |
-| Some packs are systematically stronger | Yes |
-| Some packs have steeper quality declines | Yes |
+| Pack quality model                                    | Does circulation matter?                       |
+| ----------------------------------------------------- | ---------------------------------------------- |
+| All packs have identical realised values              | No                                             |
+| Identically distributed packs, expected value only    | No                                             |
+| Independent values at every pick position             | No, under the additive model                   |
+| Some packs are systematically stronger                | Yes                                            |
+| Some packs have steeper quality declines              | Yes                                            |
 | Deck-building synergies and heterogeneous preferences | Potentially, but not captured by our optimiser |
 
 The critical issue is **correlation between pick values within the same pack**.
@@ -4266,11 +4261,11 @@ Here are the results for moderate synergy, $\lambda=0.5$.
 
 For four suits and four players:
 
-| Metric | Cyclic | Reflection | TM / MIP |
-|---|---:|---:|---:|
-| Mean utility | **500.37** | 486.48 | 489.00 |
-| Utility disparity | 108.01 | **101.00** | 101.56 |
-| Dominant suit concentration | **67%** | 64% | 65% |
+| Metric                      |     Cyclic | Reflection | TM / MIP |
+| --------------------------- | ---------: | ---------: | -------: |
+| Mean utility                | **500.37** |     486.48 |   489.00 |
+| Utility disparity           |     108.01 | **101.00** |   101.56 |
+| Dominant suit concentration |    **67%** |        64% |      65% |
 
 Cyclic circulation appears to encourage specialisation more strongly, increasing aggregate synergy at the cost of greater inequality.
 
@@ -4294,13 +4289,13 @@ $
 
 where $g$ is a configurable synergy function.
 
-| Synergy function | Behaviour |
-|---|---|
-| $g(n)=0$ | Independent card values |
-| $g(n)=\binom n2$ | Increasing returns to specialisation |
-| $g(n)=\min(n,L)^2$ | Increasing returns with saturation |
-| $g(n)=\mathbf1_{n\geq L}$ | Archetype completion threshold |
-| $g(n)=\lfloor n/L\rfloor$ | Set collection |
+| Synergy function          | Behaviour                            |
+| ------------------------- | ------------------------------------ |
+| $g(n)=0$                  | Independent card values              |
+| $g(n)=\binom n2$          | Increasing returns to specialisation |
+| $g(n)=\min(n,L)^2$        | Increasing returns with saturation   |
+| $g(n)=\mathbf1_{n\geq L}$ | Archetype completion threshold       |
+| $g(n)=\lfloor n/L\rfloor$ | Set collection                       |
 
 This would let us investigate whether the optimal circulation schedule depends on the type of complementarity, rather than merely its strength.
 
@@ -4357,27 +4352,27 @@ Consider four players and fifteen-card packs, using the three circulation schedu
 
 {@body const methods=[{name:"Conventional cyclic",o:Array.from({length:15},(_,t)=>t%4)},{name:"Reflected Latin square",o:[0,1,2,3,3,2,1,0,0,1,2,3,3,2,1]},{name:"Thue–Morse / MIP",o:[0,1,2,3,3,2,1,0,3,2,1,0,0,1,2]}]}
 <box gap={4}>
-  {#each methods as m}
-    **{m.name}**
-    <box gap={1} maxWidth="320px">
-      <row gap={2}>
-        <box flex={1}/>
-        {#each [0,1,2,3] as j}
-          <box flex={1}><text textAlign="center" weight="medium">{String.fromCharCode(65+j)}</text></box>
-        {/each}
-      </row>
-      {#each [0,1,2,3] as i}
-        <row gap={2} align="center">
-          <box flex={1}><text textAlign="center" weight="medium">{String.fromCharCode(65+i)}</text></box>
-          {#each [0,1,2,3] as j}
-            <box flex={1} aspectRatio="1:1" radius="sm" background={`rgba(37,99,235,${m.o.slice(1).filter((v,t)=>(m.o[t]-v+4)%4===(j-i+4)%4).length/14*.85+.035})`} align="center" justify="center">
-              <text weight="medium" color={m.o.slice(1).filter((v,t)=>(m.o[t]-v+4)%4===(j-i+4)%4).length>8?"#ffffff":"default"}>{m.o.slice(1).filter((v,t)=>(m.o[t]-v+4)%4===(j-i+4)%4).length}</text>
-            </box>
-          {/each}
-        </row>
-      {/each}
-    </box>
-  {/each}
+{#each methods as m}
+**{m.name}**
+<box gap={1} maxWidth="320px">
+<row gap={2}>
+<box flex={1}/>
+{#each [0,1,2,3] as j}
+<box flex={1}><text textAlign="center" weight="medium">{String.fromCharCode(65+j)}</text></box>
+{/each}
+</row>
+{#each [0,1,2,3] as i}
+<row gap={2} align="center">
+<box flex={1}><text textAlign="center" weight="medium">{String.fromCharCode(65+i)}</text></box>
+{#each [0,1,2,3] as j}
+<box flex={1} aspectRatio="1:1" radius="sm" background={`rgba(37,99,235,${m.o.slice(1).filter((v,t)=>(m.o[t]-v+4)%4===(j-i+4)%4).length/14*.85+.035})`} align="center" justify="center">
+<text weight="medium" color={m.o.slice(1).filter((v,t)=>(m.o[t]-v+4)%4===(j-i+4)%4).length>8?"#ffffff":"default"}>{m.o.slice(1).filter((v,t)=>(m.o[t]-v+4)%4===(j-i+4)%4).length}</text>
+</box>
+{/each}
+</row>
+{/each}
+</box>
+{/each}
   <caption>Rows identify the preceding player; columns identify the following player. Diagonal entries represent consecutive picks from the same pack by the same player.</caption>
 </box>
 
@@ -4394,6 +4389,7 @@ I would therefore define a family of precedence matrices:
 $
 A_{ij}^{(\ell)}
 =
+
 \sum_b\sum_{t=\ell}^{M-1}
 \mathbf1\{a_{b,t-\ell}=i,\ a_{b,t}=j\}.
 $
@@ -4463,11 +4459,11 @@ It does not automatically guarantee quadratic fairness, but it combines two of o
 
 I would now consider four distinct objectives:
 
-| Objective | Purpose |
-|---|---|
-| Count balance | Equal access to packs |
-| Precedence balance | Equal exposure to competing players |
-| Linear moment balance | Protection against pack-quality differences |
+| Objective                | Purpose                                       |
+| ------------------------ | --------------------------------------------- |
+| Count balance            | Equal access to packs                         |
+| Precedence balance       | Equal exposure to competing players           |
+| Linear moment balance    | Protection against pack-quality differences   |
 | Quadratic moment balance | Protection against nonlinear quality declines |
 
 The ordering of these objectives is an empirical question.

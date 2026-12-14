@@ -31,21 +31,21 @@ No recommendations.
 
 ## What each variant tests
 
-| Variant | Question |
-|---|---|
-| A. baseline, four cubes | Reference deltas; `taggedFraction` / `sEff` for E3. |
-| B. `BALANCED_PACKS=1`, goat + edison | Is the delta pack-level value heterogeneity rather than order? |
-| C. `SYNERGY_FN=quad` / `threshold`, goat + edison | Does the synergy functional form move the delta (h3)? |
-| D. `SEED_BASE=1`, goat | Seed stability (h2). |
+| Variant                                           | Question                                                       |
+| ------------------------------------------------- | -------------------------------------------------------------- |
+| A. baseline, four cubes                           | Reference deltas; `taggedFraction` / `sEff` for E3.            |
+| B. `BALANCED_PACKS=1`, goat + edison              | Is the delta pack-level value heterogeneity rather than order? |
+| C. `SYNERGY_FN=quad` / `threshold`, goat + edison | Does the synergy functional form move the delta (h3)?          |
+| D. `SEED_BASE=1`, goat                            | Seed stability (h2).                                           |
 
 ## Cube metadata (from the `.meta.json` headers)
 
-| cube | cards | tagged | taggedFraction | sEff = groups | deals |
-|---|---|---|---|---|---|
-| goat-cube | 600 | 134 | 0.2233 | 48 | 2000 |
-| edison-cube | 645 | 322 | 0.4992 | 58 | 2000 |
-| demigamers-gx-cube | 1204 | 517 | 0.4294 | 84 | 2000 |
-| generic-cube-magnum-opus | 3060 | 916 | 0.2993 | 284 | 2000 |
+| cube                     | cards | tagged | taggedFraction | sEff = groups | deals |
+| ------------------------ | ----- | ------ | -------------- | ------------- | ----- |
+| goat-cube                | 600   | 134    | 0.2233         | 48            | 2000  |
+| edison-cube              | 645   | 322    | 0.4992         | 58            | 2000  |
+| demigamers-gx-cube       | 1204  | 517    | 0.4294         | 84            | 2000  |
+| generic-cube-magnum-opus | 3060  | 916    | 0.2993         | 284           | 2000  |
 
 Goat (600 rows, qty 1) and demigamers-gx and generic have no duplicate card ids;
 edison has 361 ids, qty up to 7.
@@ -55,42 +55,42 @@ edison has 361 ids, qty up to 7.
 ### A.1 goat-cube
 
 | cube | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
-|---|---|---|---|---|---|---|---|---|---|---|
-| goat | 0 | 0 | 21.8305 | 21.7068 | 0.1236 [0.1121, 0.1319] | 0.5532 | 0.7993 | 3.3575 | 3.3205 | 0.1260 |
-| goat | 0 | 1 | 21.8305 | 21.7068 | 0.1236 [0.1121, 0.1319] | 0.5532 | 0.7993 | 3.3575 | 3.3205 | 0.1260 |
-| goat | 1 | 0 | 22.3166 | 22.1864 | 0.1302 [0.1151, 0.1414] | 0.7562 | 0.9577 | 8.1525 | 7.7125 | 0.1316 |
-| goat | 1 | 1 | 22.3166 | 22.1889 | 0.1277 [0.1134, 0.1388] | 0.7562 | 0.9570 | 8.1525 | 7.7470 | 0.1294 |
+| ---- | -------- | ---- | ---------------- | -------------- | -------------------------- | --------------- | ------------- | ----------------- | --------------- | ------------------ |
+| goat | 0        | 0    | 21.8305          | 21.7068        | 0.1236 [0.1121, 0.1319]    | 0.5532          | 0.7993        | 3.3575            | 3.3205          | 0.1260             |
+| goat | 0        | 1    | 21.8305          | 21.7068        | 0.1236 [0.1121, 0.1319]    | 0.5532          | 0.7993        | 3.3575            | 3.3205          | 0.1260             |
+| goat | 1        | 0    | 22.3166          | 22.1864        | 0.1302 [0.1151, 0.1414]    | 0.7562          | 0.9577        | 8.1525            | 7.7125          | 0.1316             |
+| goat | 1        | 1    | 22.3166          | 22.1889        | 0.1277 [0.1134, 0.1388]    | 0.7562          | 0.9570        | 8.1525            | 7.7470          | 0.1294             |
 
 ### A.2 edison-cube
 
-| cube | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
-|---|---|---|---|---|---|---|---|---|---|---|
-| edison | 0 | 0 | 21.4660 | 21.3517 | 0.1142 [0.1033, 0.1239] | 0.5494 | 0.7770 | 12.1640 | 12.2590 | 0.1088 |
-| edison | 0 | 1 | 21.4660 | 21.3517 | 0.1142 [0.1033, 0.1239] | 0.5494 | 0.7770 | 12.1640 | 12.2590 | 0.1088 |
-| edison | 1 | 0 | 22.7841 | 22.6675 | 0.1166 [0.1025, 0.1313] | 0.8893 | 1.0493 | 21.0220 | 20.4545 | 0.1139 |
-| edison | 1 | 1 | 22.7841 | 22.6696 | 0.1145 [0.0995, 0.1302] | 0.8893 | 1.0515 | 21.0220 | 20.5335 | 0.1124 |
+| cube   | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
+| ------ | -------- | ---- | ---------------- | -------------- | -------------------------- | --------------- | ------------- | ----------------- | --------------- | ------------------ |
+| edison | 0        | 0    | 21.4660          | 21.3517        | 0.1142 [0.1033, 0.1239]    | 0.5494          | 0.7770        | 12.1640           | 12.2590         | 0.1088             |
+| edison | 0        | 1    | 21.4660          | 21.3517        | 0.1142 [0.1033, 0.1239]    | 0.5494          | 0.7770        | 12.1640           | 12.2590         | 0.1088             |
+| edison | 1        | 0    | 22.7841          | 22.6675        | 0.1166 [0.1025, 0.1313]    | 0.8893          | 1.0493        | 21.0220           | 20.4545         | 0.1139             |
+| edison | 1        | 1    | 22.7841          | 22.6696        | 0.1145 [0.0995, 0.1302]    | 0.8893          | 1.0515        | 21.0220           | 20.5335         | 0.1124             |
 
 ### A.3 demigamers-gx-cube
 
-| cube | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
-|---|---|---|---|---|---|---|---|---|---|---|
-| demigamers-gx | 0 | 0 | 21.8818 | 21.7743 | 0.1075 [0.0959, 0.1186] | 0.5487 | 0.7705 | 9.7545 | 9.7505 | 0.0954 |
-| demigamers-gx | 0 | 1 | 21.8818 | 21.7743 | 0.1075 [0.0959, 0.1186] | 0.5487 | 0.7705 | 9.7545 | 9.7505 | 0.0954 |
-| demigamers-gx | 1 | 0 | 22.9661 | 22.8447 | 0.1214 [0.1073, 0.1356] | 0.8511 | 1.0190 | 17.7685 | 17.0885 | 0.1178 |
-| demigamers-gx | 1 | 1 | 22.9661 | 22.8461 | 0.1200 [0.1062, 0.1327] | 0.8511 | 1.0238 | 17.7685 | 17.1720 | 0.1132 |
+| cube          | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
+| ------------- | -------- | ---- | ---------------- | -------------- | -------------------------- | --------------- | ------------- | ----------------- | --------------- | ------------------ |
+| demigamers-gx | 0        | 0    | 21.8818          | 21.7743        | 0.1075 [0.0959, 0.1186]    | 0.5487          | 0.7705        | 9.7545            | 9.7505          | 0.0954             |
+| demigamers-gx | 0        | 1    | 21.8818          | 21.7743        | 0.1075 [0.0959, 0.1186]    | 0.5487          | 0.7705        | 9.7545            | 9.7505          | 0.0954             |
+| demigamers-gx | 1        | 0    | 22.9661          | 22.8447        | 0.1214 [0.1073, 0.1356]    | 0.8511          | 1.0190        | 17.7685           | 17.0885         | 0.1178             |
+| demigamers-gx | 1        | 1    | 22.9661          | 22.8461        | 0.1200 [0.1062, 0.1327]    | 0.8511          | 1.0238        | 17.7685           | 17.1720         | 0.1132             |
 
 ### A.4 generic-cube-magnum-opus
 
-| cube | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
-|---|---|---|---|---|---|---|---|---|---|---|
-| generic-mo | 0 | 0 | 21.6973 | 21.5743 | 0.1229 [0.1118, 0.1316] | 0.5370 | 0.7842 | 1.6325 | 1.6850 | 0.1207 |
-| generic-mo | 0 | 1 | 21.6973 | 21.5743 | 0.1229 [0.1118, 0.1316] | 0.5370 | 0.7842 | 1.6325 | 1.6850 | 0.1207 |
-| generic-mo | 1 | 0 | 21.9889 | 21.8616 | 0.1272 [0.1143, 0.1368] | 0.6625 | 0.8723 | 5.0615 | 4.7350 | 0.1260 |
-| generic-mo | 1 | 1 | 21.9889 | 21.8637 | 0.1252 [0.1123, 0.1348] | 0.6625 | 0.8714 | 5.0615 | 4.7655 | 0.1235 |
+| cube       | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
+| ---------- | -------- | ---- | ---------------- | -------------- | -------------------------- | --------------- | ------------- | ----------------- | --------------- | ------------------ |
+| generic-mo | 0        | 0    | 21.6973          | 21.5743        | 0.1229 [0.1118, 0.1316]    | 0.5370          | 0.7842        | 1.6325            | 1.6850          | 0.1207             |
+| generic-mo | 0        | 1    | 21.6973          | 21.5743        | 0.1229 [0.1118, 0.1316]    | 0.5370          | 0.7842        | 1.6325            | 1.6850          | 0.1207             |
+| generic-mo | 1        | 0    | 21.9889          | 21.8616        | 0.1272 [0.1143, 0.1368]    | 0.6625          | 0.8723        | 5.0615            | 4.7350          | 0.1260             |
+| generic-mo | 1        | 1    | 21.9889          | 21.8637        | 0.1252 [0.1123, 0.1348]    | 0.6625          | 0.8714        | 5.0615            | 4.7655          | 0.1235             |
 
 Observation: the delta is 0.107–0.130 at strength 0 and 0.115–0.130 at strength 1
 in all four cubes, i.e. flat in archetype density (sEff 48 → 284, pairs 1.6 → 12)
-and in synergy strength. At strength 0 in edison, `exact` completes *more* pairs
+and in synergy strength. At strength 0 in edison, `exact` completes _more_ pairs
 (12.259 vs 12.164) and still has the lower weak seat.
 
 ## B. `BALANCED_PACKS=1` (goat, edison)
@@ -98,20 +98,20 @@ and in synergy strength. At strength 0 in edison, `exact` completes *more* pairs
 ### B.1 goat-cube
 
 | cube | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
-|---|---|---|---|---|---|---|---|---|---|---|
-| goat | 0 | 0 | 23.5333 | 23.5333 | 0.0000 [0.0000, 0.0000] | 0.0000 | 0.0000 | 3.3760 | 3.3580 | 0.0000 |
-| goat | 0 | 1 | 23.5333 | 23.5333 | 0.0000 [0.0000, 0.0000] | 0.0000 | 0.0000 | 3.3760 | 3.3580 | 0.0000 |
-| goat | 1 | 0 | 23.9261 | 23.8710 | 0.0551 [0.0483, 0.0623] | 0.4689 | 0.5127 | 8.5965 | 8.0370 | 0.0619 |
-| goat | 1 | 1 | 23.9261 | 23.8734 | 0.0527 [0.0459, 0.0601] | 0.4689 | 0.5126 | 8.5965 | 8.0875 | 0.0597 |
+| ---- | -------- | ---- | ---------------- | -------------- | -------------------------- | --------------- | ------------- | ----------------- | --------------- | ------------------ |
+| goat | 0        | 0    | 23.5333          | 23.5333        | 0.0000 [0.0000, 0.0000]    | 0.0000          | 0.0000        | 3.3760            | 3.3580          | 0.0000             |
+| goat | 0        | 1    | 23.5333          | 23.5333        | 0.0000 [0.0000, 0.0000]    | 0.0000          | 0.0000        | 3.3760            | 3.3580          | 0.0000             |
+| goat | 1        | 0    | 23.9261          | 23.8710        | 0.0551 [0.0483, 0.0623]    | 0.4689          | 0.5127        | 8.5965            | 8.0370          | 0.0619             |
+| goat | 1        | 1    | 23.9261          | 23.8734        | 0.0527 [0.0459, 0.0601]    | 0.4689          | 0.5126        | 8.5965            | 8.0875          | 0.0597             |
 
 ### B.2 edison-cube
 
-| cube | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
-|---|---|---|---|---|---|---|---|---|---|---|
-| edison | 0 | 0 | 23.5333 | 23.5333 | 0.0000 [0.0000, 0.0000] | 0.0000 | 0.0000 | 12.4750 | 12.4960 | 0.0000 |
-| edison | 0 | 1 | 23.5333 | 23.5333 | 0.0000 [0.0000, 0.0000] | 0.0000 | 0.0000 | 12.4750 | 12.4960 | 0.0000 |
-| edison | 1 | 0 | 24.7014 | 24.6242 | 0.0772 [0.0671, 0.0888] | 0.6812 | 0.7436 | 21.2415 | 20.4640 | 0.0780 |
-| edison | 1 | 1 | 24.7014 | 24.6241 | 0.0773 [0.0668, 0.0891] | 0.6812 | 0.7478 | 21.2415 | 20.5400 | 0.0762 |
+| cube   | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
+| ------ | -------- | ---- | ---------------- | -------------- | -------------------------- | --------------- | ------------- | ----------------- | --------------- | ------------------ |
+| edison | 0        | 0    | 23.5333          | 23.5333        | 0.0000 [0.0000, 0.0000]    | 0.0000          | 0.0000        | 12.4750           | 12.4960         | 0.0000             |
+| edison | 0        | 1    | 23.5333          | 23.5333        | 0.0000 [0.0000, 0.0000]    | 0.0000          | 0.0000        | 12.4750           | 12.4960         | 0.0000             |
+| edison | 1        | 0    | 24.7014          | 24.6242        | 0.0772 [0.0671, 0.0888]    | 0.6812          | 0.7436        | 21.2415           | 20.4640         | 0.0780             |
+| edison | 1        | 1    | 24.7014          | 24.6241        | 0.0773 [0.0668, 0.0891]    | 0.6812          | 0.7478        | 21.2415           | 20.5400         | 0.0762             |
 
 Not just default-vs-exact: at strength 0 **all 12 rows** (6 schedules × 2
 lookaheads) of both balanced runs have `meanGap = 0.0000` and
@@ -126,38 +126,38 @@ deal-paired.
 ### C.1 goat-cube, quad
 
 | cube | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
-|---|---|---|---|---|---|---|---|---|---|---|
-| goat | 0 | 0 | 21.8305 | 21.7068 | 0.1236 [0.1121, 0.1319] | 0.5532 | 0.7993 | 3.3575 | 3.3205 | 0.1260 |
-| goat | 0 | 1 | 21.8305 | 21.7068 | 0.1236 [0.1121, 0.1319] | 0.5532 | 0.7993 | 3.3575 | 3.3205 | 0.1260 |
-| goat | 1 | 0 | 22.5916 | 22.4598 | 0.1318 [0.1136, 0.1453] | 1.3357 | 1.4294 | 7.5425 | 7.1945 | 0.1244 |
-| goat | 1 | 1 | 22.5916 | 22.4663 | 0.1253 [0.1068, 0.1385] | 1.3357 | 1.4349 | 7.5425 | 7.2275 | 0.1169 |
+| ---- | -------- | ---- | ---------------- | -------------- | -------------------------- | --------------- | ------------- | ----------------- | --------------- | ------------------ |
+| goat | 0        | 0    | 21.8305          | 21.7068        | 0.1236 [0.1121, 0.1319]    | 0.5532          | 0.7993        | 3.3575            | 3.3205          | 0.1260             |
+| goat | 0        | 1    | 21.8305          | 21.7068        | 0.1236 [0.1121, 0.1319]    | 0.5532          | 0.7993        | 3.3575            | 3.3205          | 0.1260             |
+| goat | 1        | 0    | 22.5916          | 22.4598        | 0.1318 [0.1136, 0.1453]    | 1.3357          | 1.4294        | 7.5425            | 7.1945          | 0.1244             |
+| goat | 1        | 1    | 22.5916          | 22.4663        | 0.1253 [0.1068, 0.1385]    | 1.3357          | 1.4349        | 7.5425            | 7.2275          | 0.1169             |
 
 ### C.2 edison-cube, quad
 
-| cube | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
-|---|---|---|---|---|---|---|---|---|---|---|
-| edison | 0 | 0 | 21.4660 | 21.3517 | 0.1142 [0.1033, 0.1239] | 0.5494 | 0.7770 | 12.1640 | 12.2590 | 0.1088 |
-| edison | 0 | 1 | 21.4660 | 21.3517 | 0.1142 [0.1033, 0.1239] | 0.5494 | 0.7770 | 12.1640 | 12.2590 | 0.1088 |
-| edison | 1 | 0 | 25.7744 | 25.5258 | 0.2486 [0.2037, 0.2939] | 5.0514 | 4.8182 | 14.3735 | 14.2235 | 0.2813 |
-| edison | 1 | 1 | 25.7744 | 25.5702 | 0.2042 [0.1563, 0.2505] | 5.0514 | 4.8567 | 14.3735 | 14.2125 | 0.2241 |
+| cube   | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
+| ------ | -------- | ---- | ---------------- | -------------- | -------------------------- | --------------- | ------------- | ----------------- | --------------- | ------------------ |
+| edison | 0        | 0    | 21.4660          | 21.3517        | 0.1142 [0.1033, 0.1239]    | 0.5494          | 0.7770        | 12.1640           | 12.2590         | 0.1088             |
+| edison | 0        | 1    | 21.4660          | 21.3517        | 0.1142 [0.1033, 0.1239]    | 0.5494          | 0.7770        | 12.1640           | 12.2590         | 0.1088             |
+| edison | 1        | 0    | 25.7744          | 25.5258        | 0.2486 [0.2037, 0.2939]    | 5.0514          | 4.8182        | 14.3735           | 14.2235         | 0.2813             |
+| edison | 1        | 1    | 25.7744          | 25.5702        | 0.2042 [0.1563, 0.2505]    | 5.0514          | 4.8567        | 14.3735           | 14.2125         | 0.2241             |
 
 ### C.3 goat-cube, threshold
 
 | cube | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
-|---|---|---|---|---|---|---|---|---|---|---|
-| goat | 0 | 0 | 21.8305 | 21.7068 | 0.1236 [0.1121, 0.1319] | 0.5532 | 0.7993 | 3.3575 | 3.3205 | 0.1260 |
-| goat | 0 | 1 | 21.8305 | 21.7068 | 0.1236 [0.1121, 0.1319] | 0.5532 | 0.7993 | 3.3575 | 3.3205 | 0.1260 |
-| goat | 1 | 0 | 22.3166 | 22.1864 | 0.1302 [0.1151, 0.1414] | 0.7562 | 0.9577 | 8.1525 | 7.7125 | 0.1316 |
-| goat | 1 | 1 | 22.3166 | 22.1889 | 0.1277 [0.1134, 0.1388] | 0.7562 | 0.9570 | 8.1525 | 7.7470 | 0.1294 |
+| ---- | -------- | ---- | ---------------- | -------------- | -------------------------- | --------------- | ------------- | ----------------- | --------------- | ------------------ |
+| goat | 0        | 0    | 21.8305          | 21.7068        | 0.1236 [0.1121, 0.1319]    | 0.5532          | 0.7993        | 3.3575            | 3.3205          | 0.1260             |
+| goat | 0        | 1    | 21.8305          | 21.7068        | 0.1236 [0.1121, 0.1319]    | 0.5532          | 0.7993        | 3.3575            | 3.3205          | 0.1260             |
+| goat | 1        | 0    | 22.3166          | 22.1864        | 0.1302 [0.1151, 0.1414]    | 0.7562          | 0.9577        | 8.1525            | 7.7125          | 0.1316             |
+| goat | 1        | 1    | 22.3166          | 22.1889        | 0.1277 [0.1134, 0.1388]    | 0.7562          | 0.9570        | 8.1525            | 7.7470          | 0.1294             |
 
 ### C.4 edison-cube, threshold
 
-| cube | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
-|---|---|---|---|---|---|---|---|---|---|---|
-| edison | 0 | 0 | 21.4660 | 21.3517 | 0.1142 [0.1033, 0.1239] | 0.5494 | 0.7770 | 12.1640 | 12.2590 | 0.1088 |
-| edison | 0 | 1 | 21.4660 | 21.3517 | 0.1142 [0.1033, 0.1239] | 0.5494 | 0.7770 | 12.1640 | 12.2590 | 0.1088 |
-| edison | 1 | 0 | 23.1375 | 23.0090 | 0.1285 [0.1108, 0.1459] | 1.0122 | 1.1492 | 20.5680 | 19.9595 | 0.1318 |
-| edison | 1 | 1 | 23.1375 | 23.0271 | 0.1104 [0.0912, 0.1281] | 1.0122 | 1.1535 | 20.5680 | 20.0215 | 0.1155 |
+| cube   | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
+| ------ | -------- | ---- | ---------------- | -------------- | -------------------------- | --------------- | ------------- | ----------------- | --------------- | ------------------ |
+| edison | 0        | 0    | 21.4660          | 21.3517        | 0.1142 [0.1033, 0.1239]    | 0.5494          | 0.7770        | 12.1640           | 12.2590         | 0.1088             |
+| edison | 0        | 1    | 21.4660          | 21.3517        | 0.1142 [0.1033, 0.1239]    | 0.5494          | 0.7770        | 12.1640           | 12.2590         | 0.1088             |
+| edison | 1        | 0    | 23.1375          | 23.0090        | 0.1285 [0.1108, 0.1459]    | 1.0122          | 1.1492        | 20.5680           | 19.9595         | 0.1318             |
+| edison | 1        | 1    | 23.1375          | 23.0271        | 0.1104 [0.0912, 0.1281]    | 1.0122          | 1.1535        | 20.5680           | 20.0215         | 0.1155             |
 
 Goat's threshold rows are bit-identical to its pair rows: the two functions differ
 only when a seat can hold two copies of the same card id, impossible in a cube with
@@ -167,11 +167,11 @@ strength-0 row is identical to A.
 ## D. `SEED_BASE=1` (goat)
 
 | cube | strength | look | default meanWeak | exact meanWeak | pairedWeakVsExact [95% CI] | default meanGap | exact meanGap | default meanPairs | exact meanPairs | splitHalfWeakDelta |
-|---|---|---|---|---|---|---|---|---|---|---|
-| goat | 0 | 0 | 21.8162 | 21.6883 | 0.1279 [0.1189, 0.1369] | 0.5459 | 0.8036 | 3.2880 | 3.2640 | 0.1290 |
-| goat | 0 | 1 | 21.8162 | 21.6883 | 0.1279 [0.1189, 0.1369] | 0.5459 | 0.8036 | 3.2880 | 3.2640 | 0.1290 |
-| goat | 1 | 0 | 22.3046 | 22.1637 | 0.1408 [0.1309, 0.1532] | 0.7406 | 0.9518 | 8.1045 | 7.6405 | 0.1420 |
-| goat | 1 | 1 | 22.3046 | 22.1662 | 0.1384 [0.1286, 0.1501] | 0.7406 | 0.9511 | 8.1045 | 7.6795 | 0.1398 |
+| ---- | -------- | ---- | ---------------- | -------------- | -------------------------- | --------------- | ------------- | ----------------- | --------------- | ------------------ |
+| goat | 0        | 0    | 21.8162          | 21.6883        | 0.1279 [0.1189, 0.1369]    | 0.5459          | 0.8036        | 3.2880            | 3.2640          | 0.1290             |
+| goat | 0        | 1    | 21.8162          | 21.6883        | 0.1279 [0.1189, 0.1369]    | 0.5459          | 0.8036        | 3.2880            | 3.2640          | 0.1290             |
+| goat | 1        | 0    | 22.3046          | 22.1637        | 0.1408 [0.1309, 0.1532]    | 0.7406          | 0.9518        | 8.1045            | 7.6405          | 0.1420             |
+| goat | 1        | 1    | 22.3046          | 22.1662        | 0.1384 [0.1286, 0.1501]    | 0.7406          | 0.9511        | 8.1045            | 7.6795          | 0.1398             |
 
 ## Direct answers
 
@@ -203,6 +203,7 @@ delta is identical before and after the fix.
 **(c) Does it grow or shrink under quad/threshold synergy?** At **strength 0**,
 neither function changes anything (the bonus is multiplied by 0), so all
 strength-0 rows are identical to baseline. At **strength 1**:
+
 - goat, quad: 0.1302 → 0.1318 (look 0) and 0.1277 → 0.1253 (look 1) — CIs overlap,
   no material change.
 - goat, threshold: identical to pair (0.1302 / 0.1277) — duplicate ids are absent.
@@ -211,24 +212,24 @@ strength-0 rows are identical to baseline. At **strength 1**:
   changes the game itself: `meanTotal` 22.78 → 25.77, `meanGap` 0.889 → 5.051.
 - edison, threshold: 0.1166 → 0.1285 (look 0), 0.1145 → 0.1104 (look 1) — within
   noise of pair.
-So the strength-1 delta is not an artefact of the pairwise synergy form: it
-survives a threshold form and roughly doubles under a stacked/quadratic bonus on
-the one cube with duplicate ids. None of the three forms touches the strength-0
-delta.
+  So the strength-1 delta is not an artefact of the pairwise synergy form: it
+  survives a threshold form and roughly doubles under a stacked/quadratic bonus on
+  the one cube with duplicate ids. None of the three forms touches the strength-0
+  delta.
 
 ## Static diagnostics vs realized ranking
 
 Static diagnostics are cube- and deal-independent (they depend only on the offset
 sequence). Mean over the three rounds:
 
-| schedule | linear gap | squared gap | concave gap | top-1 gap | l2 | precedenceImbalance |
-|---|---|---|---|---|---|---|
-| default | 12.000 | 180.00 | 0.867 | 1.000 | 252.7 | 9.33 |
-| exact | **1.000** | **17.67** | **0.694** | 1.000 | **2.0** | **4.67** |
-| exact-remapped | 1.000 | 17.67 | 0.694 | 1.000 | 2.0 | 5.33 |
-| reflected | 1.667 | 48.00 | 0.712 | 1.000 | 7.3 | 6.00 |
-| cyclic-reflected | 1.667 | 34.67 | 0.696 | 1.000 | 7.3 | 6.00 |
-| xor | 1.667 | 34.67 | 0.711 | 1.000 | 7.3 | 6.00 |
+| schedule         | linear gap | squared gap | concave gap | top-1 gap | l2      | precedenceImbalance |
+| ---------------- | ---------- | ----------- | ----------- | --------- | ------- | ------------------- |
+| default          | 12.000     | 180.00      | 0.867       | 1.000     | 252.7   | 9.33                |
+| exact            | **1.000**  | **17.67**   | **0.694**   | 1.000     | **2.0** | **4.67**            |
+| exact-remapped   | 1.000      | 17.67       | 0.694       | 1.000     | 2.0     | 5.33                |
+| reflected        | 1.667      | 48.00       | 0.712       | 1.000     | 7.3     | 6.00                |
+| cyclic-reflected | 1.667      | 34.67       | 0.696       | 1.000     | 7.3     | 6.00                |
+| xor              | 1.667      | 34.67       | 0.711       | 1.000     | 7.3     | 6.00                |
 
 - linear `K−t`: prefers `exact` / `exact-remapped` (gap 1 vs default's 12).
 - squared: prefers `exact`.

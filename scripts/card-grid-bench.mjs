@@ -137,7 +137,7 @@ function imageSize(bytes) {
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	if (view.getUint32(0) === 0x89504e47)
 		return { width: view.getUint32(16), height: view.getUint32(20) };
-	for (let i = 2; i < bytes.length - 9; ) {
+	for (let i = 2; i < bytes.length - 9;) {
 		if (view.getUint8(i) !== 0xff) {
 			i++;
 			continue;

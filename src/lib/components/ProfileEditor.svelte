@@ -260,9 +260,9 @@
 						Pick a card, then pan and zoom to frame it. Only the crop is saved.
 					</span>
 					<div class="gap-gutter-xs flex">
-						<Button size="sm" variant="secondary" icon="search" onclick={startPicking}
-							>Choose card</Button
-						>
+						<Button size="sm" variant="secondary" icon="search" onclick={startPicking}>
+							Choose card
+						</Button>
 						{#if (storedCardId || removePfp) && !removePfp}
 							<Button
 								size="sm"
@@ -270,8 +270,10 @@
 								onclick={() => {
 									removePfp = true;
 									picking = false;
-								}}>Remove</Button
+								}}
 							>
+								Remove
+							</Button>
 						{/if}
 					</div>
 				</div>
@@ -353,9 +355,9 @@
 			</Field>
 
 			<div class="flex justify-end">
-				<Button variant="primary" loading={saving} onclick={save} data-testid="profile-save"
-					>Save</Button
-				>
+				<Button variant="primary" loading={saving} onclick={save} data-testid="profile-save">
+					Save
+				</Button>
 			</div>
 		</div>
 	</Panel>

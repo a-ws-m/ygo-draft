@@ -275,9 +275,9 @@
 			<div
 				class="gap-gutter-md px-page-margin py-gutter-sm max-w-site mx-auto flex flex-wrap items-center justify-between"
 			>
-				<span class="font-brand-mono text-mono-sm text-on-surface tabular-nums"
-					>Draft ID: {draftId}</span
-				>
+				<span class="font-brand-mono text-mono-sm text-on-surface tabular-nums">
+					Draft ID: {draftId}
+				</span>
 				<div class="gap-gutter-lg flex items-center">
 					<div class="text-center">
 						<div class="font-body text-label-sm text-on-surface-variant">Pack</div>

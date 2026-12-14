@@ -400,9 +400,9 @@
 			>
 				{displayName}
 			</p>
-			<span hidden data-testid="draft-ready"
-				>{draftStore.store.draftReady ? 'ready' : 'waiting'}</span
-			>
+			<span hidden data-testid="draft-ready">
+				{draftStore.store.draftReady ? 'ready' : 'waiting'}
+			</span>
 			<p class="font-body text-body-lg text-on-surface-variant mb-section">
 				Waiting for draft to start…
 			</p>
@@ -509,8 +509,9 @@
 						Start now with {draftStore.store.rosterUsers.length}/{draftStore.store.numberOfPlayers} players
 					</Button>
 				{:else}
-					<Alert variant="warning" class="w-full text-left">Waiting for more players to join…</Alert
-					>
+					<Alert variant="warning" class="w-full text-left">
+						Waiting for more players to join…
+					</Alert>
 				{/if}
 			</div>
 		</div>
@@ -574,9 +575,9 @@
 						<span class="font-body text-body-md font-medium">Your turn — pick a card</span>
 					{:else}
 						<Icon name="clock" size="18" />
-						<span class="font-body text-body-md font-medium"
-							>Waiting for {waitingPlayers.join(', ')}…</span
-						>
+						<span class="font-body text-body-md font-medium">
+							Waiting for {waitingPlayers.join(', ')}…
+						</span>
 					{/if}
 				</div>
 			{:else}

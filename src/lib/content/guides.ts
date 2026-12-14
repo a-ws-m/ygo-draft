@@ -9,9 +9,7 @@
 export const ORIGIN = 'https://ygo.moriarty-media.uk';
 
 export type GuideBlock =
-	| { kind: 'h2'; text: string }
-	| { kind: 'p'; text: string }
-	| { kind: 'ol'; items: string[] };
+	{ kind: 'h2'; text: string } | { kind: 'p'; text: string } | { kind: 'ol'; items: string[] };
 
 export interface Guide {
 	slug: string;

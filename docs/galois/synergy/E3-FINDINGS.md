@@ -14,24 +14,24 @@ Ranges are in the metric's own units; only within-row comparisons are meaningful
 
 ## Order vs collation spread
 
-| cube | metric | order range | collation range | larger lever |
-|---|---|---:|---:|---|
-| goat-cube | meanWeak | 0.1400 | 0.0783 | order (1.8×) |
-| goat-cube | meanGap | 0.2149 | 0.0559 | order (3.8×) |
-| goat-cube | meanPairs | 0.5163 | 1.3998 | collation (2.7×) |
-| goat-cube | meanSplitUncompleted | 0.3571 | 1.0529 | collation (2.9×) |
-| edison-cube | meanWeak | 0.1423 | 0.3541 | collation (2.5×) |
-| edison-cube | meanGap | 0.1939 | 0.0603 | order (3.2×) |
-| edison-cube | meanPairs | 0.7072 | 5.1760 | collation (7.3×) |
-| edison-cube | meanSplitUncompleted | 0.4952 | 3.8334 | collation (7.7×) |
-| demigamers-gx-cube | meanWeak | 0.1445 | 0.0870 | order (1.7×) |
-| demigamers-gx-cube | meanGap | 0.1856 | 0.0616 | order (3.0×) |
-| demigamers-gx-cube | meanPairs | 0.7700 | 1.6286 | collation (2.1×) |
-| demigamers-gx-cube | meanSplitUncompleted | 0.4760 | 1.4934 | collation (3.1×) |
-| generic-cube-magnum-opus | meanWeak | 0.1345 | 0.0588 | order (2.3×) |
-| generic-cube-magnum-opus | meanGap | 0.2144 | 0.0269 | order (8.0×) |
-| generic-cube-magnum-opus | meanPairs | 0.4120 | 0.9066 | collation (2.2×) |
-| generic-cube-magnum-opus | meanSplitUncompleted | 0.2913 | 0.8711 | collation (3.0×) |
+| cube                     | metric               | order range | collation range | larger lever     |
+| ------------------------ | -------------------- | ----------: | --------------: | ---------------- |
+| goat-cube                | meanWeak             |      0.1400 |          0.0783 | order (1.8×)     |
+| goat-cube                | meanGap              |      0.2149 |          0.0559 | order (3.8×)     |
+| goat-cube                | meanPairs            |      0.5163 |          1.3998 | collation (2.7×) |
+| goat-cube                | meanSplitUncompleted |      0.3571 |          1.0529 | collation (2.9×) |
+| edison-cube              | meanWeak             |      0.1423 |          0.3541 | collation (2.5×) |
+| edison-cube              | meanGap              |      0.1939 |          0.0603 | order (3.2×)     |
+| edison-cube              | meanPairs            |      0.7072 |          5.1760 | collation (7.3×) |
+| edison-cube              | meanSplitUncompleted |      0.4952 |          3.8334 | collation (7.7×) |
+| demigamers-gx-cube       | meanWeak             |      0.1445 |          0.0870 | order (1.7×)     |
+| demigamers-gx-cube       | meanGap              |      0.1856 |          0.0616 | order (3.0×)     |
+| demigamers-gx-cube       | meanPairs            |      0.7700 |          1.6286 | collation (2.1×) |
+| demigamers-gx-cube       | meanSplitUncompleted |      0.4760 |          1.4934 | collation (3.1×) |
+| generic-cube-magnum-opus | meanWeak             |      0.1345 |          0.0588 | order (2.3×)     |
+| generic-cube-magnum-opus | meanGap              |      0.2144 |          0.0269 | order (8.0×)     |
+| generic-cube-magnum-opus | meanPairs            |      0.4120 |          0.9066 | collation (2.2×) |
+| generic-cube-magnum-opus | meanSplitUncompleted |      0.2913 |          0.8711 | collation (3.0×) |
 
 **The two levers target different metrics.** For worst-seat value (`meanWeak`) and
 seat spread (`meanGap`), the order effect is comparable to or larger than the
@@ -46,12 +46,12 @@ implementation.
 
 ## default-vs-exact delta vs cube covariates
 
-| cube | taggedFraction | sEff | delta s0 | delta s1 |
-|---|---:|---:|---:|---:|
-| goat-cube | 0.223 | 48 | 0.1236 | 0.1302 |
-| edison-cube | 0.499 | 58 | 0.1142 | 0.1166 |
-| demigamers-gx-cube | 0.429 | 84 | 0.1075 | 0.1214 |
-| generic-cube-magnum-opus | 0.299 | 284 | 0.1229 | 0.1272 |
+| cube                     | taggedFraction | sEff | delta s0 | delta s1 |
+| ------------------------ | -------------: | ---: | -------: | -------: |
+| goat-cube                |          0.223 |   48 |   0.1236 |   0.1302 |
+| edison-cube              |          0.499 |   58 |   0.1142 |   0.1166 |
+| demigamers-gx-cube       |          0.429 |   84 |   0.1075 |   0.1214 |
+| generic-cube-magnum-opus |          0.299 |  284 |   0.1229 |   0.1272 |
 
 The delta is flat (0.1075–0.1302) while `taggedFraction` ranges 0.22–0.50 and
 `sEff` ranges 48–284, with no monotone relation. This is consistent with E1: the

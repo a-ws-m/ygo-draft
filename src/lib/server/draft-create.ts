@@ -5,8 +5,7 @@ import type { CreateDraftRequest } from '#lib/api/types.ts';
 import { rochesterPlan } from '#lib/utils/rochester.ts';
 
 export type CreateDraftResult =
-	| { ok: true; id: string }
-	| { ok: false; status: number; error: string };
+	{ ok: true; id: string } | { ok: false; status: number; error: string };
 
 // Server-side policing that replaced the dropped DB triggers/CHECKs (D1 has no RLS).
 const MAX_DRAFTS_PER_DAY = 100; // was `check_user_draft_limit`

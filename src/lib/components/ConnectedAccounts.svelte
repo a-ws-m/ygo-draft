@@ -178,9 +178,9 @@
 							data-testid={`connected-${p.id}`}
 							class="rounded-base border-outline-variant bg-surface-lowest gap-gutter-sm p-gutter-sm flex items-center border"
 						>
-							<span class="text-on-surface shrink-0" aria-hidden="true"
-								><Icon name={p.icon} size="1.25em" /></span
-							>
+							<span class="text-on-surface shrink-0" aria-hidden="true">
+								<Icon name={p.icon} size="1.25em" />
+							</span>
 							<span class="text-label-lg text-on-surface flex-1">{p.label}</span>
 							{#if p.account}
 								<Badge variant="success" size="sm">Connected</Badge>

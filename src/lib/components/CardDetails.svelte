@@ -105,9 +105,9 @@
 						<span class="text-on-surface-variant" title={isMonsterCard ? 'Type' : 'Card Type'}>
 							<Icon name="tag" size="16" />
 						</span>
-						<Badge variant="neutral" size="sm"
-							>{isMonsterCard ? card.type : formatSpellTrapRace()}</Badge
-						>
+						<Badge variant="neutral" size="sm">
+							{isMonsterCard ? card.type : formatSpellTrapRace()}
+						</Badge>
 					</div>
 
 					{#if card.apiData.archetype}

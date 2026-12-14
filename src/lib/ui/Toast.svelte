@@ -58,9 +58,9 @@
 	]}
 	{...rest}
 >
-	<span class="mt-0.5 shrink-0" aria-hidden="true"
-		><Icon name={icon ?? icons[variant]} size="1.25em" /></span
-	>
+	<span class="mt-0.5 shrink-0" aria-hidden="true">
+		<Icon name={icon ?? icons[variant]} size="1.25em" />
+	</span>
 	<div class="gap-gutter-xs flex min-w-0 flex-1 flex-col">
 		{#if title}<p class="text-label-lg font-semibold">{title}</p>{/if}
 		<div class="text-body-md">{@render children?.()}</div>

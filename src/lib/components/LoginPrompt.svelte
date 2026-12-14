@@ -357,15 +357,19 @@
 								href="https://www.cloudflare.com/privacypolicy/"
 								class={link}
 								target="_blank"
-								rel="noopener noreferrer">Privacy Policy</a
+								rel="noopener noreferrer"
 							>
+								Privacy Policy
+							</a>
 							and
 							<a
 								href="https://www.cloudflare.com/website-terms/"
 								class={link}
 								target="_blank"
-								rel="noopener noreferrer">Terms of Service</a
+								rel="noopener noreferrer"
 							>
+								Terms of Service
+							</a>
 							apply.
 						</span>
 					</p>

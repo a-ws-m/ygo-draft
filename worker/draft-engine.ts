@@ -73,8 +73,10 @@ export interface WireCard {
 }
 
 /** The broadcast state: identical to `DraftState` but every card is a `WireCard`. */
-export interface WireState
-	extends Omit<DraftState, 'deck' | 'piles' | 'rounds' | 'grid' | 'draftedDecks'> {
+export interface WireState extends Omit<
+	DraftState,
+	'deck' | 'piles' | 'rounds' | 'grid' | 'draftedDecks'
+> {
 	deck: WireCard[];
 	piles: WireCard[][];
 	rounds: WireCard[][][];

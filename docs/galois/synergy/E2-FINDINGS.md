@@ -33,13 +33,13 @@ leaves a card unheld.
 
 ## Schedules (offsets per pick)
 
-| schedule | round 0 | round 1 | round 2 |
-|---|---|---|---|
-| default | `t%4` | `(4-(t%4))%4` | `t%4` |
-| reflected | `t%4` flipped every 4 ticks | same | same |
-| exact | `fairOffsets(4,15,14)` | `fairOffsets(4,15,13)` | `fairOffsets(4,15,13)` |
-| cyclic | `t%4` | `t%4` | `t%4` |
-| double-dip | `(t//2)%4` | `(t//2)%4` | `(t//2)%4` |
+| schedule   | round 0                     | round 1                | round 2                |
+| ---------- | --------------------------- | ---------------------- | ---------------------- |
+| default    | `t%4`                       | `(4-(t%4))%4`          | `t%4`                  |
+| reflected  | `t%4` flipped every 4 ticks | same                   | same                   |
+| exact      | `fairOffsets(4,15,14)`      | `fairOffsets(4,15,13)` | `fairOffsets(4,15,13)` |
+| cyclic     | `t%4`                       | `t%4`                  | `t%4`                  |
+| double-dip | `(t//2)%4`                  | `(t//2)%4`             | `(t//2)%4`             |
 
 The `exact` arrays are hardcoded from the shipped table and verified with
 
@@ -55,11 +55,11 @@ the script's `EXACT` constants.
 16110 unordered slot pairs: 168 `same_pack_adjacent`, 1092 `same_pack_far`, 4050
 `same_round_diff_pack`, 10800 `diff_round`. Per schedule and `k`:
 
-| k | seat subsets | cases/all | adjacent | far | same round, diff pack | diff round |
-|---|---|---|---|---|---|---|
-| 1 | 4 singletons | 64440 | 672 | 4368 | 16200 | 43200 |
-| 2 | 6 pairs | 96660 | 1008 | 6552 | 24300 | 64800 |
-| 4 | 1 (all seats) | 16110 | 168 | 1092 | 4050 | 10800 |
+| k   | seat subsets  | cases/all | adjacent | far  | same round, diff pack | diff round |
+| --- | ------------- | --------- | -------- | ---- | --------------------- | ---------- |
+| 1   | 4 singletons  | 64440     | 672      | 4368 | 16200                 | 43200      |
+| 2   | 6 pairs       | 96660     | 1008     | 6552 | 24300                 | 64800      |
+| 4   | 1 (all seats) | 16110     | 168      | 1092 | 4050                  | 10800      |
 
 Per schedule that is 177210 trials; five schedules = 886050 trials. `k=1` and
 `k=2` rates are averaged over their seat subsets, so seat identity is not
@@ -89,12 +89,12 @@ confounded with placement.
 
 ### `k = 1` (one interested seat)
 
-| kind | default | reflected | exact | cyclic | double-dip |
-|---|---|---|---|---|---|
-| same pack (adjacent = far) | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| same round, diff pack | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| diff round | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| all | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+| kind                       | default | reflected | exact  | cyclic | double-dip |
+| -------------------------- | ------- | --------- | ------ | ------ | ---------- |
+| same pack (adjacent = far) | 1.0000  | 1.0000    | 1.0000 | 1.0000 | 1.0000     |
+| same round, diff pack      | 1.0000  | 1.0000    | 1.0000 | 1.0000 | 1.0000     |
+| diff round                 | 1.0000  | 1.0000    | 1.0000 | 1.0000 | 1.0000     |
+| all                        | 1.0000  | 1.0000    | 1.0000 | 1.0000 | 1.0000     |
 
 Five-way tie: a lone interested seat is handed all four packs in every round, so
 it collects both cards in every placement under every schedule. `k=1` has no
@@ -102,13 +102,13 @@ discriminating power on completion, splitting or waste in this model.
 
 ### `k = 2` (two interested seats, averaged over the 6 pairs)
 
-| kind | default | reflected | exact | cyclic | double-dip |
-|---|---|---|---|---|---|
-| same pack, adjacent | 0.0000 | 0.0000 | 0.0000 | 0.0000 | **1.0000** |
-| same pack, far | 0.0000 | 0.0000 | 0.0000 | 0.0000 | **1.0000** |
-| same round, diff pack | 0.4444 | 0.4444 | 0.4444 | 0.4444 | 0.4444 |
-| diff round | 0.4722 | 0.5833 | 0.5833 | 0.5833 | 0.5833 |
-| all | 0.4283 | 0.5028 | 0.5028 | 0.5028 | **0.5810** |
+| kind                  | default | reflected | exact  | cyclic | double-dip |
+| --------------------- | ------- | --------- | ------ | ------ | ---------- |
+| same pack, adjacent   | 0.0000  | 0.0000    | 0.0000 | 0.0000 | **1.0000** |
+| same pack, far        | 0.0000  | 0.0000    | 0.0000 | 0.0000 | **1.0000** |
+| same round, diff pack | 0.4444  | 0.4444    | 0.4444 | 0.4444 | 0.4444     |
+| diff round            | 0.4722  | 0.5833    | 0.5833 | 0.5833 | 0.5833     |
+| all                   | 0.4283  | 0.5028    | 0.5028 | 0.5028 | **0.5810** |
 
 Completion ranking: `double-dip` first on `all` and on same-pack; on
 `same_round_diff_pack` all five tie; on `diff_round` everything except `default`
@@ -118,13 +118,13 @@ at 0.
 
 ### `k = 4` (all seats interested)
 
-| kind | default | reflected | exact | cyclic | double-dip |
-|---|---|---|---|---|---|
-| same pack, adjacent | 0.0000 | 0.0000 | 0.0000 | 0.0000 | **1.0000** |
-| same pack, far | 0.0000 | 0.0000 | 0.0000 | 0.0000 | **1.0000** |
-| same round, diff pack | 0.0000 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
-| diff round | 0.2500 | 0.2500 | 0.2500 | 0.2500 | 0.2500 |
-| all | 0.1676 | 0.1676 | 0.1676 | 0.1676 | **0.2458** |
+| kind                  | default | reflected | exact  | cyclic | double-dip |
+| --------------------- | ------- | --------- | ------ | ------ | ---------- |
+| same pack, adjacent   | 0.0000  | 0.0000    | 0.0000 | 0.0000 | **1.0000** |
+| same pack, far        | 0.0000  | 0.0000    | 0.0000 | 0.0000 | **1.0000** |
+| same round, diff pack | 0.0000  | 0.0000    | 0.0000 | 0.0000 | 0.0000     |
+| diff round            | 0.2500  | 0.2500    | 0.2500 | 0.2500 | 0.2500     |
+| all                   | 0.1676  | 0.1676    | 0.1676 | 0.1676 | **0.2458** |
 
 Again `double-dip` first on `all` and same-pack, four-way tie elsewhere; split
 complements are `all`: 0.8324 vs 0.7542. Waste is 0 everywhere.
@@ -144,8 +144,8 @@ complements are `all`: 0.8324 vs 0.7542. Waste is 0 everywhere.
   bit-identical to both in every cell of the CSV — completion, split, waste and
   `min_completion_mean` — for all three `k` and all four kinds. It is not distinct
   from them on these metrics at this shape and depth.
-- **vs `double-dip`.** `double-dip` dominates the metrics, but it is a *stress test,
-  not a candidate*: offsets `0,0,1,1,2,2,3,3,…` make the first four ticks give the
+- **vs `double-dip`.** `double-dip` dominates the metrics, but it is a _stress test,
+  not a candidate_: offsets `0,0,1,1,2,2,3,3,…` make the first four ticks give the
   same pack to the same seat twice, so the aligned 4-pick block is not Latin and
   the schedule violates the shipped fairness constraint. It is never lower in any
   cell, adds `+1.0000` to same-pack completion at `k=2` and `k=4`, and adds

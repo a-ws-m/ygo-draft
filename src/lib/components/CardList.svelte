@@ -437,8 +437,9 @@
 			{#if selectMultiple > 0}
 				<div class="gap-gutter-sm flex items-center">
 					<p class="font-body text-title-md text-on-surface">
-						Picked: <span class="font-bold text-[var(--primary)]">{selectedCardIndices.length}</span
-						>
+						Picked: <span class="font-bold text-[var(--primary)]">
+							{selectedCardIndices.length}
+						</span>
 						of {selectMultiple}
 					</p>
 					<!-- Clear selections button - only show when at least one card is selected -->
@@ -826,9 +827,9 @@
 				</div>
 			</div>
 			<p class="mb-gutter-md font-body text-body-md">
-				Are you sure you want to select <span class="text-on-surface font-semibold"
-					>{selectedCard?.name}</span
-				>?
+				Are you sure you want to select <span class="text-on-surface font-semibold">
+					{selectedCard?.name}
+				</span>?
 			</p>
 			{#snippet footer()}
 				<Button variant="ghost" onclick={cancelCardSelection}>Cancel</Button>

@@ -41,13 +41,9 @@
 		{#if sent}<Icon name="check-circle" size="1em" class="ml-0.5 inline align-[-0.125em]" />{/if}
 		{#if failed}<Icon name="alert-circle" size="1em" class="ml-0.5 inline align-[-0.125em]" />{/if}
 	</button>
-	<span class="sr-only" aria-live="polite"
-		>{sent
-			? 'Verification email sent.'
-			: failed
-				? 'Could not send the verification email.'
-				: ''}</span
-	>
+	<span class="sr-only" aria-live="polite">
+		{sent ? 'Verification email sent.' : failed ? 'Could not send the verification email.' : ''}
+	</span>
 {:else}
 	{@render children()}
 {/if}
