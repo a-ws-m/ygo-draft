@@ -63,6 +63,8 @@ python3 docs/galois/highs/rochester-exact-table-highs.py > /tmp/table.ts
 The new generator runs with `uv` and does not need HiGHS:
 
 ```bash
-uv run --with ortools --with tqdm python scripts/rochester-cpsat-table.py \
-    --out rochester-exact-table.ts --compare docs/galois/highs/rochester-exact-table-highs.ts
+uv run --with ortools==9.15.6755 --with tqdm python scripts/rochester-cpsat-table.py \
+    --out src/lib/utils/rochester-exact-table.ts \
+    --compare docs/galois/highs/rochester-exact-table-highs.ts \
+    --hint docs/galois/highs/rochester-exact-table-highs.ts --workers 4
 ```

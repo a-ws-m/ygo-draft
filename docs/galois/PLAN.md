@@ -28,7 +28,9 @@ Fair order remains opt-in. Master already uses the locally generated exact table
 
 ```bash
 uv run --with ortools==9.15.6755 --with tqdm python scripts/rochester-cpsat-table.py \
-    --out rochester-exact-table.ts --compare old.ts --hint old.ts --workers 4
+    --out src/lib/utils/rochester-exact-table.ts \
+    --compare docs/galois/highs/rochester-exact-table-highs.ts \
+    --hint docs/galois/highs/rochester-exact-table-highs.ts --workers 4
 ```
 
 The model is a direct offset assignment: every aligned block is a permutation,
