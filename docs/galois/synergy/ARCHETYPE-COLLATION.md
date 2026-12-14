@@ -1,159 +1,230 @@
-# Archetype collation prototype
+# Archetype collation prototype (revision 2)
 
-Two candidate algorithms for the opt-in archetype-aware pool collation, run over
-the four existing cubes plus the new `dino-rabbit` cube. **This report is the
-no-hard-cap run** (`cap = floor(P/4)`); the 8% HERO figure is a diagnostic, not an
-algorithm constraint.
+Two collation algorithms for the opt-in archetype-aware pool, run over the four
+existing cubes plus the new `dino-rabbit` cube. The objective is **support and
+cube fidelity**, not flat representation: any featured archetype gets enough
+copies and distinct cards to support a player who commits early, and above that
+floor the pool follows the cube author's own archetype shares. Dominant
+archetypes are allowed to be large; there is no 8% cap.
 
-Eligibility is `cards_a >= 2` distinct cards; budget/quotas use expanded copies.
-Option 1 is weighted subset + tilted quota + small-full + spill/fill. Option 2 is
-concave-utility greedy knapsack + fill. Levels: Light `f=.50, m=3, sigma=.4`;
-Standard `f=.65, m=4, sigma=.6`; Heavy `f=.80, m=6, sigma=.9`.
+Eligibility is `cards_a >= 2` distinct cards; budgets and quotas use expanded
+copies. `None`/missing and size-1 archetypes are filler. A featured archetype
+receives at least `min(s_a, m)` copies and `min(cards_a, 3)` distinct cards;
+sampling is distinct-first. The commitment metric requires both
+`min(copies, 6)` cards and `min(cards_a, 3)` distinct cards.
+
+`K = floor(B / (m * K_FACTOR))`, with `K_FACTOR=1` the coverage baseline
+(`K=B/m`) and `K_FACTOR=2` the depth default (`K=B/(2m)`). The top
+`floor(K/3)` archetypes by cube size are always featured (the core set); the
+remaining seats are weighted by jittered cube size. A capacity top-up adds
+further archetypes when the selected set cannot hold the budget. Above the
+support floors, shares are proportional to the featured cube sizes
+(`alpha=1`); there is no hard cap. Filler fills the remainder.
+
+Metrics: `support`/`distinct support` and `trap`/`distinct trap` are asserted
+construction guarantees; `TV` is total variation between pool and featured-cube
+shares; `top ratio` is the cube's top archetype's pool share divided by its
+featured-cube share; `commit` includes copies and distinct cards; `churn` is
+1 - mean Jaccard of featured sets; `dom rel` is the share of drafts featuring
+both of the two largest archetypes; `JS` is pairwise mixture distance.
 
 Run:
 
 ```bash
+# default depth (K_FACTOR=2)
 node scripts/archetype-collation.mjs <local D1 sqlite> 100
+LEVEL=light node scripts/archetype-collation.mjs <local D1 sqlite> 100
 LEVEL=heavy node scripts/archetype-collation.mjs <local D1 sqlite> 100
+
+# coverage baseline
+K_FACTOR=1 node scripts/archetype-collation.mjs <local D1 sqlite> 100
 ```
 
-## Standard
+## Coverage baseline — Standard (`K_FACTOR=1`)
 
-Level: f=0.65, m=4, sigma=0.6. `tagged` is the achieved tagged share; `K1`/`K2` are archetypes with >=1/>=2 cards; `small full` is the share of selected small (<=5 distinct) archetypes receiving all copies.
+Level: f=0.65, m=4, sigma=0.6, K_FACTOR=1. `support`/`trap` are asserted construction guarantees; `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
 
-| cube |   P | option | tagged |  K1 |  K2 | small full |  JS | max share | HERO mean | HERO cap |
-| ---- | --: | ------ | -----: | --: | --: | ---------: | --: | --------: | --------: | -------: |
+| cube |   P | option | tagged |   K | support | distinct support | trap | distinct trap |  TV | top ratio | commit | churn | dom rel |  JS |
+| ---- | --: | ------ | -----: | --: | ------: | ---------------: | ---: | ------------: | --: | --------: | -----: | ----: | ------: | --: |
 
-<!-- goat-cube: 31 eligible, 117 tagged copies, S=117, A_eff=23.9, alpha=0.479 -->
+<!-- goat-cube: 31 eligible, 117 tagged copies, A_eff=23.9 -->
 
-| goat-cube | 180 | option1 | 65.0% | 31.0 | 31.0 | 100.0% | 0.000 | 5.0% | - | - |
-| goat-cube | 180 | option2 | 65.0% | 31.0 | 31.0 | 100.0% | 0.000 | 5.0% | - | - |
-| goat-cube | 360 | option1 | 32.5% | 31.0 | 31.0 | 100.0% | 0.000 | 2.5% | - | - |
-| goat-cube | 360 | option2 | 32.5% | 31.0 | 31.0 | 100.0% | 0.000 | 2.5% | - | - |
+| goat-cube | 180 | option1 | 65.0% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
+| goat-cube | 180 | option2 | 65.0% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
+| goat-cube | 360 | option1 | 32.5% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
+| goat-cube | 360 | option2 | 32.5% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
 
-<!-- edison-cube: 27 eligible, 260 tagged copies, S=260, A_eff=19.2, alpha=0.474 -->
+<!-- edison-cube: 27 eligible, 260 tagged copies, A_eff=19.2 -->
 
-| edison-cube | 180 | option1 | 65.0% | 27.0 | 27.0 | 100.0% | 0.008 | 5.6% | 1.5% | 100.0% |
-| edison-cube | 180 | option2 | 65.0% | 27.0 | 27.0 | 44.1% | 0.024 | 4.0% | 2.5% | 100.0% |
-| edison-cube | 360 | option1 | 65.0% | 27.0 | 27.0 | 100.0% | 0.006 | 5.7% | 4.0% | 100.0% |
-| edison-cube | 360 | option2 | 65.0% | 27.0 | 27.0 | 99.8% | 0.005 | 5.5% | 4.2% | 100.0% |
+| edison-cube | 180 | option1 | 65.0% | 27.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.216 | 0.483 | 24.0% | 0.000 | 100.0% | 0.002 |
+| edison-cube | 180 | option2 | 65.0% | 27.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.216 | 0.495 | 23.1% | 0.000 | 100.0% | 0.002 |
+| edison-cube | 360 | option1 | 65.0% | 27.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.061 | 0.982 | 91.1% | 0.000 | 100.0% | 0.007 |
+| edison-cube | 360 | option2 | 65.0% | 27.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.059 | 0.965 | 90.2% | 0.000 | 100.0% | 0.007 |
 
-<!-- demigamers-gx-cube: 61 eligible, 494 tagged copies, S=494, A_eff=18.7, alpha=0.473 -->
+<!-- demigamers-gx-cube: 61 eligible, 494 tagged copies, A_eff=18.7 -->
 
-| demigamers-gx-cube | 180 | option1 | 65.0% | 29.0 | 29.0 | 100.0% | 0.463 | 6.2% | 5.4% | 90.0% |
-| demigamers-gx-cube | 180 | option2 | 65.0% | 61.0 | 43.6 | 28.1% | 0.050 | 2.0% | 1.0% | 100.0% |
-| demigamers-gx-cube | 360 | option1 | 65.0% | 58.0 | 58.0 | 100.0% | 0.055 | 3.9% | 3.8% | 100.0% |
-| demigamers-gx-cube | 360 | option2 | 65.0% | 61.0 | 61.0 | 90.4% | 0.018 | 2.2% | 1.3% | 100.0% |
+| demigamers-gx-cube | 180 | option1 | 65.0% | 29.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.296 | 0.186 | 34.9% | 0.546 | 100.0% | 0.330 |
+| demigamers-gx-cube | 180 | option2 | 65.0% | 29.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.298 | 0.148 | 3.8% | 0.173 | 100.0% | 0.095 |
+| demigamers-gx-cube | 360 | option1 | 65.0% | 58.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.245 | 0.183 | 60.3% | 0.087 | 100.0% | 0.035 |
+| demigamers-gx-cube | 360 | option2 | 65.0% | 58.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.249 | 0.171 | 60.8% | 0.072 | 100.0% | 0.024 |
 
-<!-- dino-rabbit: 26 eligible, 345 tagged copies, S=345, A_eff=15.9, alpha=0.468 -->
+<!-- dino-rabbit: 26 eligible, 345 tagged copies, A_eff=15.9 -->
 
-| dino-rabbit | 180 | option1 | 65.0% | 26.0 | 26.0 | 100.0% | 0.011 | 5.0% | 2.3% | 100.0% |
-| dino-rabbit | 180 | option2 | 65.0% | 26.0 | 26.0 | 55.7% | 0.022 | 4.3% | 2.7% | 100.0% |
-| dino-rabbit | 360 | option1 | 65.0% | 26.0 | 26.0 | 100.0% | 0.014 | 6.1% | 4.8% | 100.0% |
-| dino-rabbit | 360 | option2 | 65.0% | 26.0 | 26.0 | 99.7% | 0.013 | 5.9% | 4.3% | 100.0% |
+| dino-rabbit | 180 | option1 | 65.0% | 26.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.258 | 0.439 | 53.8% | 0.000 | 100.0% | 0.002 |
+| dino-rabbit | 180 | option2 | 65.0% | 26.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.258 | 0.458 | 54.0% | 0.000 | 100.0% | 0.002 |
+| dino-rabbit | 360 | option1 | 65.0% | 26.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.095 | 0.900 | 68.0% | 0.000 | 100.0% | 0.014 |
+| dino-rabbit | 360 | option2 | 65.0% | 26.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.098 | 0.950 | 68.6% | 0.000 | 100.0% | 0.016 |
 
-<!-- generic-cube-magnum-opus: 167 eligible, 799 tagged copies, S=799, A_eff=102.9, alpha=0.495 -->
+<!-- generic-cube-magnum-opus: 167 eligible, 799 tagged copies, A_eff=102.9 -->
 
-| generic-cube-magnum-opus | 180 | option1 | 65.0% | 29.0 | 29.0 | 100.0% | 0.790 | 5.1% | 0.5% | 100.0% |
-| generic-cube-magnum-opus | 180 | option2 | 65.0% | 110.4 | 6.6 | 2.6% | 0.347 | 1.1% | 0.4% | 100.0% |
-| generic-cube-magnum-opus | 360 | option1 | 65.0% | 58.0 | 58.0 | 100.0% | 0.602 | 2.9% | 0.5% | 100.0% |
-| generic-cube-magnum-opus | 360 | option2 | 65.0% | 162.9 | 65.9 | 19.6% | 0.072 | 0.8% | 0.4% | 100.0% |
+| generic-cube-magnum-opus | 180 | option1 | 65.0% | 29.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.206 | 0.486 | 37.1% | 0.729 | 100.0% | 0.504 |
+| generic-cube-magnum-opus | 180 | option2 | 65.0% | 29.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.160 | 0.506 | 0.0% | 0.404 | 100.0% | 0.254 |
+| generic-cube-magnum-opus | 360 | option1 | 65.0% | 58.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.176 | 0.446 | 51.6% | 0.634 | 100.0% | 0.383 |
+| generic-cube-magnum-opus | 360 | option2 | 65.0% | 58.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.186 | 0.385 | 7.8% | 0.302 | 100.0% | 0.175 |
 
-## Light
+## Depth — Standard (`K_FACTOR=2`, default)
 
-Level: f=0.5, m=3, sigma=0.4. `tagged` is the achieved tagged share; `K1`/`K2` are archetypes with >=1/>=2 cards; `small full` is the share of selected small (<=5 distinct) archetypes receiving all copies.
+Level: f=0.65, m=4, sigma=0.6, K_FACTOR=2. `support`/`trap` are asserted construction guarantees; `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
 
-| cube |   P | option | tagged |  K1 |  K2 | small full |  JS | max share | HERO mean | HERO cap |
-| ---- | --: | ------ | -----: | --: | --: | ---------: | --: | --------: | --------: | -------: |
+| cube |   P | option | tagged |   K | support | distinct support | trap | distinct trap |  TV | top ratio | commit | churn | dom rel |  JS |
+| ---- | --: | ------ | -----: | --: | ------: | ---------------: | ---: | ------------: | --: | --------: | -----: | ----: | ------: | --: |
 
-<!-- goat-cube: 31 eligible, 117 tagged copies, S=117, A_eff=23.9, alpha=0.479 -->
+<!-- goat-cube: 31 eligible, 117 tagged copies, A_eff=23.9 -->
 
-| goat-cube | 180 | option1 | 50.0% | 30.0 | 30.0 | 100.0% | 0.035 | 2.8% | - | - |
-| goat-cube | 180 | option2 | 50.0% | 31.0 | 31.0 | 85.8% | 0.007 | 2.8% | - | - |
-| goat-cube | 360 | option1 | 32.5% | 31.0 | 31.0 | 100.0% | 0.000 | 2.5% | - | - |
-| goat-cube | 360 | option2 | 32.5% | 31.0 | 31.0 | 100.0% | 0.000 | 2.5% | - | - |
+| goat-cube | 180 | option1 | 65.0% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
+| goat-cube | 180 | option2 | 65.0% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
+| goat-cube | 360 | option1 | 32.5% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
+| goat-cube | 360 | option2 | 32.5% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
 
-<!-- edison-cube: 27 eligible, 260 tagged copies, S=260, A_eff=19.2, alpha=0.474 -->
+<!-- edison-cube: 27 eligible, 260 tagged copies, A_eff=19.2 -->
 
-| edison-cube | 180 | option1 | 61.1% | 27.0 | 27.0 | 100.0% | 0.000 | 5.6% | 1.1% | 100.0% |
-| edison-cube | 180 | option2 | 50.0% | 27.0 | 27.0 | 16.9% | 0.018 | 2.7% | 1.8% | 100.0% |
-| edison-cube | 360 | option1 | 50.0% | 27.0 | 27.0 | 100.0% | 0.007 | 3.4% | 2.5% | 100.0% |
-| edison-cube | 360 | option2 | 50.0% | 27.0 | 27.0 | 91.8% | 0.006 | 3.2% | 2.5% | 100.0% |
+| edison-cube | 180 | option1 | 65.0% | 14.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.098 | 1.003 | 68.0% | 0.528 | 100.0% | 0.254 |
+| edison-cube | 180 | option2 | 65.0% | 14.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.101 | 0.990 | 67.9% | 0.233 | 100.0% | 0.093 |
+| edison-cube | 360 | option1 | 65.0% | 27.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.061 | 0.982 | 91.1% | 0.000 | 100.0% | 0.007 |
+| edison-cube | 360 | option2 | 65.0% | 27.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.059 | 0.965 | 90.2% | 0.000 | 100.0% | 0.007 |
 
-<!-- demigamers-gx-cube: 61 eligible, 494 tagged copies, S=494, A_eff=18.7, alpha=0.473 -->
+<!-- demigamers-gx-cube: 61 eligible, 494 tagged copies, A_eff=18.7 -->
 
-| demigamers-gx-cube | 180 | option1 | 50.0% | 30.0 | 30.0 | 100.0% | 0.466 | 3.9% | 3.5% | 100.0% |
-| demigamers-gx-cube | 180 | option2 | 50.0% | 61.0 | 28.8 | 13.1% | 0.042 | 1.2% | 0.8% | 100.0% |
-| demigamers-gx-cube | 360 | option1 | 50.0% | 60.0 | 60.0 | 100.0% | 0.022 | 2.2% | 2.2% | 100.0% |
-| demigamers-gx-cube | 360 | option2 | 50.0% | 61.0 | 61.0 | 70.1% | 0.015 | 1.3% | 0.9% | 100.0% |
+| demigamers-gx-cube | 180 | option1 | 65.0% | 14.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.110 | 0.876 | 59.1% | 0.705 | 100.0% | 0.289 |
+| demigamers-gx-cube | 180 | option2 | 65.0% | 14.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.091 | 0.933 | 44.5% | 0.397 | 100.0% | 0.147 |
+| demigamers-gx-cube | 360 | option1 | 65.0% | 29.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.104 | 0.965 | 68.2% | 0.545 | 100.0% | 0.198 |
+| demigamers-gx-cube | 360 | option2 | 65.0% | 29.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.096 | 0.977 | 44.5% | 0.172 | 100.0% | 0.064 |
 
-<!-- dino-rabbit: 26 eligible, 345 tagged copies, S=345, A_eff=15.9, alpha=0.468 -->
+<!-- dino-rabbit: 26 eligible, 345 tagged copies, A_eff=15.9 -->
 
-| dino-rabbit | 180 | option1 | 58.3% | 26.0 | 26.0 | 100.0% | 0.000 | 5.0% | 1.1% | 100.0% |
-| dino-rabbit | 180 | option2 | 50.0% | 26.0 | 26.0 | 34.4% | 0.015 | 2.8% | 2.0% | 100.0% |
-| dino-rabbit | 360 | option1 | 50.0% | 26.0 | 26.0 | 100.0% | 0.007 | 3.6% | 3.1% | 100.0% |
-| dino-rabbit | 360 | option2 | 50.0% | 26.0 | 26.0 | 96.0% | 0.006 | 3.4% | 2.7% | 100.0% |
+| dino-rabbit | 180 | option1 | 65.0% | 14.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.107 | 0.914 | 71.5% | 0.452 | 100.0% | 0.196 |
+| dino-rabbit | 180 | option2 | 65.0% | 14.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.112 | 0.981 | 68.3% | 0.203 | 100.0% | 0.077 |
+| dino-rabbit | 360 | option1 | 65.0% | 26.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.095 | 0.900 | 68.0% | 0.000 | 100.0% | 0.014 |
+| dino-rabbit | 360 | option2 | 65.0% | 26.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.098 | 0.950 | 68.6% | 0.000 | 100.0% | 0.016 |
 
-<!-- generic-cube-magnum-opus: 167 eligible, 799 tagged copies, S=799, A_eff=102.9, alpha=0.495 -->
+<!-- generic-cube-magnum-opus: 167 eligible, 799 tagged copies, A_eff=102.9 -->
 
-| generic-cube-magnum-opus | 180 | option1 | 50.1% | 30.0 | 30.0 | 100.0% | 0.799 | 2.9% | 0.3% | 100.0% |
-| generic-cube-magnum-opus | 180 | option2 | 50.0% | 90.0 | 0.0 | 0.0% | 0.461 | 0.6% | 0.3% | 100.0% |
-| generic-cube-magnum-opus | 360 | option1 | 50.0% | 60.0 | 60.0 | 100.0% | 0.613 | 1.5% | 0.3% | 100.0% |
-| generic-cube-magnum-opus | 360 | option2 | 50.0% | 163.3 | 16.7 | 4.8% | 0.042 | 0.6% | 0.3% | 100.0% |
+| generic-cube-magnum-opus | 180 | option1 | 65.0% | 14.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.073 | 0.980 | 86.2% | 0.788 | 100.0% | 0.415 |
+| generic-cube-magnum-opus | 180 | option2 | 65.0% | 14.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.100 | 0.951 | 87.9% | 0.425 | 100.0% | 0.231 |
+| generic-cube-magnum-opus | 360 | option1 | 65.0% | 29.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.054 | 0.985 | 93.5% | 0.733 | 100.0% | 0.348 |
+| generic-cube-magnum-opus | 360 | option2 | 65.0% | 29.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.096 | 0.956 | 72.1% | 0.411 | 100.0% | 0.200 |
 
-## Heavy
+## Depth — Light (`K_FACTOR=2`)
 
-Level: f=0.8, m=6, sigma=0.9. `tagged` is the achieved tagged share; `K1`/`K2` are archetypes with >=1/>=2 cards; `small full` is the share of selected small (<=5 distinct) archetypes receiving all copies.
+Level: f=0.5, m=3, sigma=0.4, K_FACTOR=2. `support`/`trap` are asserted construction guarantees; `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
 
-| cube |   P | option | tagged |  K1 |  K2 | small full |  JS | max share | HERO mean | HERO cap |
-| ---- | --: | ------ | -----: | --: | --: | ---------: | --: | --------: | --------: | -------: |
+| cube |   P | option | tagged |   K | support | distinct support | trap | distinct trap |  TV | top ratio | commit | churn | dom rel |  JS |
+| ---- | --: | ------ | -----: | --: | ------: | ---------------: | ---: | ------------: | --: | --------: | -----: | ----: | ------: | --: |
 
-<!-- goat-cube: 31 eligible, 117 tagged copies, S=117, A_eff=23.9, alpha=0.479 -->
+<!-- goat-cube: 31 eligible, 117 tagged copies, A_eff=23.9 -->
 
-| goat-cube | 180 | option1 | 65.0% | 31.0 | 31.0 | 100.0% | 0.000 | 5.0% | - | - |
-| goat-cube | 180 | option2 | 65.0% | 31.0 | 31.0 | 100.0% | 0.000 | 5.0% | - | - |
-| goat-cube | 360 | option1 | 32.5% | 31.0 | 31.0 | 100.0% | 0.000 | 2.5% | - | - |
-| goat-cube | 360 | option2 | 32.5% | 31.0 | 31.0 | 100.0% | 0.000 | 2.5% | - | - |
+| goat-cube | 180 | option1 | 50.0% | 19.6 | 100.0% | 100.0% | 0.0% | 0.0% | 0.010 | 0.987 | 96.7% | 0.359 | 100.0% | 0.119 |
+| goat-cube | 180 | option2 | 44.9% | 15.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.214 | 100.0% | 0.069 |
+| goat-cube | 360 | option1 | 32.5% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
+| goat-cube | 360 | option2 | 32.5% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
 
-<!-- edison-cube: 27 eligible, 260 tagged copies, S=260, A_eff=19.2, alpha=0.474 -->
+<!-- edison-cube: 27 eligible, 260 tagged copies, A_eff=19.2 -->
 
-| edison-cube | 180 | option1 | 80.0% | 24.0 | 24.0 | 100.0% | 0.119 | 6.7% | 3.7% | 99.0% |
-| edison-cube | 180 | option2 | 80.0% | 27.0 | 27.0 | 65.8% | 0.036 | 6.2% | 3.5% | 100.0% |
-| edison-cube | 360 | option1 | 72.2% | 27.0 | 27.0 | 100.0% | 0.000 | 6.4% | 4.7% | 100.0% |
-| edison-cube | 360 | option2 | 72.2% | 27.0 | 27.0 | 100.0% | 0.000 | 6.4% | 4.7% | 100.0% |
+| edison-cube | 180 | option1 | 50.0% | 15.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.081 | 1.035 | 46.3% | 0.493 | 100.0% | 0.211 |
+| edison-cube | 180 | option2 | 50.0% | 15.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.076 | 1.025 | 46.4% | 0.178 | 100.0% | 0.061 |
+| edison-cube | 360 | option1 | 50.0% | 27.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.073 | 1.046 | 46.0% | 0.000 | 100.0% | 0.010 |
+| edison-cube | 360 | option2 | 50.0% | 27.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.073 | 1.007 | 45.3% | 0.000 | 100.0% | 0.010 |
 
-<!-- demigamers-gx-cube: 61 eligible, 494 tagged copies, S=494, A_eff=18.7, alpha=0.473 -->
+<!-- demigamers-gx-cube: 61 eligible, 494 tagged copies, A_eff=18.7 -->
 
-| demigamers-gx-cube | 180 | option1 | 80.0% | 24.0 | 24.0 | 100.0% | 0.532 | 10.6% | 8.1% | 40.0% |
-| demigamers-gx-cube | 180 | option2 | 80.0% | 60.8 | 47.8 | 44.1% | 0.072 | 3.1% | 1.3% | 100.0% |
-| demigamers-gx-cube | 360 | option1 | 80.0% | 48.0 | 48.0 | 100.0% | 0.163 | 6.9% | 6.6% | 76.0% |
-| demigamers-gx-cube | 360 | option2 | 80.0% | 61.0 | 61.0 | 96.1% | 0.025 | 3.4% | 2.0% | 100.0% |
+| demigamers-gx-cube | 180 | option1 | 50.0% | 15.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.104 | 0.865 | 41.4% | 0.675 | 100.0% | 0.272 |
+| demigamers-gx-cube | 180 | option2 | 50.0% | 15.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.066 | 0.973 | 27.5% | 0.315 | 100.0% | 0.104 |
+| demigamers-gx-cube | 360 | option1 | 50.0% | 30.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.095 | 0.941 | 46.3% | 0.527 | 100.0% | 0.193 |
+| demigamers-gx-cube | 360 | option2 | 50.0% | 30.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.075 | 0.999 | 26.3% | 0.118 | 100.0% | 0.041 |
 
-<!-- dino-rabbit: 26 eligible, 345 tagged copies, S=345, A_eff=15.9, alpha=0.468 -->
+<!-- dino-rabbit: 26 eligible, 345 tagged copies, A_eff=15.9 -->
 
-| dino-rabbit | 180 | option1 | 80.0% | 24.0 | 24.0 | 100.0% | 0.082 | 6.5% | 4.6% | 99.0% |
-| dino-rabbit | 180 | option2 | 80.0% | 26.0 | 26.0 | 72.8% | 0.036 | 6.7% | 3.8% | 100.0% |
-| dino-rabbit | 360 | option1 | 80.0% | 26.0 | 26.0 | 100.0% | 0.015 | 8.0% | 6.7% | 74.0% |
-| dino-rabbit | 360 | option2 | 80.0% | 26.0 | 26.0 | 99.9% | 0.016 | 7.9% | 6.5% | 76.0% |
+| dino-rabbit | 180 | option1 | 50.0% | 15.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.094 | 0.891 | 61.1% | 0.427 | 100.0% | 0.172 |
+| dino-rabbit | 180 | option2 | 50.0% | 15.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.088 | 1.002 | 55.1% | 0.159 | 100.0% | 0.055 |
+| dino-rabbit | 360 | option1 | 50.0% | 26.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.083 | 0.899 | 54.3% | 0.000 | 100.0% | 0.008 |
+| dino-rabbit | 360 | option2 | 50.0% | 26.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.082 | 0.945 | 54.6% | 0.000 | 100.0% | 0.008 |
 
-<!-- generic-cube-magnum-opus: 167 eligible, 799 tagged copies, S=799, A_eff=102.9, alpha=0.495 -->
+<!-- generic-cube-magnum-opus: 167 eligible, 799 tagged copies, A_eff=102.9 -->
 
-| generic-cube-magnum-opus | 180 | option1 | 80.0% | 24.8 | 24.8 | 100.0% | 0.777 | 9.9% | 0.6% | 100.0% |
-| generic-cube-magnum-opus | 180 | option2 | 80.0% | 112.4 | 29.3 | 12.1% | 0.356 | 1.6% | 0.5% | 100.0% |
-| generic-cube-magnum-opus | 360 | option1 | 80.0% | 49.8 | 49.8 | 100.0% | 0.591 | 5.5% | 0.8% | 100.0% |
-| generic-cube-magnum-opus | 360 | option2 | 80.0% | 157.9 | 95.9 | 35.8% | 0.117 | 1.3% | 0.5% | 100.0% |
+| generic-cube-magnum-opus | 180 | option1 | 50.0% | 15.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.083 | 0.978 | 62.7% | 0.756 | 100.0% | 0.378 |
+| generic-cube-magnum-opus | 180 | option2 | 50.0% | 15.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.073 | 1.018 | 49.3% | 0.311 | 100.0% | 0.141 |
+| generic-cube-magnum-opus | 360 | option1 | 50.0% | 30.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.082 | 1.020 | 64.5% | 0.717 | 100.0% | 0.335 |
+| generic-cube-magnum-opus | 360 | option2 | 50.0% | 30.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.078 | 1.011 | 48.3% | 0.299 | 100.0% | 0.123 |
+
+## Depth — Heavy (`K_FACTOR=2`)
+
+Level: f=0.8, m=6, sigma=0.9, K_FACTOR=2. `support`/`trap` are asserted construction guarantees; `TV`/`top ratio` are cube fidelity; `commit` is the share of featured archetypes with at least min(copies, 6) cards; `churn` is 1 - mean Jaccard of featured sets; `JS` is mixture distance.
+
+| cube |   P | option | tagged |   K | support | distinct support | trap | distinct trap |  TV | top ratio | commit | churn | dom rel |  JS |
+| ---- | --: | ------ | -----: | --: | ------: | ---------------: | ---: | ------------: | --: | --------: | -----: | ----: | ------: | --: |
+
+<!-- goat-cube: 31 eligible, 117 tagged copies, A_eff=23.9 -->
+
+| goat-cube | 180 | option1 | 65.0% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
+| goat-cube | 180 | option2 | 65.0% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
+| goat-cube | 360 | option1 | 32.5% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
+| goat-cube | 360 | option2 | 32.5% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
+
+<!-- edison-cube: 27 eligible, 260 tagged copies, A_eff=19.2 -->
+
+| edison-cube | 180 | option1 | 80.0% | 12.1 | 100.0% | 100.0% | 0.0% | 0.0% | 0.056 | 0.988 | 100.0% | 0.562 | 100.0% | 0.270 |
+| edison-cube | 180 | option2 | 80.0% | 12.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.097 | 0.948 | 100.0% | 0.331 | 100.0% | 0.143 |
+| edison-cube | 360 | option1 | 72.2% | 27.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
+| edison-cube | 360 | option2 | 72.2% | 27.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.000 | 100.0% | 0.000 |
+
+<!-- demigamers-gx-cube: 61 eligible, 494 tagged copies, A_eff=18.7 -->
+
+| demigamers-gx-cube | 180 | option1 | 80.0% | 12.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.127 | 0.865 | 100.0% | 0.701 | 100.0% | 0.284 |
+| demigamers-gx-cube | 180 | option2 | 80.0% | 12.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.128 | 0.855 | 100.0% | 0.493 | 100.0% | 0.219 |
+| demigamers-gx-cube | 360 | option1 | 80.0% | 24.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.075 | 0.966 | 100.0% | 0.594 | 100.0% | 0.203 |
+| demigamers-gx-cube | 360 | option2 | 80.0% | 24.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.095 | 0.918 | 100.0% | 0.342 | 100.0% | 0.125 |
+
+<!-- dino-rabbit: 26 eligible, 345 tagged copies, A_eff=15.9 -->
+
+| dino-rabbit | 180 | option1 | 80.0% | 12.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.137 | 0.929 | 100.0% | 0.498 | 100.0% | 0.246 |
+| dino-rabbit | 180 | option2 | 80.0% | 12.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.153 | 0.964 | 100.0% | 0.203 | 100.0% | 0.101 |
+| dino-rabbit | 360 | option1 | 80.0% | 24.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.085 | 0.936 | 100.0% | 0.128 | 100.0% | 0.038 |
+| dino-rabbit | 360 | option2 | 80.0% | 24.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.090 | 0.975 | 100.0% | 0.086 | 100.0% | 0.027 |
+
+<!-- generic-cube-magnum-opus: 167 eligible, 799 tagged copies, A_eff=102.9 -->
+
+| generic-cube-magnum-opus | 180 | option1 | 80.0% | 13.5 | 100.0% | 100.0% | 0.0% | 0.0% | 0.030 | 0.966 | 100.0% | 0.756 | 100.0% | 0.392 |
+| generic-cube-magnum-opus | 180 | option2 | 80.0% | 12.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.074 | 0.856 | 100.0% | 0.610 | 82.0% | 0.386 |
+| generic-cube-magnum-opus | 360 | option1 | 80.0% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.012 | 0.979 | 100.0% | 0.680 | 100.0% | 0.313 |
+| generic-cube-magnum-opus | 360 | option2 | 75.7% | 24.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.558 | 100.0% | 0.271 |
 
 ## Findings
 
-- **Option 1 vs Option 2.** Option 1 keeps every selected archetype at `>=2` cards (`K2 = K1`) and gives selected small archetypes all their copies (100%). Option 2 leaves many singleton archetypes (generic Light: `K1=90`, `K2=0`; Standard: `K1=110`, `K2=6.6`) and fails small-full on Edison/generic. Option 1 also produces more per-draft mixture variety (higher JS) on Demigamers, generic, and Heavy Edison.
-- **Option 2's advantage** is breadth and lower flagship concentration: it can include all eligible archetypes (e.g. Demigamers 61) and keeps HERO lower at Heavy (1.3% mean, 100% under 8%), but most of that breadth is one-card representation and it does not satisfy the small-full rule.
-- **GOAT** has 31 eligible archetypes but only **117 eligible copies** after excluding size-1 archetypes. At Standard (`f=.65`, `P=180`) the budget is already 117, so both options are all-in and JS is 0; Light (`f=.50`) lets Option 1 select 30 with JS 0.035. The oracle's “all-in at `P >= 206`” threshold is lower here because eligible copies are 117, not 134.
-- **Edison at Light** has `B=90`, but the selected small archetypes' full copies cost 110, so Option 1's achieved tagged share is 61.1%: the small-full rule wins over the 50% budget. At Standard/Heavy the budget is met. Heavy Option 1 gives JS 0.119 (the only Edison configuration above the 0.08 threshold) with K=24 and small-full 100%.
-- **Demigamers flagship.** Without a hard cap, Option 1 Heavy has HERO at 8.1% mean and only 40% of drafts under 8%; Standard is 5.4% mean / 90% under. Option 2 keeps HERO lower (1.3% / 100%) but with much less meaningful coverage. The 8% threshold was an oracle **metric**, not an algorithm rule; the prototype uses the `floor(P/4)` guard and reports HERO share/cap as a diagnostic. A dominance guard should be an explicit knob if wanted.
-- **dino-rabbit** (new): 26 eligible archetypes, 345 eligible copies, `A_eff=15.9`. All eligible archetypes fit at P=180/360; Option 1 has small-full 100% and JS 0.011/0.014 at Standard, 0.082 at Heavy P=180; Option 2 has JS 0.022/0.013 and small-full 55.7%/99.7%.
-- **Budget vs small-full.** Option 1 treats selected small archetypes as all-in; when that cost exceeds `B`, the achieved tagged share exceeds the level target (Light Edison). If the budget is the harder constraint, adjust the small-full scope or the budget; this is a product decision, not a code bug.
-- **Recommendation:** Option 1, with the budget-accounting fix and **no hard 8% cap**. Expose a separate `maxShare`/dominance knob only if the user wants it. Use the level as the product control: Light for GOAT variety, Standard as the default, Heavy for Edison/dino/Demigamers mixture variety (accepting the flagship-concentration trade-off).
+- **Construction guarantees hold.** `support = 100%`, `distinct support = 100%`, `trap = 0`, `distinct trap = 0` on every cube, level, and option. Distinct-first sampling gives each featured archetype as many different cards as the cube and budget allow; the commitment check requires copies _and_ distinct cards.
+- **Coverage vs depth.** At Standard P=180, Option 1 with `K=B/m` is too shallow: K 26–29, TV 0.21–0.30, top ratio 0.19–0.52, commitment 24–54%. With `K=B/(2m)` it is K=14, TV 0.07–0.11, top ratio 0.88–1.00, commitment 59–86%. Depth is the default; coverage remains available as `K_FACTOR=1` for comparison.
+- **Core set.** Always featuring the top `floor(K/3)` archetypes raises dominant reliability (both of the two largest featured) to **100%** on every cube/level. Without the core, the K=14 runs left the top pair at 69–81%. The supporting cast still churns.
+- **GOAT** has only 117 eligible copies. Standard/Heavy are saturated and all-in at P=180/360 (TV 0, JS 0); Light P=180 gives a real subset (K≈19.6, 50% tagged, JS 0.119), while P=360 is all-in. Document GOAT as the consistency-mode cube, not a bug.
+- **Edison.** Standard P=180: K=14, TV 0.098, top ratio 1.003, commitment 68.0%, churn 0.528, JS 0.254; P=360 all 27, TV 0.061, top 0.982, commitment 91.1%. Heavy P=180: K=12, TV 0.056, top 0.988, commitment 100%.
+- **Demigamers.** Standard P=180: K=14, TV 0.110, top ratio 0.876, commitment 59.1%, churn 0.705, JS 0.289; P=360 K=29, TV 0.104, top 0.965, commitment 68.2%. Heavy P=180: K=12, TV 0.127, top 0.865, commitment 100%. HERO is no longer capped; the top ratio/TV are measured against its 18.4% cube share. Heavy's TV slightly exceeds 0.10 because the `m=6` floors bind.
+- **dino-rabbit.** Standard P=180: K=14 (subset of 26), TV 0.107, top 0.914, commitment 71.5%, churn 0.452, JS 0.196; P=360 all 26, TV 0.095, top 0.900, commitment 68.0%, JS 0.014. Heavy P=180: K=12, TV 0.137, commitment 100%; P=360 K=24, TV 0.085.
+- **generic.** Standard P=180: K=14 (of 167), TV 0.073, top 0.980, commitment 86.2%, churn 0.788, JS 0.415; P=360 K=29, TV 0.054, top 0.985, commitment 93.5%, churn 0.733. This is the many-archetype subset case: the supporting cast churns heavily while the top core is reliable.
+- **Option 1 vs Option 2.** The revised Option 2 (floor-cost greedy) matches fidelity but has much lower churn/JS and often lower commitment (e.g. Demigamers Standard P=180: 44.5% vs 59.1%) because its featured set follows a deterministic weight order. Option 1 is the default; the original concave Option 2 is invalid under the support objective.
+- **Recommendation.** Option 1 with the support floors, `K=B/(2m)` depth, top-`floor(K/3)` core, capacity top-up, `alpha=1`, distinct-first sampling, no cap, filler fill. Standard default; Light for broad/shallow (GOAT/Edison at small P); Heavy for deep/commitment (accept the TV above 0.10 where the floors bind). `K_FACTOR=1` is a research/contrast mode only.
 
 ## Data note
 
-Eligibility uses **distinct cards** (`cards_a >= 2`); quotas and budget use **expanded copies**. `None`/missing and size-1 archetypes are filler. The new `static/dino-rabbit.csv` has 296 unique cards / 666 copies and 26 eligible archetypes (HERO 37, Hieratic 29, Wind-Up 28, Evolsaur 27, Inzektor 26, Lightsworn/Dark World 25).
+Eligibility uses distinct cards (`cards_a >= 2`); quotas and budget use expanded
+copies. The new `static/dino-rabbit.csv` has 296 unique cards / 666 copies and
+26 eligible archetypes (HERO 37, Hieratic 29, Wind-Up 28, Evolsaur 27,
+Inzektor 26, Lightsworn/Dark World 25). HERO is 10.7% of its eligible copies;
+Demigamers HERO is 18.4%.

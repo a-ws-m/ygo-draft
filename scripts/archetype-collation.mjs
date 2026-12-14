@@ -1,13 +1,14 @@
 // node scripts/archetype-collation.mjs <local D1 sqlite> [seeds]
 //
-// Prototype harness for two archetype-aware pool collation algorithms:
-//   1. weighted subset + tilted quota (sample-then-fill)
-//   2. concave-utility greedy knapsack
+// Revised prototype (support floors + cube fidelity). Two options:
+//   1. weighted featured set + floor + proportional-to-cube-share allocation
+//   2. floor-cost greedy featured set + the same allocation
 //
-// It expands each cube exactly as `buildDraftPayload` does, treats `None`/missing
-// and single-distinct-card archetypes as filler, and reports coverage, distinct
-// archetypes, small-archetype saturation, JS distance between drafts, and the
-// largest archetype's pool share. No app code is imported or changed.
+// The objective is NOT flat representation. Any featured archetype gets at least
+// min(copies, m) cards (m = 3/4/6 for Light/Standard/Heavy), with distinct-first
+// sampling; above that floor, shares follow the cube's own sizes. Dominant
+// archetypes are allowed to be large. Variability lives in the featured set
+// (many-archetype cubes) and in the jittered shares (dominated cubes).
 
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
@@ -29,10 +30,13 @@ const LEVELS = {
 
 const POOL_SIZES = [180, 360];
 const DEFAULT_SEEDS = 100;
-const HERO = 'Elemental HERO';
+const COMMIT_MIN = 6;
+const DISTINCT_MIN = 3;
+const K_FACTOR = Number(process.env.K_FACTOR ?? 2);
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 const mean = (xs) => (xs.length ? sum(xs) / xs.length : 0);
+const pct = (x) => `${(100 * x).toFixed(1)}%`;
 
 function mulberry32(seed) {
 	let a = seed >>> 0;
@@ -62,12 +66,6 @@ function shuffle(xs, rng) {
 		[xs[i], xs[j]] = [xs[j], xs[i]];
 	}
 	return xs;
-}
-
-function take(xs, n, rng) {
-	const copy = xs.slice();
-	shuffle(copy, rng);
-	return copy.slice(0, n);
 }
 
 function normalizeArchetype(raw) {
@@ -106,12 +104,15 @@ function loadCube(file, db) {
 			}
 			let group = byArchetype.get(archetype);
 			if (!group) {
-				group = { archetype, copies: 0, ids: new Set(), entries: [] };
+				group = { archetype, copies: 0, ids: new Set(), entries: [], byCard: new Map() };
 				byArchetype.set(archetype, group);
 			}
 			group.copies++;
 			group.ids.add(id);
 			group.entries.push(entry);
+			const copies = group.byCard.get(id) ?? [];
+			copies.push(entry);
+			group.byCard.set(id, copies);
 		}
 	}
 
@@ -123,10 +124,10 @@ function loadCube(file, db) {
 				archetype: group.archetype,
 				copies: group.copies,
 				cards: group.ids.size,
-				entries: group.entries
+				entries: group.entries,
+				byCard: group.byCard
 			});
 		} else {
-			// A single distinct card is not a draftable theme; treat it as filler.
 			fillerEntries.push(...group.entries);
 		}
 	}
@@ -134,25 +135,18 @@ function loadCube(file, db) {
 
 	const tagged = sum(eligible.map((a) => a.copies));
 	const effective = tagged > 0 ? 1 / sum(eligible.map((a) => (a.copies / tagged) ** 2)) : 0;
-	const alpha = effective > 0 ? 0.5 * (1 - 1 / effective) : 0;
-	return { file, total, eligible, filler: fillerEntries, tagged, effective, alpha };
+	const copyByArchetype = new Map(eligible.map((a) => [a.archetype, a.copies]));
+	return { file, total, eligible, filler: fillerEntries, tagged, effective, copyByArchetype };
 }
 
-/** Fill the pool from filler first, then unselected/overflow, and shuffle. */
+/** Fill from filler only; adding unselected archetypes one-by-one would create traps. */
 function finish(pool, P, prep, rng, nByArchetype, budget, selected) {
 	const used = new Set(pool);
 	const fill = prep.filler.filter((entry) => !used.has(entry));
-	if (fill.length < P - pool.length) {
-		for (const group of prep.eligible) {
-			for (const entry of group.entries) {
-				if (!used.has(entry)) fill.push(entry);
-			}
-		}
-	}
 	shuffle(fill, rng);
 	const remaining = P - pool.length;
 	if (fill.length < remaining) {
-		throw new Error(`cube has ${pool.length + fill.length} cards, need ${P}`);
+		throw new Error(`not enough filler to fill ${P} without a singleton trap`);
 	}
 	pool.push(...fill.slice(0, remaining));
 	shuffle(pool, rng);
@@ -160,79 +154,60 @@ function finish(pool, P, prep, rng, nByArchetype, budget, selected) {
 	return { pool, nByArchetype, budget, selected };
 }
 
-/** Option 1: weighted subset, tilted quota, spill, universal fill. */
-function option1(prep, P, level, rng) {
-	const { eligible } = prep;
-	if (eligible.length === 0) return finish([], P, prep, rng, new Map(), 0, []);
-	const budget = Math.min(Math.floor(level.f * P), prep.tagged);
-	const cap = Math.floor(P / 4);
-	const K =
-		budget <= 0
-			? 0
-			: prep.effective < 6
-				? Math.min(eligible.length, Math.max(6, Math.floor(budget / 2)))
-				: Math.min(
-						eligible.length,
-						Math.max(6, Math.floor(budget / level.m)),
-						Math.max(1, Math.floor(budget / 2))
-					);
-	if (K === 0) return finish([], P, prep, rng, new Map(), 0, []);
-
-	const weights = eligible.map(
-		(a) => a.copies ** prep.alpha * Math.exp(level.sigma * (rng() - rng()))
-	);
-	const keyed = eligible.map((_, i) => ({ i, key: rng() ** (1 / weights[i]) }));
-	keyed.sort((a, b) => b.key - a.key);
-	const selected = keyed.slice(0, K).map((x) => x.i);
-	const selectedSet = new Set(selected);
-	const capacity = () => sum(selected.map((i) => Math.min(eligible[i].copies, cap)));
-
-	// A selected subset that cannot hold the budget would silently undershoot it;
-	// add the next-highest-weight archetypes until the capacity covers B.
-	if (capacity() < budget) {
-		const rest = eligible
-			.map((_, i) => i)
-			.filter((i) => !selectedSet.has(i))
-			.sort((a, b) => weights[b] - weights[a]);
-		for (const i of rest) {
-			selected.push(i);
-			selectedSet.add(i);
-			if (capacity() >= budget) break;
+/** Distinct-first sampling: round-robin over the archetype's distinct cards. */
+function takeDistinctFirst(group, n, rng) {
+	const ids = shuffle([...group.byCard.keys()], rng);
+	const out = [];
+	let round = 0;
+	while (out.length < n) {
+		let added = false;
+		for (const id of ids) {
+			const copies = group.byCard.get(id);
+			if (round < copies.length) {
+				out.push(copies[round]);
+				added = true;
+				if (out.length === n) break;
+			}
 		}
+		if (!added) break;
+		round++;
 	}
+	if (out.length < n)
+		throw new Error(`cannot take ${n} distinct-first cards from ${group.archetype}`);
+	return out;
+}
 
-	const small = new Set(selected.filter((i) => eligible[i].cards <= 5));
-	const large = selected.filter((i) => !small.has(i));
-	const smallCost = sum([...small].map((i) => Math.min(eligible[i].copies, cap)));
-	const largeBudget = Math.max(0, budget - smallCost);
-	const largeWeight = sum(large.map((i) => weights[i]));
+function floorOf(group, m) {
+	return Math.min(group.copies, m);
+}
+
+/** Common floor + proportional-share allocation; returns n per eligible index. */
+function allocate(eligible, selected, weights, budget, m) {
+	const selectedWeight = sum(selected.map((i) => weights[i]));
 	const counts = new Array(eligible.length).fill(0);
-	let allocated = 0;
+	if (selected.length === 0 || selectedWeight === 0) return counts;
 	for (const i of selected) {
-		if (small.has(i)) {
-			counts[i] = Math.min(eligible[i].copies, cap);
-		} else if (largeWeight > 0) {
-			const share = weights[i] / largeWeight;
-			counts[i] = Math.min(eligible[i].copies, cap, Math.max(2, Math.floor(share * largeBudget)));
-		}
-		allocated += counts[i];
+		const share = weights[i] / selectedWeight;
+		const floor = floorOf(eligible[i], m);
+		counts[i] = Math.min(eligible[i].copies, Math.max(floor, Math.floor(share * budget)));
 	}
+	let allocated = sum(counts);
 	while (allocated > budget) {
 		let victim = -1;
-		for (const i of large) {
-			if (counts[i] > 2 && (victim < 0 || counts[i] > counts[victim])) victim = i;
+		for (const i of selected) {
+			const floor = floorOf(eligible[i], m);
+			if (counts[i] > floor && (victim < 0 || counts[i] > counts[victim])) victim = i;
 		}
 		if (victim < 0) break;
 		counts[victim]--;
 		allocated--;
 	}
 	if (allocated < budget) {
-		const order = [...large].sort((a, b) => weights[b] - weights[a]);
+		const order = [...selected].sort((a, b) => weights[b] - weights[a]);
 		while (allocated < budget) {
 			let progressed = false;
 			for (const i of order) {
-				const room = Math.min(eligible[i].copies, cap) - counts[i];
-				if (room > 0) {
+				if (counts[i] < eligible[i].copies) {
 					counts[i]++;
 					allocated++;
 					progressed = true;
@@ -242,13 +217,16 @@ function option1(prep, P, level, rng) {
 			if (!progressed) break;
 		}
 	}
+	return counts;
+}
 
+function samplePool(eligible, selected, counts, P, prep, rng, budget) {
 	const pool = [];
 	const nByArchetype = new Map();
 	for (const i of selected) {
 		if (counts[i] <= 0) continue;
 		const group = eligible[i];
-		pool.push(...take(group.entries, counts[i], rng));
+		pool.push(...takeDistinctFirst(group, counts[i], rng));
 		nByArchetype.set(group.archetype, counts[i]);
 	}
 	return finish(
@@ -262,65 +240,140 @@ function option1(prep, P, level, rng) {
 	);
 }
 
-/** Option 2: concave-utility greedy knapsack; the subset emerges from jitter. */
+/** Option 1: weighted featured set, then floor + proportional shares. */
+function option1(prep, P, level, rng) {
+	const { eligible } = prep;
+	if (eligible.length === 0) return finish([], P, prep, rng, new Map(), 0, []);
+	const budget = Math.min(Math.floor(level.f * P), prep.tagged);
+	const m = level.m;
+	const floorsFit = sum(eligible.map((a) => floorOf(a, m))) <= budget;
+	const K =
+		budget < m
+			? 0
+			: budget >= prep.tagged || (prep.effective < 6 && floorsFit)
+				? eligible.length
+				: Math.min(eligible.length, Math.floor(budget / (m * K_FACTOR)));
+	if (K === 0) return finish([], P, prep, rng, new Map(), 0, []);
+	const weights = eligible.map((a) => a.copies * Math.exp(level.sigma * (rng() - rng())));
+	const coreSize = Math.max(1, Math.floor(K / 3));
+	const core = eligible.slice(0, coreSize).map((_, i) => i);
+	const coreSet = new Set(core);
+	const rest = eligible
+		.map((_, i) => i)
+		.filter((i) => !coreSet.has(i))
+		.map((i) => ({ i, key: rng() ** (1 / weights[i]) }))
+		.sort((a, b) => b.key - a.key);
+	const selected = [...core, ...rest.slice(0, Math.max(0, K - coreSize)).map((x) => x.i)];
+	const selectedSet = new Set(selected);
+	const capacity = () => sum(selected.map((i) => eligible[i].copies));
+	if (capacity() < budget) {
+		const extra = eligible
+			.map((_, i) => i)
+			.filter((i) => !selectedSet.has(i))
+			.sort((a, b) => weights[b] - weights[a]);
+		for (const i of extra) {
+			selected.push(i);
+			selectedSet.add(i);
+			if (capacity() >= budget) break;
+		}
+	}
+	const counts = allocate(eligible, selected, weights, budget, m);
+	return samplePool(eligible, selected, counts, P, prep, rng, budget);
+}
+
+/** Option 2: floor-cost greedy featured set, then the same allocation. */
 function option2(prep, P, level, rng) {
 	const { eligible } = prep;
 	if (eligible.length === 0) return finish([], P, prep, rng, new Map(), 0, []);
 	const budget = Math.min(Math.floor(level.f * P), prep.tagged);
-	const cap = Math.floor(P / 4);
-	const jitter = eligible.map(() => Math.exp(level.sigma * (rng() - rng())));
-	const counts = new Array(eligible.length).fill(0);
-	let allocated = 0;
-	while (allocated < budget) {
-		let best = -1;
-		let bestValue = -Infinity;
-		for (let i = 0; i < eligible.length; i++) {
-			if (counts[i] >= Math.min(eligible[i].copies, cap)) continue;
-			const marginal = jitter[i] * (Math.log1p(counts[i] + 1) - Math.log1p(counts[i]));
-			if (marginal > bestValue) {
-				bestValue = marginal;
-				best = i;
-			}
-		}
-		if (best < 0) break;
-		counts[best]++;
-		allocated++;
-	}
-
-	const pool = [];
-	const nByArchetype = new Map();
+	const m = level.m;
+	if (budget < m) return finish([], P, prep, rng, new Map(), 0, []);
+	const weights = eligible.map((a) => a.copies * Math.exp(level.sigma * (rng() - rng())));
+	const order = eligible.map((_, i) => i).sort((a, b) => weights[b] - weights[a]);
+	const floorsFit = sum(eligible.map((a) => floorOf(a, m))) <= budget;
+	const maxK =
+		budget >= prep.tagged || (prep.effective < 6 && floorsFit)
+			? eligible.length
+			: Math.min(eligible.length, Math.floor(budget / (m * K_FACTOR)));
 	const selected = [];
-	for (let i = 0; i < eligible.length; i++) {
-		if (counts[i] <= 0) continue;
-		const group = eligible[i];
-		pool.push(...take(group.entries, counts[i], rng));
-		nByArchetype.set(group.archetype, counts[i]);
-		selected.push(group);
+	let remaining = budget;
+	for (const i of order) {
+		if (selected.length >= maxK) break;
+		const cost = floorOf(eligible[i], m);
+		if (cost <= remaining) {
+			selected.push(i);
+			remaining -= cost;
+		}
 	}
-	return finish(pool, P, prep, rng, nByArchetype, budget, selected);
+	const counts = allocate(eligible, selected, weights, budget, m);
+	return samplePool(eligible, selected, counts, P, prep, rng, budget);
 }
 
-function poolMetrics(pool, prep, P) {
+function poolMetrics(pool, prep, result, P, m) {
 	const eligibleSet = new Set(prep.eligible.map((a) => a.archetype));
 	const counts = new Map();
 	for (const entry of pool) {
 		if (!entry.archetype || !eligibleSet.has(entry.archetype)) continue;
 		counts.set(entry.archetype, (counts.get(entry.archetype) ?? 0) + 1);
 	}
-	const tagged = sum([...counts.values()]);
-	const distinct = [...counts.values()].filter((n) => n >= 2).length;
-	const coverage = counts.size;
-	const small = prep.eligible.filter((a) => a.cards <= 5);
-	const selectedSmall = small.filter((a) => (counts.get(a.archetype) ?? 0) > 0);
-	const fullSmall = selectedSmall.filter((a) => (counts.get(a.archetype) ?? 0) === a.copies).length;
-	const maxShare = Math.max(0, ...counts.values()) / P;
+	const featured = result.selected.map((a) => a.archetype);
+	const featuredSet = new Set(featured);
+	const nBy = result.nByArchetype;
+	const copyBy = prep.copyByArchetype;
+	const cardsBy = new Map(prep.eligible.map((a) => [a.archetype, a.cards]));
+	const distinctFor = (a) => new Set(pool.filter((e) => e.archetype === a).map((e) => e.id)).size;
+
+	const supportOk = featured.every((a) => (nBy.get(a) ?? 0) >= Math.min(copyBy.get(a) ?? 0, m));
+	const distinctSupportOk = featured.every(
+		(a) => distinctFor(a) >= Math.min(cardsBy.get(a) ?? 0, DISTINCT_MIN)
+	);
+	const trap = [...counts.entries()].filter(([, n]) => n === 1).length;
+	const distinctTrap = featured.filter(
+		(a) =>
+			(nBy.get(a) ?? 0) >= DISTINCT_MIN &&
+			(cardsBy.get(a) ?? 0) >= DISTINCT_MIN &&
+			distinctFor(a) < DISTINCT_MIN
+	).length;
+
+	const featuredCounts = featured.map((a) => counts.get(a) ?? 0);
+	const featuredCube = featured.map((a) => copyBy.get(a) ?? 0);
+	const poolTotal = sum(featuredCounts);
+	const cubeTotal = sum(featuredCube);
+	const tv =
+		poolTotal > 0 && cubeTotal > 0
+			? 0.5 *
+				featured.reduce((acc, a) => {
+					const p = (counts.get(a) ?? 0) / poolTotal;
+					const q = (copyBy.get(a) ?? 0) / cubeTotal;
+					return acc + Math.abs(p - q);
+				}, 0)
+			: 0;
+	const topArchetype = prep.eligible[0]?.archetype;
+	const topPool = poolTotal && topArchetype ? (counts.get(topArchetype) ?? 0) / poolTotal : 0;
+	const topCube = cubeTotal && topArchetype ? (copyBy.get(topArchetype) ?? 0) / cubeTotal : 0;
+	const topRatio = topCube ? topPool / topCube : 0;
+
+	const commitment = featured.filter(
+		(a) =>
+			(nBy.get(a) ?? 0) >= Math.min(copyBy.get(a) ?? 0, COMMIT_MIN) &&
+			distinctFor(a) >= Math.min(cardsBy.get(a) ?? 0, DISTINCT_MIN)
+	).length;
+	const dominant = prep.eligible.slice(0, 2).map((a) => a.archetype);
+	const dominantRel = dominant.every((a) => featuredSet.has(a)) ? 1 : 0;
 	const distribution = prep.eligible.map((a) => counts.get(a.archetype) ?? 0);
+
 	return {
-		taggedPct: tagged / P,
-		distinct,
-		coverage,
-		fullSmall: selectedSmall.length ? fullSmall / selectedSmall.length : 1,
-		maxShare,
+		taggedPct: sum(counts.values()) / P,
+		K: featured.length,
+		support: supportOk ? 1 : 0,
+		distinctSupport: distinctSupportOk ? 1 : 0,
+		trap,
+		distinctTrap,
+		tv,
+		topRatio,
+		commit: featured.length ? commitment / featured.length : 1,
+		dominantRel,
+		featuredSet,
 		distribution
 	};
 }
@@ -333,10 +386,17 @@ function jsDistance(p, q) {
 	for (let i = 0; i < p.length; i++) {
 		const a = (p[i] + eps) / sp;
 		const b = (q[i] + eps) / sq;
-		const m = (a + b) / 2;
-		distance += 0.5 * a * Math.log2(a / m) + 0.5 * b * Math.log2(b / m);
+		const midpoint = (a + b) / 2;
+		distance += 0.5 * a * Math.log2(a / midpoint) + 0.5 * b * Math.log2(b / midpoint);
 	}
 	return distance;
+}
+
+function jaccard(a, b) {
+	let intersection = 0;
+	for (const x of a) if (b.has(x)) intersection++;
+	const union = a.size + b.size - intersection;
+	return union ? intersection / union : 1;
 }
 
 function runOption(prep, P, option, level, seeds) {
@@ -345,35 +405,39 @@ function runOption(prep, P, option, level, seeds) {
 		const rng = mulberry32(seedFor(prep.file, P, option, i));
 		const result =
 			option === 'option1' ? option1(prep, P, level, rng) : option2(prep, P, level, rng);
-		drafts.push(poolMetrics(result.pool, prep, P));
+		drafts.push(poolMetrics(result.pool, prep, result, P, level.m));
 	}
+	if (drafts.some((d) => d.support !== 1)) throw new Error(`${option} violated the support floor`);
+	if (drafts.some((d) => d.distinctSupport !== 1))
+		throw new Error(`${option} violated the distinct-card floor`);
+	if (drafts.some((d) => d.trap !== 0)) throw new Error(`${option} produced a singleton trap`);
+	if (drafts.some((d) => d.distinctTrap !== 0))
+		throw new Error(`${option} produced a duplicate-only trap`);
+
 	let js = 0;
+	let churn = 0;
 	let pairs = 0;
 	for (let i = 0; i < drafts.length; i++) {
 		for (let j = i + 1; j < drafts.length; j++) {
 			js += jsDistance(drafts[i].distribution, drafts[j].distribution);
+			churn += 1 - jaccard(drafts[i].featuredSet, drafts[j].featuredSet);
 			pairs++;
 		}
 	}
-	const heroIndex = prep.eligible.findIndex((a) => a.archetype === HERO);
-	const hero = heroIndex >= 0 ? drafts.map((d) => d.distribution[heroIndex] / P) : [];
 	return {
 		taggedPct: mean(drafts.map((d) => d.taggedPct)),
-		coverage: mean(drafts.map((d) => d.coverage)),
-		distinct: mean(drafts.map((d) => d.distinct)),
-		fullSmall: mean(drafts.map((d) => d.fullSmall)),
-		maxShare: mean(drafts.map((d) => d.maxShare)),
-		js: pairs ? js / pairs : 0,
-		heroMean: hero.length ? mean(hero) : null,
-		heroMax: hero.length ? Math.max(...hero) : null,
-		heroCapRate: hero.length
-			? hero.filter((x) => x <= Math.min(Math.floor(P / 4), 0.08 * P) / P).length / hero.length
-			: null
+		K: mean(drafts.map((d) => d.K)),
+		support: mean(drafts.map((d) => d.support)),
+		distinctSupport: mean(drafts.map((d) => d.distinctSupport)),
+		trap: mean(drafts.map((d) => d.trap)),
+		distinctTrap: mean(drafts.map((d) => d.distinctTrap)),
+		tv: mean(drafts.map((d) => d.tv)),
+		topRatio: mean(drafts.map((d) => d.topRatio)),
+		commit: mean(drafts.map((d) => d.commit)),
+		dominantRel: mean(drafts.map((d) => d.dominantRel)),
+		churn: pairs ? churn / pairs : 0,
+		js: pairs ? js / pairs : 0
 	};
-}
-
-function pct(x) {
-	return `${(100 * x).toFixed(1)}%`;
 }
 
 function main() {
@@ -394,32 +458,35 @@ function main() {
 	console.log(`# Archetype collation prototype (${levelName}, ${seeds} seeds)`);
 	console.log('');
 	console.log(
-		`Level: f=${level.f}, m=${level.m}, sigma=${level.sigma}. ` +
-			'`tagged` is the achieved tagged share; `K1`/`K2` are archetypes with >=1/>=2 cards; ' +
-			'`small full` is the share of selected small (<=5 distinct) archetypes receiving all copies.'
+		`Level: f=${level.f}, m=${level.m}, sigma=${level.sigma}, K_FACTOR=${K_FACTOR}. ` +
+			'`support`/`trap` are asserted construction guarantees; `TV`/`top ratio` are ' +
+			'cube fidelity; `commit` is the share of featured archetypes with at least ' +
+			`min(copies, ${COMMIT_MIN}) cards; \`churn\` is 1 - mean Jaccard of featured sets; \`JS\` is mixture distance.`
 	);
 	console.log('');
 	console.log(
-		'| cube | P | option | tagged | K1 | K2 | small full | JS | max share | HERO mean | HERO cap |'
+		'| cube | P | option | tagged | K | support | distinct support | trap | distinct trap | TV | top ratio | commit | churn | dom rel | JS |'
 	);
-	console.log('|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|');
+	console.log('|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
 
 	for (const [name, file] of CUBES) {
 		const prep = loadCube(file, db);
 		console.log(
 			`\n<!-- ${name}: ${prep.eligible.length} eligible, ${prep.tagged} tagged copies, ` +
-				`S=${prep.tagged}, A_eff=${prep.effective.toFixed(1)}, alpha=${prep.alpha.toFixed(3)} -->`
+				`A_eff=${prep.effective.toFixed(1)} -->`
 		);
 		for (const P of POOL_SIZES) {
+			if (prep.total < P) {
+				console.log(`<!-- ${name}: only ${prep.total} cards, skipping P=${P} -->`);
+				continue;
+			}
 			for (const option of ['option1', 'option2']) {
-				const result = runOption(prep, P, option, level, seeds);
-				const hero =
-					result.heroMean == null ? ['-', '-'] : [pct(result.heroMean), pct(result.heroCapRate)];
+				const r = runOption(prep, P, option, level, seeds);
 				console.log(
-					`| ${name} | ${P} | ${option} | ${pct(result.taggedPct)} | ` +
-						`${result.coverage.toFixed(1)} | ${result.distinct.toFixed(1)} | ` +
-						`${pct(result.fullSmall)} | ${result.js.toFixed(3)} | ` +
-						`${pct(result.maxShare)} | ${hero[0]} | ${hero[1]} |`
+					`| ${name} | ${P} | ${option} | ${pct(r.taggedPct)} | ${r.K.toFixed(1)} | ` +
+						`${pct(r.support)} | ${pct(r.distinctSupport)} | ${pct(r.trap)} | ` +
+						`${pct(r.distinctTrap)} | ${r.tv.toFixed(3)} | ${r.topRatio.toFixed(3)} | ` +
+						`${pct(r.commit)} | ${r.churn.toFixed(3)} | ${pct(r.dominantRel)} | ${r.js.toFixed(3)} |`
 				);
 			}
 		}
