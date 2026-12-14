@@ -74,3 +74,4 @@ Schedules are **precomputed**: the exact offsets are generated offline by the ta
 ## References
 
 - [CP-SAT table generator](../../scripts/rochester-cpsat-table.py), [HiGHS archive](highs/README.md), [native benchmark](../../scripts/rochester-solver-benchmark.py) and [generated offsets](../../src/lib/utils/rochester-exact-table.ts).
+- [Archetype-aware pool collation](synergy/ARCHETYPE-COLLATION.md) — opt-in draft-setup feature for all modes; it shapes the pool, not the Rochester order.

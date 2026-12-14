@@ -21,10 +21,18 @@ under `docs/galois/highs/`).
   residual is not recoverable by any fair (Latin-block) order change on ordinary
   deals: `exact` ties `reflected`/`cyclic`, and same-pack completion would require
   breaking fairness. Collation is the bigger lever for combo outcomes; order is
-  comparable to collation for worst-seat value. E7 did find a free static
+  comparable to collation for worst-seat value. The chosen opt-in **pool-level**
+  archetype selection (support floors + cube fidelity) is specified in
+  [`ARCHETYPE-COLLATION.md`](./ARCHETYPE-COLLATION.md); physical pack collation
+  remains future. E7 did find a free static
   refinement (`precTier`: same gaps/L2 as exact, better lag-1 precedence) that
   closes the _artificial_ balanced-packs residual, so a narrow E4 is now a
   low-risk candidate — but no realised benefit on real deals is measurable yet.
+- **Chosen collation design (prototype, not shipped):** opt-in pool-level
+  archetype selection for all draft modes; support floors, cube fidelity,
+  Light/Standard/Heavy, sparse-cube warning, web-first. See
+  [`ARCHETYPE-COLLATION.md`](./ARCHETYPE-COLLATION.md); physical pack collation
+  remains future.
 - This plan supersedes the "complementarity flips the ranking" narrative as a
   _claim_: the effect is real but is mostly pack heterogeneity.
 
@@ -98,7 +106,7 @@ worse than reflection" as a hard floor. Report `W` alongside every `F` result.
 | Lever                                                 | Verdict                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Order objective**                                   | Legitimate, but only as a **lexicographic tie-break** inside the additive-optimal set. Add two content-blind refinements: **L2 variance** `Σ_b (W_{i,b} − W_{j,b})²` (the statistically correct heterogeneity target, not max−min) and **precedence balance** (make the off-diagonal of `C_ij = Σ_ℓ w_ℓ A_ij^(ℓ)` uniform, so no seat systematically drafts behind another). Precedence is the max-entropy choice against unknown preference overlap and is the Thue–Morse note's key contribution. E7 tested this: `precTier` cuts full lag-1 imbalance 7→1 (D=14) and 4→2 (D=13) with identical `(lin, sq, L2)`; it closes the artificial balanced-packs residual but does not change the ordinary-deal ranking. |
-| **Collation** (which cards go in which physical pack) | Out of scope for the order optimiser today; a separate, opt-in feature (E6). It is the bigger lever — the existing sim shows collation effects on pair counts far exceed order effects — but it changes pack contents and has information-leak cost.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **Collation** (which cards go in which physical pack) | Two layers: **pool-level archetype selection** is the chosen opt-in feature (support floors, cube fidelity, Light/Standard/Heavy; see [`ARCHETYPE-COLLATION.md`](./ARCHETYPE-COLLATION.md)); **physical pack collation** (dispersion/coherence) remains future. The existing sim shows physical pack effects on pair counts far exceed order effects, but pack collation changes pack contents and has information-leak cost.                                                                                                                                                                                                                                                                                      |
 | **Robustness**                                        | The only correct framing for a shipped table: not-worse across a stated family of content models, never a claimed optimum.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | **Nothing**                                           | A live option. If order effects are within noise under a realistic value model, ship documentation and keep the table.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
@@ -279,41 +287,45 @@ ranking with an oracle judgement of "which seat's pool would you rather have". I
 the correlation is weak, the hash-value proxy is invalid and every realised-value
 number is suspect.
 
-### E6 — Archetype-aware pack collation (final step, future opt-in)
+### E6 — Archetype-aware pool selection (chosen opt-in) and pack collation (future)
 
-The order optimiser cannot see complementarity; collation can. This is the
-designated home for archetype-awareness, and it is a **future opt-in choice at
-draft setup**, not a change to the fairness order.
+**Chosen: pool-level archetype selection.** At draft creation, build the pool
+from supported archetype clusters before the existing pack creation. Applies to
+every draft mode. Design: support floor `m=3/4/6`; depth `K=B/(2m)`; top
+`floor(K/3)` core; capacity top-up; `alpha=1`; distinct-first; no cap; filler.
+Standard default; Light broad/shallow; Heavy narrow/deep. Full design, metrics,
+pool-size validation and promotion plan:
+[`ARCHETYPE-COLLATION.md`](./ARCHETYPE-COLLATION.md).
 
-Goal: add an optional collation mode (e.g. "Archetype-balanced packs") that, at
-draft creation, builds physical packs around archetype groups instead of dealing
-packs from a globally shuffled pool. Two candidate objectives, to be compared,
-not assumed:
+Promotion plan:
 
-- **Dispersion** — spread each archetype across packs so no seat can monopolise a
-  lane; this targets outcome fairness `F` and reduces archetype-split rates.
-- **Coherence** — cluster an archetype into fewer packs so a drafter can complete
-  it; this targets efficiency `W` and enables combo drafting.
+- **UI:** `ArchetypeCollation.svelte` (checkbox + Light/Standard/Heavy) in
+  `DraftForm`; a `Tooltip` tippy on the control explaining the levels, support
+  clusters and distinct-card priority; sessionStorage, validation and payload;
+  web-first, all modes.
+- **Sparse-cube warning:** non-blocking `Alert variant="warning"` in the existing
+  warning area (not `optionErrorMessage`) when the cube saturates the level budget
+  or all eligible archetypes are featured; recommend Light/off. GOAT at Standard
+  P>=180 and Edison/dino at P>=360 are the common cases.
+- **Rarity/extra deck:** archetype collation and rarity mutually exclusive v1;
+  compose with extra-deck-at-end by selecting first, then moving extra-deck cards
+  last.
+- **Pool size:** `K`/floors scale with P. P=120 and P=140 are the typical 2-player
+  pools; the sweep covers 120/140/180/240/360/480; add P=60/720 in tests. The
+  warning covers the saturation/all-featured breakpoints.
+- **Tests:** pure `selectArchetypePool` with injectable RNG; support/distinct/
+  starvation; one-card/all-one/all-filler; P sweep; every mode; warning;
+  UI/session/payload.
+- **Rollout:** opt-in, web-first; Discord follow-up (`apiData.archetype` must be
+  passed); no persisted seed; no server re-derivation.
 
-Design constraints to resolve before any code:
-
-- **Untagged cards.** Many cubes have no archetype (GOAT) or partial tagging. The
-  null group must be treated explicitly (never as a synergy group), and the mode
-  must degrade gracefully to today's collation when tagging is absent.
-- **Rarity collation.** Archetype balancing must compose with the existing fixed-
-  count / rate-based rarity collation and preserve pack size and supply exactly.
-- **Determinism and leakage.** Collation must be a pure function of cube + seed +
-  mode, reproducible across web and Discord, and hidden from per-pick payloads.
-  Note players may infer contents from slot behaviour; document the risk.
-- **Scope.** Only an opt-in setup flag; default drafts and the order optimiser are
-  unchanged.
-
-Evaluation (reuse E2/E3 machinery): synthetic suits with known optimum first, then
-the four real cubes; measure `W`, `F`, completion and split rates, and pair counts;
-confirm the order schedule remains the same or is re-derived per mode. Ship only
-if an opt-in mode improves the chosen objective without regressing the other
-beyond a pre-registered threshold, and the setup UI can explain the trade-off in
-one line.
+**Future: physical pack collation.** The original dispersion/coherence layer —
+which cards go into which physical packs — remains future. It is still the bigger
+lever for pair outcomes, but it changes pack contents and has information-leak
+cost. The original constraints and evaluation remain the starting point:
+untagged/None filler; rarity interaction; determinism/leakage; opt-in only. The
+pool-level selection above does not reorder packs; it only changes the pool the
+existing pack creation slices.
 
 ## Statistical pre-registration
 
@@ -337,7 +349,9 @@ one line.
 1. **Docs (this plan + a results README).** Expectation invariance, the
    `σ_Q²` variance model, the `W`/`F` split, the sign-fragility across sims, and
    the explicit statement that complementarity-driven ranking changes are not yet
-   established. Collation named as the future lever.
+   established. The chosen opt-in pool-level archetype selection is planned in
+   [`ARCHETYPE-COLLATION.md`](./ARCHETYPE-COLLATION.md); physical pack collation
+   remains future.
 2. **Benchmark scoring only.** Add L2, concave/top-1 curves and precedence
    imbalance to `scripts/rochester-solver-benchmark.py`; regenerate synergy CSVs
    after E0. No runtime code.

@@ -44,6 +44,9 @@ LEVEL=heavy node scripts/archetype-collation.mjs <local D1 sqlite> 100
 
 # coverage baseline
 K_FACTOR=1 node scripts/archetype-collation.mjs <local D1 sqlite> 100
+
+# pool-size validation
+POOLS=120,140,180,240,360,480 node scripts/archetype-collation.mjs <local D1 sqlite> 100
 ```
 
 ## Coverage baseline — Standard (`K_FACTOR=1`)
@@ -214,8 +217,55 @@ Level: f=0.8, m=6, sigma=0.9, K_FACTOR=2. `support`/`distinct support` are asser
 | generic-cube-magnum-opus | 360 | option1 | 80.0% | 31.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.012 | 0.979 | 100.0% | 0.680 | 100.0% | 0.313 |
 | generic-cube-magnum-opus | 360 | option2 | 75.7% | 24.0 | 100.0% | 100.0% | 0.0% | 0.0% | 0.000 | 1.000 | 100.0% | 0.558 | 100.0% | 0.271 |
 
+## Pool-size validation (Option 1, Standard, depth)
+
+Support and distinct support were 100%, and starvation/distinct starvation 0%,
+at every pool size. The table shows the scale/fidelity/variety trade-off; it is
+the evidence for the sparse-cube warning, the K scaling and the 2-player sizes.
+
+| cube                     |   P |    K | tagged |    TV |   top | commit | churn |    JS |
+| ------------------------ | --: | ---: | -----: | ----: | ----: | -----: | ----: | ----: |
+| goat-cube                | 120 | 15.4 |  65.0% | 0.016 | 0.991 |  94.6% | 0.376 | 0.132 |
+| goat-cube                | 140 | 19.6 |  65.0% | 0.009 | 0.989 |  97.7% | 0.315 | 0.102 |
+| goat-cube                | 180 | 31.0 |  65.0% | 0.000 | 1.000 | 100.0% | 0.000 | 0.000 |
+| goat-cube                | 240 | 31.0 |  48.7% | 0.000 | 1.000 | 100.0% | 0.000 | 0.000 |
+| goat-cube                | 360 | 31.0 |  32.5% | 0.000 | 1.000 | 100.0% | 0.000 | 0.000 |
+| goat-cube                | 480 | 31.0 |  24.4% | 0.000 | 1.000 | 100.0% | 0.000 | 0.000 |
+| edison-cube              | 120 |  9.0 |  65.0% | 0.096 | 0.975 |  70.4% | 0.620 | 0.335 |
+| edison-cube              | 140 | 11.0 |  65.0% | 0.101 | 0.974 |  68.0% | 0.604 | 0.323 |
+| edison-cube              | 180 | 14.0 |  65.0% | 0.098 | 1.003 |  68.0% | 0.528 | 0.254 |
+| edison-cube              | 240 | 19.0 |  65.0% | 0.095 | 1.036 |  65.7% | 0.373 | 0.150 |
+| edison-cube              | 360 | 27.0 |  65.0% | 0.061 | 0.982 |  91.1% | 0.000 | 0.007 |
+| edison-cube              | 480 | 27.0 |  54.2% | 0.000 | 1.000 | 100.0% | 0.000 | 0.000 |
+| demigamers-gx-cube       | 120 |  9.0 |  65.0% | 0.106 | 0.888 |  57.9% | 0.722 | 0.278 |
+| demigamers-gx-cube       | 140 | 11.0 |  65.0% | 0.109 | 0.873 |  55.1% | 0.732 | 0.304 |
+| demigamers-gx-cube       | 180 | 14.0 |  65.0% | 0.110 | 0.876 |  59.1% | 0.705 | 0.289 |
+| demigamers-gx-cube       | 240 | 19.0 |  65.0% | 0.109 | 0.904 |  63.1% | 0.641 | 0.252 |
+| demigamers-gx-cube       | 360 | 29.0 |  65.0% | 0.104 | 0.965 |  68.2% | 0.545 | 0.198 |
+| demigamers-gx-cube       | 480 | 39.0 |  65.0% | 0.094 | 0.975 |  77.4% | 0.431 | 0.139 |
+| dino-rabbit              | 120 |  9.0 |  65.0% | 0.111 | 0.977 |  77.7% | 0.593 | 0.324 |
+| dino-rabbit              | 140 | 11.0 |  65.0% | 0.112 | 0.908 |  73.1% | 0.549 | 0.290 |
+| dino-rabbit              | 180 | 14.0 |  65.0% | 0.107 | 0.914 |  71.5% | 0.452 | 0.196 |
+| dino-rabbit              | 240 | 19.0 |  65.0% | 0.108 | 0.864 |  66.7% | 0.328 | 0.111 |
+| dino-rabbit              | 360 | 26.0 |  65.0% | 0.095 | 0.900 |  68.0% | 0.000 | 0.014 |
+| dino-rabbit              | 480 | 26.0 |  65.0% | 0.058 | 0.981 |  94.9% | 0.000 | 0.007 |
+| generic-cube-magnum-opus | 120 |  9.0 |  65.0% | 0.084 | 0.979 |  82.8% | 0.771 | 0.393 |
+| generic-cube-magnum-opus | 140 | 11.0 |  65.0% | 0.080 | 0.988 |  84.1% | 0.803 | 0.441 |
+| generic-cube-magnum-opus | 180 | 14.0 |  65.0% | 0.073 | 0.980 |  86.2% | 0.788 | 0.415 |
+| generic-cube-magnum-opus | 240 | 19.0 |  65.0% | 0.079 | 0.971 |  84.6% | 0.752 | 0.375 |
+| generic-cube-magnum-opus | 360 | 29.0 |  65.0% | 0.054 | 0.985 |  93.5% | 0.733 | 0.348 |
+| generic-cube-magnum-opus | 480 | 39.1 |  65.0% | 0.033 | 0.977 |  98.3% | 0.688 | 0.305 |
+
+- **`K` scales with P.** Standard depth gives K≈9 at P=120, 11 at 140, 14 at 180, 19 at 240, 29 at 360 and 39 at 480 on the large cubes. GOAT at P=120/140 is the exception (K≈15.4/19.6): the small selected archetypes cannot absorb the budget, so the capacity top-up adds cheap clusters.
+- **P=120 and P=140 are the typical 2-player pools.** They give the most membership/mixture variety (Edison churn .60–.62, Demigamers .72–.73, generic .77–.80; JS .30–.44), with K=9/11 and tagged 65%. GOAT remains a real subset at those sizes (K≈15.4/19.6); it only goes all-in at P=180. Demigamers commitment is 55.1–57.9%, so Heavy is the 2-player option if early commitment matters. The sparse warning starts at GOAT P>=180; the 120/140 pools do not trigger it.
+- **`tagged` follows `f` until the cube supply binds.** GOAT reaches the budget at P=180 (S=117) and then falls to 48.7/32.5/24.4%; Edison saturates at P=480 (54.2%). The other cubes stay at 65% through 480.
+- **Commitment rises with P.** Demigamers 58→77%, dino 78→95%, generic 83→98%, Edison 70→100% at saturation. TV stays ~0.09–0.11 on the floor-bound cubes and 0 where all copies are included; top ratio stays 0.86–1.00.
+- **Churn/JS fall as the pool grows.** Edison churn .62→0 and JS .335→0; dino .59→0 and JS .324→.007; Demigamers/generic stay higher. Small pools are the variety regime; large pools converge to all-featured/consistency.
+- **Breakpoints for the warning.** GOAT at Standard P>=180 and Edison/dino at P>=360 are all-featured or saturated; the setup UI should warn there and recommend Light/off. Add P=60/720 to the test matrix where the cube supply allows; P=120/140 are required 2-player cases.
+
 ## Findings
 
+- **Pool size changes the regime.** K scales roughly with P (9 at 120, 11 at 140, 14 at 180, then 19/29/39); 120/140 are the typical 2-player pools, with the most variety and lower commitment. Tagged follows the level until the cube saturates; commitment rises and churn/JS fall as the pool includes more/all archetypes. The sparse-cube warning is tied to these breakpoints; see the pool-size section.
 - **Construction guarantees hold.** `support = 100%`, `distinct support = 100%`, `starvation = 0%`, `distinct starvation = 0%` on every cube, level, and option. Starvation is relative: a pool-present eligible archetype is starved only if it has fewer than `min(cube copies, m)` copies (or fewer than `min(cube distinct, 3)` distinct cards), i.e. the cube could have supplied more and the pool withheld it. A one-card/one-distinct cube archetype is filler and is not counted; a 2-copy cube archetype with both copies in the pool is not starved, while one with only one copy is. Distinct-first sampling gives each featured archetype as many different cards as the cube and budget allow; the commitment check requires copies _and_ distinct cards.
 - **Coverage vs depth.** At Standard P=180, Option 1 with `K=B/m` is too shallow: K 26–29, TV 0.21–0.30, top ratio 0.19–0.52, commitment 24–54%. With `K=B/(2m)` it is K=14, TV 0.07–0.11, top ratio 0.88–1.00, commitment 59–86%. Depth is the default; coverage remains available as `K_FACTOR=1` for comparison.
 - **Core set.** Always featuring the top `floor(K/3)` archetypes raises dominant reliability (both of the two largest featured) to **100%** on every cube/level. Without the core, the K=14 runs left the top pair at 69–81%. The supporting cast still churns.
@@ -234,3 +284,69 @@ copies. The new `static/dino-rabbit.csv` has 296 unique cards / 666 copies and
 26 eligible archetypes (HERO 37, Hieratic 29, Wind-Up 28, Evolsaur 27,
 Inzektor 26, Lightsworn/Dark World 25). HERO is 10.7% of its eligible copies;
 Demigamers HERO is 18.4%.
+
+## Promotion plan
+
+**Scope.** Opt-in at draft setup, all draft modes, web-first. The client
+`buildDraftPayload`/`processCardPool` builds the pool; the server validation is
+unchanged; the resulting cube is the source of truth.
+
+**Algorithm.** Option 1: support floors `m=3/4/6`, depth `K=B/(2m)`, core
+`floor(K/3)`, capacity top-up, `alpha=1`, distinct-first, no cap, filler.
+Standard default; Light broad/shallow; Heavy narrow/deep.
+
+**UI.** Add an `ArchetypeCollation.svelte` control (or a `DraftForm` section)
+with a checkbox and a Light/Standard/Heavy selector; Standard default. Put a
+tippy hint on the control using the existing `#lib/ui/Tooltip.svelte` pattern
+(a sibling of the check/label, as in the other `DraftForm` tooltips):
+
+> Feature a supported subset of archetypes in the pool. Light is broad and
+> shallow; Standard is balanced; Heavy is narrow and deep. Distinct cards are
+> prioritised; each featured archetype is a support cluster, and dominant themes
+> stay close to their cube share.
+
+`DraftForm` owns `useArchetypeCollation`/`archetypeLevel`, sessionStorage,
+validation and the payload; `processCardPool` applies it to every method.
+
+**Sparse-archetype warning.** Use a non-blocking `Alert variant="warning"` in
+the existing warning area (near the custom-rarity warning,
+`DraftForm.svelte:1195`), **not** `optionErrorMessage` (which blocks the start).
+Trigger when `eligibleCopies < level.f * poolSize` (the cube saturates the
+budget) or `K >= eligibleArchetypes` (the level features every eligible
+archetype, so there is no subset). Message:
+
+> This cube has few enough archetype cards that {level} will present every
+> eligible archetype rather than a subset. Choose Light for more variety, or
+> turn Archetype focus off.
+
+GOAT at Standard P>=180 and Edison/dino at P>=360 are the common cases. The
+warning explains the pool-size breakpoint and gives the recommendation; it does
+not block draft creation.
+
+**Rarity and extra deck.** Make archetype collation and rarity mutually
+exclusive in v1 (the existing `RarityDistribution`/`extraDeckAtEnd` pattern);
+compose with "move extra deck to end" by selecting first, then moving
+extra-deck cards last. Compose with rarity only after a defined order is
+designed.
+
+**Pool size.** `K=B/(2m)` and the floors scale with P; the 120/140/180/240/360/480 sweep is the
+initial matrix; 120 and 140 are the typical 2-player pools. Add P=60/720 where the cube supply allows; the sparse warning
+covers the saturation/all-featured breakpoints.
+
+**Tests.** Pure `selectArchetypePool` module with an injectable RNG:
+support/distinct/starvation, one-card/one-distinct, all-one-archetype,
+all-filler, P=60/120/140/180/240/360/480/720, every draft mode, deterministic seed,
+and the warning condition. UI: sessionStorage, payload, mutual exclusion,
+warning placement; server: no change.
+
+**Rollout.** Opt-in, web-first. Discord is a follow-up: `payloadCube` currently
+uses `apiData.type` only for extra-deck; the archetype option needs
+`apiData.archetype` passed. No seed is persisted; no server-side re-derivation.
+
+**Open decisions.** The one real tuning question is Standard/Heavy
+depth-vs-fidelity (test `m=5` or `K=B/(2.25–2.5m)` for a lower TV while keeping
+commitment). Rarity exclusivity, Standard default, the GOAT hint and the
+commit 6/3 target are product choices.
+
+**Non-goals.** Option 2 in the app; a hard per-archetype cap; server-side
+re-derivation; persisted seeds; rarity composition in v1.

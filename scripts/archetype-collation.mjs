@@ -28,7 +28,10 @@ const LEVELS = {
 	heavy: { f: 0.8, m: 6, sigma: 0.9 }
 };
 
-const POOL_SIZES = [180, 360];
+const POOL_SIZES = (process.env.POOLS ?? '180,360')
+	.split(',')
+	.map(Number)
+	.filter((p) => Number.isInteger(p) && p > 0);
 const DEFAULT_SEEDS = 100;
 const COMMIT_MIN = 6;
 const DISTINCT_MIN = 3;
