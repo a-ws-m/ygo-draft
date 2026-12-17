@@ -62,6 +62,10 @@ export function formatCardsFromDatabase(
 		api_data: any;
 		quantity?: number;
 		custom_rarity?: string | null;
+		index?: number;
+		bundle_parent_index?: number | null;
+		is_free?: boolean;
+		role_key?: string;
 	}>
 ): any[] {
 	if (cards.length === 0) {
@@ -92,6 +96,11 @@ export function formatCardsFromDatabase(
 			rarity: card.api_data.misc_info?.[0]?.md_rarity
 		},
 		quantity: card.quantity || 1,
-		custom_rarity: card.custom_rarity || null
+		custom_rarity: card.custom_rarity || null,
+		index: card.index,
+		bundle_parent_index: card.bundle_parent_index ?? null,
+		is_free: card.is_free === true,
+		isFree: card.is_free === true,
+		role_key: card.role_key
 	}));
 }

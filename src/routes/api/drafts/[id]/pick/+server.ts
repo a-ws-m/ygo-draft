@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { env } from 'cloudflare:workers';
 import { getDb } from '#lib/server/db/index.ts';
 import { cubes, drafts } from '#lib/server/db/schema.ts';
@@ -36,11 +36,43 @@ export const POST = async ({ params, request, locals }) => {
 	if (index < rangeStart || index > rangeEnd)
 		return fail(403, `Pick index ${index} is outside your range ${rangeStart}..${rangeEnd}`);
 
-	const claimed = await db
-		.update(cubes)
-		.set({ picked: true, owner: locals.user.id })
-		.where(and(eq(cubes.draftId, params.id), eq(cubes.index, index), eq(cubes.picked, false)))
-		.returning({ id: cubes.id });
+	// Claim the pool parent and its attached rows together. The child update only
+	// runs when the parent update in the same batch actually claimed the row, so a
+	// duplicate/racing pick cannot strand a partial bundle.
+	const parentOwned = sql`exists (
+		select 1 from cubes p
+		where p.draft_id = ${params.id}
+		  and p."index" = ${index}
+		  and p.owner = ${locals.user.id}
+		  and p.picked = 1
+	)`;
+	const [claimed] = await db.batch([
+		db
+			.update(cubes)
+			.set({ picked: true, owner: locals.user.id })
+			.where(
+				and(
+					eq(cubes.draftId, params.id),
+					eq(cubes.index, index),
+					eq(cubes.picked, false),
+					isNull(cubes.bundleParentIndex),
+					eq(cubes.isFree, false)
+				)
+			)
+			.returning({ id: cubes.id }),
+		db
+			.update(cubes)
+			.set({ picked: true, owner: locals.user.id })
+			.where(
+				and(
+					eq(cubes.draftId, params.id),
+					eq(cubes.bundleParentIndex, index),
+					eq(cubes.picked, false),
+					parentOwned
+				)
+			)
+			.returning({ id: cubes.id })
+	]);
 	if (claimed.length === 0) return fail(409, 'Card already picked');
 
 	// Async drafts have no DO, so whole-draft completion is detected here: every
@@ -51,7 +83,14 @@ export const POST = async ({ params, request, locals }) => {
 	const counts = await db
 		.select({ owner: cubes.owner, n: sql<number>`count(*)` })
 		.from(cubes)
-		.where(and(eq(cubes.draftId, params.id), eq(cubes.picked, true)))
+		.where(
+			and(
+				eq(cubes.draftId, params.id),
+				eq(cubes.picked, true),
+				isNull(cubes.bundleParentIndex),
+				eq(cubes.isFree, false)
+			)
+		)
 		.groupBy(cubes.owner);
 	const picked = new Map(counts.map((r) => [r.owner, r.n]));
 	const allDone =

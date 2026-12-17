@@ -17,11 +17,17 @@
  */
 
 import { fairOffsets } from '../src/lib/utils/rochester-order.ts';
-import { picksBeforeRound, rochesterPlan } from '../src/lib/utils/rochester.ts';
+import { rochesterPlan } from '../src/lib/utils/rochester.ts';
 
 export interface EngineCard {
 	/** The cube row index; the only field the engine reads (rochester looks cards up by it). */
 	index: number;
+	/** Pool rows carry an owner; attached/free rows do not. */
+	owner?: string | null;
+	/** This row is attached to the pool row at this index. */
+	bundleParentIndex?: number | null;
+	/** This row is in every player's deck. */
+	isFree?: boolean;
 	[key: string]: unknown;
 }
 
@@ -47,6 +53,8 @@ export interface DraftState {
 	numberOfPiles: number;
 	packSize: number;
 	fairRochesterOrder?: boolean;
+	/** Rochester: picking a bundle makes that player sit out the next rotation. */
+	bundleSkipTurn?: boolean;
 	draftedDeckSize: number;
 	/** Whether the finished results show every player's deck (privacy gate for the recap). */
 	showAllDecks: boolean;
@@ -64,36 +72,59 @@ export interface DraftState {
 	grid: (EngineCard | null)[][];
 	completedPlayers: number[];
 	draftedDecks: EngineCard[][];
+	/** Attached cards keyed by their parent's pool index. */
+	bundles: Record<number, EngineCard[]>;
+	/** Cards every player starts with. */
+	freeCards: EngineCard[];
+	/** Actual pool-card picks per player; bundles/free cards never increment it. */
+	picksMade: number[];
+	/** Rochester rotations completed in the current round. */
+	roundPicks: number;
+	/** Pending sit-out, consumed at the next rotation reset. */
+	skipNext: boolean[];
+	/** Players sitting out the current rotation. */
+	skippingPlayers: number[];
 }
 
 /** Compact card reference sent over the socket: its D1 card `id` + cube `index`. */
 export interface WireCard {
 	id: number;
 	index: number;
+	/** Present on free rows, for the results/deck badges. */
+	isFree?: boolean;
 }
 
 /** The broadcast state: identical to `DraftState` but every card is a `WireCard`. */
 export interface WireState extends Omit<
 	DraftState,
-	'deck' | 'piles' | 'rounds' | 'grid' | 'draftedDecks'
+	'deck' | 'piles' | 'rounds' | 'grid' | 'draftedDecks' | 'bundles' | 'freeCards'
 > {
 	deck: WireCard[];
 	piles: WireCard[][];
 	rounds: WireCard[][][];
 	grid: (WireCard | null)[][];
 	draftedDecks: WireCard[][];
+	bundles: Record<number, WireCard[]>;
+	freeCards: WireCard[];
 }
 
 /** The slim per-broadcast projection: keep the cube index (engine key), drop card bodies. */
 export function toWireState(state: DraftState): WireState {
-	const slim = (c: EngineCard): WireCard => ({ id: c.id as number, index: c.index });
+	const slim = (c: EngineCard): WireCard =>
+		c.isFree
+			? { id: c.id as number, index: c.index, isFree: true }
+			: { id: c.id as number, index: c.index };
 	return {
 		...state,
 		deck: state.deck.map(slim),
 		piles: state.piles.map((pile) => pile.map(slim)),
 		rounds: state.rounds.map((round) => round.map((pack) => pack.map(slim))),
 		grid: state.grid.map((row) => row.map((card) => (card ? slim(card) : null))),
-		draftedDecks: state.draftedDecks.map((deck) => deck.map(slim))
+		draftedDecks: state.draftedDecks.map((deck) => deck.map(slim)),
+		bundles: Object.fromEntries(
+			Object.entries(state.bundles).map(([index, cards]) => [index, cards.map(slim)])
+		) as Record<number, WireCard[]>,
+		freeCards: state.freeCards.map(slim)
 	};
 }
 
@@ -105,6 +136,7 @@ export interface DraftInit {
 	numberOfPiles: number;
 	packSize: number;
 	fairRochesterOrder?: boolean;
+	bundleSkipTurn?: boolean;
 	draftedDeckSize: number;
 	/** Defaults to false when omitted (web-created drafts pass it through explicitly). */
 	showAllDecks?: boolean;
@@ -129,6 +161,7 @@ export function init(init: DraftInit, cards: EngineCard[]): DraftState {
 		numberOfPiles: init.numberOfPiles || 3,
 		packSize: init.packSize || 15,
 		...(method === 'rochester' && init.fairRochesterOrder === true && { fairRochesterOrder: true }),
+		...(method === 'rochester' && init.bundleSkipTurn === true && { bundleSkipTurn: true }),
 		draftedDeckSize: init.draftedDeckSize,
 		showAllDecks: init.showAllDecks ?? false,
 		started: true,
@@ -144,11 +177,25 @@ export function init(init: DraftInit, cards: EngineCard[]): DraftState {
 		selectedPlayers: [],
 		grid: [],
 		completedPlayers: [],
-		draftedDecks: init.participants.map(() => [])
+		draftedDecks: init.participants.map(() => []),
+		bundles: {},
+		freeCards: [],
+		picksMade: init.participants.map(() => 0),
+		roundPicks: 0,
+		skipNext: init.participants.map(() => false),
+		skippingPlayers: []
 	};
 
-	// The client filters out already-owned cards before initializing.
-	state.deck = cards.filter((card) => !card.owner);
+	// Only pool rows are dealt. Attached rows are grouped by parent; free rows go
+	// into every deck. The client filters out already-owned pool cards.
+	const pool = cards.filter((card) => !card.isFree && card.bundleParentIndex == null);
+	state.deck = pool.filter((card) => !card.owner);
+	state.freeCards = cards.filter((card) => card.isFree === true);
+	for (const card of cards) {
+		if (card.bundleParentIndex == null) continue;
+		(state.bundles[card.bundleParentIndex] ??= []).push(card);
+	}
+	state.draftedDecks = init.participants.map(() => [...state.freeCards]);
 
 	if (method === 'winston') initWinston(state);
 	else if (method === 'rochester') initRochester(state);
@@ -186,6 +233,16 @@ export function applyAction(
 	}
 }
 
+/**
+ * Add picked pool cards and every attached card to a player's deck. Returns true
+ * when at least one attached card came along, which drives the Rochester penalty.
+ */
+function awardCards(s: DraftState, playerIndex: number, cards: EngineCard[]): boolean {
+	const attached = cards.flatMap((card) => s.bundles[card.index] ?? []);
+	s.draftedDecks[playerIndex].push(...cards, ...attached);
+	return attached.length > 0;
+}
+
 // ── Winston ─────────────────────────────────────────────────────────────────
 
 function initWinston(s: DraftState): void {
@@ -215,7 +272,8 @@ function applyWinston(s: DraftState, action: DraftAction, playerIndex: number): 
 function acceptPile(s: DraftState, playerIndex: number): ApplyResult {
 	const acceptedPileIndex = s.currentPileIndex;
 	const pile = s.piles[acceptedPileIndex] ?? [];
-	s.draftedDecks[playerIndex].push(...pile);
+	awardCards(s, playerIndex, pile);
+	s.picksMade[playerIndex] += pile.length;
 	s.lastAcceptedPile = acceptedPileIndex;
 	s.piles[acceptedPileIndex] = s.deck.length > 0 ? [s.deck.shift()!] : [];
 
@@ -273,7 +331,10 @@ function declinePile(s: DraftState, playerIndex: number): ApplyResult {
 		// NOTE: preserves the client's missing reset — currentPileIndex stays here.
 		if (!isDeckEmpty) {
 			const newCard = s.deck.shift();
-			if (newCard) s.draftedDecks[playerIndex].push(newCard);
+			if (newCard) {
+				awardCards(s, playerIndex, [newCard]);
+				s.picksMade[playerIndex] += 1;
+			}
 		}
 		return { ok: true, events: moveToNextPlayer(s, s.currentPileIndex + 1) };
 	}
@@ -366,7 +427,9 @@ function applyRochester(
 	if (cardToPickIndex === -1) return { ok: false, error: 'Card is not in your current pack' };
 
 	const [pickedCard] = pack.splice(cardToPickIndex, 1);
-	s.draftedDecks[playerIndex].push(pickedCard);
+	const tookBundle = awardCards(s, playerIndex, [pickedCard]);
+	s.picksMade[playerIndex] += 1;
+	if (tookBundle && s.bundleSkipTurn) s.skipNext[playerIndex] = true;
 	if (!s.selectedPlayers.includes(playerIndex)) s.selectedPlayers.push(playerIndex);
 
 	const events: DraftEvent[] = [
@@ -387,17 +450,19 @@ function applyRochester(
  */
 function rotatePacksAndAdvanceRound(s: DraftState, schedule?: RochesterSchedule): DraftEvent[] {
 	s.selectedPlayers = [];
+	s.skippingPlayers = [];
+	s.roundPicks++;
 
 	const plan = rochesterPlan(s.numberOfPlayers, s.packSize, s.draftedDeckSize);
 	const depth = plan.picksPerRound[s.currentRound];
-	const picksThisRound = s.draftedDecks[0].length - picksBeforeRound(plan, s.currentRound);
-	const roundDone = picksThisRound >= depth;
+	const roundDone = s.roundPicks >= depth;
 
 	if (roundDone) {
 		// Discard the K-D cards left in every pack of the closed round.
 		for (const pack of s.rounds[s.currentRound]) pack.length = 0;
 		if (s.currentRound < s.rounds.length - 1) {
 			s.currentRound++;
+			s.roundPicks = 0;
 		} else {
 			s.finished = true;
 			// finishDraft() returns before the packs-rotated broadcast in the client.
@@ -407,8 +472,8 @@ function rotatePacksAndAdvanceRound(s: DraftState, schedule?: RochesterSchedule)
 
 	if (s.fairRochesterOrder) {
 		const newDepth = plan.picksPerRound[s.currentRound];
-		// Zero-based within the round: a fresh round starts at pick 0.
-		const pick = s.draftedDecks[0].length - picksBeforeRound(plan, s.currentRound);
+		// Zero-based within the round: the first rotation is pick 0.
+		const pick = s.roundPicks;
 		const offsets =
 			schedule?.[`${s.packSize}:${newDepth}`] ??
 			fairOffsets(s.numberOfPlayers, s.packSize, newDepth);
@@ -417,6 +482,7 @@ function rotatePacksAndAdvanceRound(s: DraftState, schedule?: RochesterSchedule)
 			s.currentPackIndex[i] = (i + s.currentRound + offset) % s.numberOfPlayers;
 		}
 	} else if (roundDone) {
+		// A fresh round starts with each seat on its own pack.
 		for (let i = 0; i < s.numberOfPlayers; i++) s.currentPackIndex[i] = i;
 	} else {
 		// Odd rounds clockwise, even rounds counter-clockwise.
@@ -427,6 +493,17 @@ function rotatePacksAndAdvanceRound(s: DraftState, schedule?: RochesterSchedule)
 			s.currentPackIndex[i] = newPackIndex;
 		}
 	}
+
+	// Consume sit-outs earned by the rotation that just ended. A skipped rotation
+	// still counts toward the round, so it must not wait for input that can't come.
+	for (let i = 0; i < s.numberOfPlayers; i++) {
+		if (!s.skipNext[i]) continue;
+		s.skipNext[i] = false;
+		s.selectedPlayers.push(i);
+		s.skippingPlayers.push(i);
+	}
+	if (s.selectedPlayers.length === s.numberOfPlayers)
+		return rotatePacksAndAdvanceRound(s, schedule);
 
 	return [
 		{
@@ -481,7 +558,8 @@ function applyGrid(s: DraftState, action: DraftAction, playerIndex: number): App
 		}
 	}
 
-	s.draftedDecks[playerIndex].push(...selectedCards);
+	awardCards(s, playerIndex, selectedCards);
+	s.picksMade[playerIndex] += selectedCards.length;
 	refillGrid(s, gridSize);
 
 	return { ok: true, events: gridMoveToNextPlayer(s, playerIndex, selectionType, index) };
@@ -502,9 +580,9 @@ function gridMoveToNextPlayer(
 	selectionType: 'row' | 'column',
 	index: number
 ): DraftEvent[] {
-	const playerDraftedCards = s.draftedDecks[playerIndex].length;
+	// Count actual pool picks, not deck length: attached/free cards would inflate it.
 	const targetDeckSize = s.draftedDeckSize || 60;
-	const hasCompletedDraft = playerDraftedCards >= targetDeckSize;
+	const hasCompletedDraft = s.picksMade[playerIndex] >= targetDeckSize;
 
 	if (hasCompletedDraft && !s.completedPlayers.includes(playerIndex)) {
 		s.completedPlayers.push(playerIndex);

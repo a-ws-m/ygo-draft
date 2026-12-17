@@ -1,6 +1,7 @@
 import { and, eq, gte, inArray, sql } from 'drizzle-orm';
 import type { Db } from '#lib/server/db/index.ts';
-import { cards, cubes, drafts, publicCubes } from '#lib/server/db/schema.ts';
+import { cards, cubes, drafts, publicCubes, type CubeCard } from '#lib/server/db/schema.ts';
+import { validateCubeRoles } from '#lib/server/cube-hash.ts';
 import type { CreateDraftRequest } from '#lib/api/types.ts';
 import { rochesterPlan } from '#lib/utils/rochester.ts';
 
@@ -16,9 +17,10 @@ const MIN_POOL_SIZE = 24;
 export const MIN_DRAFTED_DECK_SIZE = 8;
 const MAX_NAME_LENGTH = 60; // draft label cap, enforced server-side
 const DRAFT_METHODS = new Set(['winston', 'rochester', 'grid', 'asynchronous']);
-// D1 caps a statement at 100 bound params. Drizzle binds 5 per cube row
-// (draft_id, card_id, index, picked, custom_rarity) → 20 rows per insert.
-const CUBE_BATCH = 20;
+// D1 caps a statement at 100 bound params. Drizzle binds 7 per cube row
+// (draft_id, card_id, index, picked, custom_rarity, bundle_parent_index, is_free)
+// → 14 rows per insert.
+const CUBE_BATCH = 14;
 const ID_CHUNK = 100; // D1 caps each statement at 100 bound params.
 // Statements are grouped into `db.batch` calls: a batch is ONE round-trip (and one
 // subrequest), while each inner statement still respects the 100-param cap. At the
@@ -33,6 +35,25 @@ const chunk = <T>(arr: T[], size: number): T[][] => {
 	for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
 	return out;
 };
+
+type CubeRowInput = CreateDraftRequest['cubes'][number];
+
+/** Pool rows are dealt; attached and free rows are extra. */
+const isPoolRow = (c: CubeRowInput): boolean => !c.is_free && c.bundle_parent_index == null;
+
+/** Keep `required` pool rows, their attached rows, and every free row. */
+function trimRochesterRows(rows: CubeRowInput[], required: number): CubeRowInput[] {
+	const pool = rows
+		.filter(isPoolRow)
+		.sort((a, b) => a.index - b.index)
+		.slice(0, required);
+	const kept = new Set(pool.map((c) => c.index));
+	return [
+		...pool,
+		...rows.filter((c) => c.bundle_parent_index != null && kept.has(c.bundle_parent_index)),
+		...rows.filter((c) => c.is_free === true)
+	];
+}
 
 /** Optional size field: absent is fine, otherwise a positive integer ≤ max. */
 const sizeError = (value: unknown, name: string): string | null =>
@@ -81,6 +102,8 @@ export async function createDraft(
 		return { ok: false, status: 400, error: 'fair_rochester_order must be a boolean' };
 	if (d.show_all_decks !== undefined && typeof d.show_all_decks !== 'boolean')
 		return { ok: false, status: 400, error: 'show_all_decks must be a boolean' };
+	if (d.bundle_skip_turn !== undefined && typeof d.bundle_skip_turn !== 'boolean')
+		return { ok: false, status: 400, error: 'bundle_skip_turn must be a boolean' };
 	// Optional host option: advertise in the Discord #lfg channel. Validated only —
 	// the advert itself is fired by the route after this create succeeds.
 	if (body.advertise !== undefined && typeof body.advertise !== 'boolean')
@@ -103,6 +126,75 @@ export async function createDraft(
 			status: 400,
 			error: `drafted_deck_size must be at least ${MIN_DRAFTED_DECK_SIZE}`
 		};
+	// Cube checks run before any insert, so a bad cube leaves no draft row behind.
+	const cubeIndexes = new Set<number>();
+	for (const c of cubeInput) {
+		if (!Number.isInteger(c.card_id) || c.card_id <= 0)
+			return { ok: false, status: 400, error: 'Each cube needs an integer card_id > 0' };
+		if (!Number.isInteger(c.index))
+			return { ok: false, status: 400, error: 'Each cube needs an integer index' };
+		if (cubeIndexes.has(c.index))
+			return { ok: false, status: 400, error: 'Cube indexes must be unique' };
+		cubeIndexes.add(c.index);
+		if (c.is_free !== undefined && typeof c.is_free !== 'boolean')
+			return { ok: false, status: 400, error: 'is_free must be a boolean' };
+		if (
+			c.bundle_parent_index !== undefined &&
+			c.bundle_parent_index !== null &&
+			!Number.isInteger(c.bundle_parent_index)
+		)
+			return { ok: false, status: 400, error: 'bundle_parent_index must be an integer or null' };
+		if (c.is_free && c.bundle_parent_index != null)
+			return { ok: false, status: 400, error: 'A card cannot be both free and attached' };
+	}
+	if (cubeInput.length > MAX_POOL_SIZE)
+		return {
+			ok: false,
+			status: 400,
+			error: `cubes must contain at most ${MAX_POOL_SIZE} entries`
+		};
+
+	const byIndex = new Map(cubeInput.map((c) => [c.index, c]));
+	const poolRows = cubeInput.filter(isPoolRow);
+	const poolCount = poolRows.length;
+	const poolIds = new Set(poolRows.map((c) => c.card_id));
+	const freeIds = new Set(cubeInput.filter((c) => c.is_free).map((c) => c.card_id));
+	const bundleIds = new Set(
+		cubeInput.filter((c) => c.bundle_parent_index != null).map((c) => c.card_id)
+	);
+	if (poolCount === 0)
+		return { ok: false, status: 400, error: 'cubes must contain at least one pool card' };
+	for (const c of cubeInput) {
+		if (c.bundle_parent_index == null) continue;
+		const parent = byIndex.get(c.bundle_parent_index);
+		if (!parent) return { ok: false, status: 400, error: 'Attached card has no parent row' };
+		if (!isPoolRow(parent))
+			return { ok: false, status: 400, error: 'Attached cards must point at a pool card' };
+	}
+	for (const id of bundleIds) {
+		if (poolIds.has(id) || freeIds.has(id))
+			return {
+				ok: false,
+				status: 400,
+				error: `Card ${id} cannot be both attached and pool/free`
+			};
+	}
+	for (const id of freeIds) {
+		if (poolIds.has(id))
+			return { ok: false, status: 400, error: `Card ${id} cannot be both free and pool` };
+	}
+	const roleError = validateCubeRoles(cubeInput as CubeCard[]);
+	if (roleError) return { ok: false, status: 400, error: roleError };
+	// Async slices and Rochester packs address the pool as a contiguous 0-based
+	// range (packSlice and the pick route both index directly), so a gap or offset
+	// would hand a participant the wrong cards. Extras sit after the pool.
+	if ([...poolRows].sort((a, b) => a.index - b.index).some((c, i) => c.index !== i))
+		return {
+			ok: false,
+			status: 400,
+			error: 'Cube pool indexes must be a contiguous 0-based range'
+		};
+
 	// Async drafts slice the pool into one disjoint contiguous range per participant
 	// (asyncDraftManager.ts). The pool must cover every slice or the later
 	// participants read past the end and get empty packs. Mirrors the client formula.
@@ -126,15 +218,15 @@ export async function createDraft(
 					`${d.number_of_players} players needs at least number_of_players × pack_size × ` +
 					`ceil(drafted_deck_size / picks_per_pack) = ${required}`
 			};
-		// The cube rows must cover every slice, not just fit within `pool_size`:
-		// a short payload leaves the later slices empty, so those picks 403 forever
-		// and the draft can never reach `finished`.
-		if (cubeInput.length < required)
+		// The pool must cover every slice, not just fit within `pool_size`: a short
+		// payload leaves the later slices empty, so those picks 403 forever and the
+		// draft can never reach `finished`.
+		if (poolCount < required)
 			return {
 				ok: false,
 				status: 400,
 				error:
-					`cubes has ${cubeInput.length} entries: an asynchronous draft for ` +
+					`cubes has ${poolCount} pool cards: an asynchronous draft for ` +
 					`${d.number_of_players} players needs at least ${required}`
 			};
 	}
@@ -169,49 +261,23 @@ export async function createDraft(
 					`pool_size must be ${rochester.poolRequired} for a Rochester draft: ` +
 					`${d.number_of_players} players × ${packSize} cards × ${rochester.rounds} rounds`
 			};
-		if (cubeInput.length < rochester.poolRequired)
+		if (poolCount < rochester.poolRequired)
 			return {
 				ok: false,
 				status: 400,
-				error: `pool_size ${d.pool_size} needs at least ${rochester.poolRequired}; cubes has ${cubeInput.length}`
+				error: `pool_size ${d.pool_size} needs at least ${rochester.poolRequired}; cubes has ${poolCount} pool cards`
 			};
 	}
-	if (cubeInput.length === 0 || (!rochester && cubeInput.length > d.pool_size))
+	if (!rochester && poolCount > d.pool_size)
 		return {
 			ok: false,
 			status: 400,
-			error: `cubes must contain 1..${d.pool_size} entries`
+			error: `cubes must contain 1..${d.pool_size} pool cards`
 		};
-	// Cube checks run before any insert, so a bad cube leaves no draft row behind.
-	for (const c of cubeInput) {
-		if (!Number.isInteger(c.card_id) || c.card_id <= 0)
-			return { ok: false, status: 400, error: 'Each cube needs an integer card_id > 0' };
-		if (!Number.isInteger(c.index))
-			return { ok: false, status: 400, error: 'Each cube needs an integer index' };
-	}
-	// Rochester deals exactly the planned pool (the payload builder already trims);
-	// this sort-and-slice is the safety net for a surplus payload.
-	const insertCubes = rochester
-		? [...cubeInput].sort((a, b) => a.index - b.index).slice(0, rochester.poolRequired)
-		: cubeInput;
-	const cubeIndexes = new Set<number>();
-	let minIndex = Infinity;
-	let maxIndex = -Infinity;
-	for (const c of insertCubes) {
-		if (cubeIndexes.has(c.index))
-			return { ok: false, status: 400, error: 'Cube indexes must be unique' };
-		cubeIndexes.add(c.index);
-		if (c.index < minIndex) minIndex = c.index;
-		if (c.index > maxIndex) maxIndex = c.index;
-	}
-	// Async slices and Rochester packs address the pool as a contiguous 0-based range
-	// (packSlice and the pick route both index directly), so a gap or offset would
-	// hand a participant the wrong cards.
-	if (
-		(d.draft_method === 'asynchronous' || rochester) &&
-		(minIndex !== 0 || maxIndex !== insertCubes.length - 1)
-	)
-		return { ok: false, status: 400, error: 'Cube indexes must be a contiguous 0-based range' };
+
+	// Rochester deals exactly the planned pool. Keep each retained parent's attached
+	// rows and every free row; slicing the combined sorted list would orphan/cut them.
+	const insertCubes = rochester ? trimRochesterRows(cubeInput, rochester.poolRequired) : cubeInput;
 
 	// Optional launch source: must be a live public cube. The launch itself is
 	// recorded only when the draft finishes (see `recordCubeLaunch`).
@@ -267,6 +333,7 @@ export async function createDraft(
 		draftedDeckSize: d.drafted_deck_size ?? null,
 		picksPerPack: d.picks_per_pack ?? 1,
 		fairRochesterOrder: d.draft_method === 'rochester' && d.fair_rochester_order === true,
+		bundleSkipTurn: d.draft_method === 'rochester' && d.bundle_skip_turn === true,
 		showAllDecks: d.show_all_decks ?? false,
 		name: draftName || null,
 		sourceCubeId: d.source_cube_id ?? null
@@ -279,7 +346,9 @@ export async function createDraft(
 					draftId: id,
 					cardId: c.card_id,
 					index: c.index,
-					customRarity: c.custom_rarity ?? null
+					customRarity: c.custom_rarity ?? null,
+					bundleParentIndex: c.bundle_parent_index ?? null,
+					isFree: c.is_free === true
 				}))
 			)
 		);

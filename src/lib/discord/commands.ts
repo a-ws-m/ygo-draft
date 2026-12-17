@@ -87,6 +87,11 @@ export const DISCORD_COMMANDS: unknown[] = [
 					},
 					{
 						type: Option.BOOLEAN,
+						name: 'bundle_skip_turn',
+						description: 'Rochester: taking a bundle costs the next pick'
+					},
+					{
+						type: Option.BOOLEAN,
 						name: 'public',
 						description: 'Announce this draft in #lfg so anyone can join (default: off)'
 					},
@@ -150,6 +155,7 @@ export interface CreateSelectOptions {
 	showAllDecks?: boolean;
 	extraDeck?: boolean;
 	allowOverlap?: boolean;
+	bundleSkipTurn?: boolean;
 	public?: boolean;
 	name?: string;
 }
@@ -159,6 +165,7 @@ const FLAG_SHOW_ALL = 1;
 const FLAG_EXTRA_DECK = 2;
 const FLAG_OVERLAP = 4;
 const FLAG_PUBLIC = 8;
+const FLAG_BUNDLE_SKIP = 16;
 const CREATE_METHODS = ['winston', 'rochester', 'grid', 'asynchronous'] as const;
 
 const posOrDash = (value: number | undefined): string =>
@@ -175,6 +182,7 @@ export function createSelectId(o: CreateSelectOptions): string {
 		(o.showAllDecks ? FLAG_SHOW_ALL : 0) |
 		(o.extraDeck ? FLAG_EXTRA_DECK : 0) |
 		(o.allowOverlap ? FLAG_OVERLAP : 0) |
+		(o.bundleSkipTurn ? FLAG_BUNDLE_SKIP : 0) |
 		(o.public ? FLAG_PUBLIC : 0);
 	const base = [
 		'dc',
@@ -290,6 +298,7 @@ function parseCreateSelect(parts: string[]): ParsedCustomId {
 			showAllDecks: (flags & FLAG_SHOW_ALL) !== 0,
 			extraDeck: (flags & FLAG_EXTRA_DECK) !== 0,
 			allowOverlap: (flags & FLAG_OVERLAP) !== 0,
+			bundleSkipTurn: (flags & FLAG_BUNDLE_SKIP) !== 0,
 			public: (flags & FLAG_PUBLIC) !== 0,
 			name
 		}

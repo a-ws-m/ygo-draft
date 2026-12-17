@@ -25,6 +25,7 @@ export const toDraft = (d: DraftSelect): DraftRow => ({
 	picks_per_pack: d.picksPerPack,
 	show_all_decks: d.showAllDecks,
 	fair_rochester_order: d.fairRochesterOrder,
+	bundle_skip_turn: d.bundleSkipTurn,
 	name: d.name,
 	source_cube_id: d.sourceCubeId
 });
@@ -36,7 +37,9 @@ export const toCube = (c: CubeSelect): CubeRow => ({
 	index: c.index,
 	owner: c.owner,
 	picked: c.picked,
-	custom_rarity: c.customRarity
+	custom_rarity: c.customRarity,
+	bundle_parent_index: c.bundleParentIndex,
+	is_free: c.isFree
 });
 
 /**

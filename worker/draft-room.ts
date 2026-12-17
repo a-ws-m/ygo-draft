@@ -5,7 +5,7 @@ import { discordApi } from '../src/lib/discord/rest.ts';
 import { discordUserIdFor } from '../src/lib/discord/identity.ts';
 import { recordError, recordStage } from '../src/lib/discord/diagnostics.ts';
 import { fairOffsets } from '../src/lib/utils/rochester-order.ts';
-import { rochesterPlan } from '../src/lib/utils/rochester.ts';
+import { picksBeforeRound, rochesterPlan } from '../src/lib/utils/rochester.ts';
 import {
 	syncAnnouncementStarted,
 	syncDraftMessage,
@@ -709,7 +709,7 @@ export class DraftRoom extends DurableObject {
 		const draft = await this.env.DB.prepare(
 			`SELECT d.draft_method, d.number_of_players, d.number_of_piles, d.pack_size,
 			        d.drafted_deck_size, d.pool_size, d.participants, d.picks_per_pack,
-			        d.fair_rochester_order, d.show_all_decks, d.name, c.name AS cube_name
+			        d.fair_rochester_order, d.bundle_skip_turn, d.show_all_decks, d.name, c.name AS cube_name
 			   FROM drafts d
 			   LEFT JOIN public_cubes c ON c.id = d.source_cube_id
 			  WHERE d.id = ?`
@@ -725,6 +725,7 @@ export class DraftRoom extends DurableObject {
 				participants: string | null;
 				picks_per_pack: number | null;
 				fair_rochester_order: number;
+				bundle_skip_turn: number | null;
 				show_all_decks: number | null;
 				name: string | null;
 				cube_name: string | null;
@@ -760,7 +761,9 @@ export class DraftRoom extends DurableObject {
 			const deckSize =
 				draft.drafted_deck_size ?? Math.floor((draft.pool_size ?? 0) / numberOfPlayers);
 			const plan = rochesterPlan(numberOfPlayers, packSize, deckSize);
-			const unowned = cards.filter((c) => !c.owner).length;
+			const unowned = cards.filter(
+				(c) => !c.owner && c.bundleParentIndex == null && !c.isFree
+			).length;
 			if (unowned < plan.poolRequired) {
 				console.error(
 					JSON.stringify({
@@ -786,6 +789,7 @@ export class DraftRoom extends DurableObject {
 				draftedDeckSize:
 					draft.drafted_deck_size ?? Math.floor((draft.pool_size ?? 0) / numberOfPlayers),
 				fairRochesterOrder: draft.fair_rochester_order === 1,
+				bundleSkipTurn: !!draft.bundle_skip_turn,
 				showAllDecks: !!draft.show_all_decks
 			},
 			cards
@@ -838,14 +842,26 @@ export class DraftRoom extends DurableObject {
 	 */
 	private async loadCards(draftId: string): Promise<EngineCard[]> {
 		const { results } = await this.env.DB.prepare(
-			`SELECT c."index" AS idx, c.card_id, c.owner
+			`SELECT c."index" AS idx, c.card_id, c.owner, c.bundle_parent_index, c.is_free
 			   FROM cubes c
 			  WHERE c.draft_id = ? ORDER BY c."index"`
 		)
 			.bind(draftId)
-			.all<{ idx: number; card_id: number; owner: string | null }>();
+			.all<{
+				idx: number;
+				card_id: number;
+				owner: string | null;
+				bundle_parent_index: number | null;
+				is_free: number | null;
+			}>();
 
-		return results.map((row) => ({ index: row.idx, id: row.card_id, owner: row.owner }));
+		return results.map((row) => ({
+			index: row.idx,
+			id: row.card_id,
+			owner: row.owner,
+			bundleParentIndex: row.bundle_parent_index,
+			isFree: !!row.is_free
+		}));
 	}
 
 	/**
@@ -1078,14 +1094,32 @@ interface AdmissionRow {
  * only keys by `index`, so this is behaviour-preserving.
  */
 function hydrateState(wire: WireState): DraftState {
-	const full = (w: WireCard): EngineCard => ({ id: w.id, index: w.index });
+	const full = (w: WireCard): EngineCard =>
+		w.isFree ? { id: w.id, index: w.index, isFree: true } : { id: w.id, index: w.index };
+	const draftedDecks = wire.draftedDecks.map((deck) => deck.map(full));
+	const picksMade = wire.picksMade ?? draftedDecks.map((deck) => deck.length);
+	let roundPicks = wire.roundPicks ?? 0;
+	if (wire.roundPicks === undefined && wire.draftMethod === 'rochester') {
+		const plan = rochesterPlan(wire.numberOfPlayers, wire.packSize, wire.draftedDeckSize);
+		const before = picksBeforeRound(plan, wire.currentRound ?? 0);
+		const completed = picksMade.length > 0 ? Math.min(...picksMade) - before : 0;
+		roundPicks = Math.max(0, Math.min(plan.picksPerRound[wire.currentRound ?? 0] ?? 0, completed));
+	}
 	return {
 		...wire,
 		deck: wire.deck.map(full),
 		piles: wire.piles.map((pile) => pile.map(full)),
 		rounds: wire.rounds.map((round) => round.map((pack) => pack.map(full))),
 		grid: wire.grid.map((row) => row.map((card) => (card ? full(card) : null))),
-		draftedDecks: wire.draftedDecks.map((deck) => deck.map(full))
+		draftedDecks,
+		bundles: Object.fromEntries(
+			Object.entries(wire.bundles ?? {}).map(([index, cards]) => [index, cards.map(full)])
+		) as Record<number, EngineCard[]>,
+		freeCards: (wire.freeCards ?? []).map(full),
+		picksMade,
+		roundPicks,
+		skipNext: wire.skipNext ?? wire.participants.map(() => false),
+		skippingPlayers: wire.skippingPlayers ?? []
 	};
 }
 

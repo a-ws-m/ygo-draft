@@ -60,6 +60,9 @@ export const drafts = sqliteTable(
 		packSize: integer('pack_size'),
 		draftedDeckSize: integer('drafted_deck_size'),
 		picksPerPack: integer('picks_per_pack').default(1),
+		// Creator option: picking a bundled parent in Rochester makes that player
+		// sit out the next rotation. Off by default and ignored outside Rochester.
+		bundleSkipTurn: integer('bundle_skip_turn', { mode: 'boolean' }).default(false).notNull(),
 		// Creator-set option: show every participant's deck on the results screen.
 		// Off by default (owner decision) — the results screen then shows only the
 		// viewer's own deck.
@@ -139,7 +142,12 @@ export const cubes = sqliteTable(
 		index: integer('index'),
 		owner: text('owner'),
 		picked: integer('picked', { mode: 'boolean' }).default(false),
-		customRarity: text('custom_rarity')
+		customRarity: text('custom_rarity'),
+		// This row is attached to the pool row at this cube index. Attached rows are
+		// never dealt; they are awarded with their parent. No nesting.
+		bundleParentIndex: integer('bundle_parent_index'),
+		// This row belongs to every player's deck and is never dealt.
+		isFree: integer('is_free', { mode: 'boolean' }).default(false).notNull()
 	},
 	// A draft's cube indexes are unique — enforced here and by the create route, so
 	// the engine can key cards by `index` without collision.
@@ -157,6 +165,10 @@ export interface CubeCard {
 	card_id: number;
 	index: number;
 	custom_rarity?: string | null;
+	/** This row is attached to the row at this index (never dealt). */
+	bundle_parent_index?: number | null;
+	/** This row is in every player's deck (never dealt). */
+	is_free?: boolean;
 }
 
 /**

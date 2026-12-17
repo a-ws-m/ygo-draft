@@ -20,12 +20,23 @@ describe('toYdke', () => {
 	it('renders every empty section as an empty string', () => {
 		expect(toYdke([])).toBe('ydke://!!');
 	});
+
+	it('puts every side card in the third flat section, including Extra Deck types', () => {
+		expect(toYdke([], [main(1)])).toBe('ydke://!!AQAAAA==');
+		expect(toYdke([], [extra(10), main(20)])).toBe('ydke://!!CgAAABQAAAA=');
+	});
 });
 
 describe('convertToYdk', () => {
 	it('still repeats by quantity and splits main/extra', () => {
 		expect(convertToYdk([main(1, 2), extra(10)])).toBe(
 			'#created by YGO Draft\n#main\n1\n1\n#extra\n10\n'
+		);
+	});
+
+	it('writes a flat #side section and keeps Extra Deck types out of #extra', () => {
+		expect(convertToYdk([main(1)], [extra(10), main(20)])).toBe(
+			'#created by YGO Draft\n#main\n1\n#extra\n#side\n10\n20\n'
 		);
 	});
 });

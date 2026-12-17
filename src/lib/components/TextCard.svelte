@@ -31,6 +31,9 @@
 				archetype?: string;
 			};
 			quantity?: number;
+			isFree?: boolean;
+			bundle_parent_index?: number | null;
+			bundle?: { name?: string }[];
 		};
 		showDescription?: boolean;
 		clickable?: boolean;
@@ -75,6 +78,13 @@
 				<p class="font-body text-body-md text-on-surface font-medium">{card.name}</p>
 				{#if card.quantity && card.quantity > 1}
 					<Badge variant="outline" size="sm">x{card.quantity}</Badge>
+				{/if}
+				{#if card.isFree}<Badge variant="success" size="sm">Free</Badge>{/if}
+				{#if card.bundle?.length}
+					<Badge variant="outline" size="sm">Bundle ×{card.bundle.length}</Badge>
+				{/if}
+				{#if card.bundle_parent_index != null}
+					<Badge variant="outline" size="sm">Attached</Badge>
 				{/if}
 				{#if enableMultiSelect && !disableSelect && isSelected}
 					<Badge variant="primary" size="sm">

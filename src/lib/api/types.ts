@@ -20,6 +20,8 @@ export interface DraftRow {
 	show_all_decks: boolean;
 	/** Whether Rochester uses the deterministic fair seat/pack order. */
 	fair_rochester_order: boolean;
+	/** Rochester: picking a bundle makes the player sit out the next rotation. */
+	bundle_skip_turn: boolean;
 	/** Optional creator-supplied label, ≤60 chars. NULL when left blank. */
 	name: string | null;
 	/** Public cube this draft was launched from, if any. */
@@ -36,6 +38,10 @@ export interface CubeRow {
 	pile?: number | null;
 	picked: boolean | null;
 	custom_rarity: string | null;
+	/** Attached to the pool row at this index (never dealt). */
+	bundle_parent_index: number | null;
+	/** Part of every player's deck (never dealt). */
+	is_free: boolean;
 }
 
 export interface CardRow {
@@ -60,6 +66,8 @@ export interface DraftInput {
 	show_all_decks?: boolean;
 	/** Balance early and late pack visits across seats in Rochester. Defaults to false. */
 	fair_rochester_order?: boolean;
+	/** Rochester: picking a bundle makes the player sit out the next rotation. */
+	bundle_skip_turn?: boolean;
 	/** Optional label (trimmed, ≤60 chars server-side); empty/absent → NULL. */
 	name?: string;
 	/** Public cube this draft launches from, if any. Validated on create. */
@@ -70,6 +78,10 @@ export interface CubeInput {
 	card_id: number;
 	index: number;
 	custom_rarity?: string | null;
+	/** This row is attached to the pool row at this index (never dealt). */
+	bundle_parent_index?: number | null;
+	/** This row is in every player's deck (never dealt). */
+	is_free?: boolean;
 }
 
 export interface CreateDraftRequest {

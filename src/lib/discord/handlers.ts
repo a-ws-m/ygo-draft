@@ -6,7 +6,7 @@
  * announcement once and own every ephemeral reply.
  */
 import { env, waitUntil } from 'cloudflare:workers';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, ne, or, sql } from 'drizzle-orm';
 import { getDb, type Db } from '#lib/server/db/index.ts';
 import { cubes, discordBindings, drafts, publicCubes, user } from '#lib/server/db/schema.ts';
 import { createDraft, MIN_DRAFTED_DECK_SIZE } from '#lib/server/draft-create.ts';
@@ -336,10 +336,13 @@ async function createFromCube(
 
 	const cube = await resolveCube(db, cubeArg);
 	if (!cube) return complete(interaction, applicationId, note(`No cube named “${cubeArg}”.`));
-	await recordStage(db, 'create:cube-resolved', { cubeId: cube.id, cards: cube.cards.length });
+	const poolCount = cube.cards.filter(
+		(card) => !card.is_free && card.bundle_parent_index == null
+	).length;
+	await recordStage(db, 'create:cube-resolved', { cubeId: cube.id, cards: poolCount });
 
 	const cards = await payloadCube(db, cube.cards);
-	const payload = buildDraftPayload(cards, draftPayloadInput(opts, cube.id, cube.cards.length));
+	const payload = buildDraftPayload(cards, draftPayloadInput(opts, cube.id, poolCount));
 	await recordStage(db, 'create:payload-built', {
 		cubes: payload.cubes.length,
 		poolSize: payload.draft.pool_size
@@ -736,7 +739,10 @@ async function pick(interaction: DiscordInteraction, parsed: ParsedCustomId): Pr
 	// which nothing re-pushes — so confirm it here, naming the card picked.
 	if (parsed?.kind === 'rochester-pick') {
 		const seat = result.state.participants.indexOf(userId);
-		const picked = seat === -1 ? undefined : result.state.draftedDecks[seat]?.at(-1);
+		const picked =
+			seat === -1
+				? undefined
+				: result.state.draftedDecks[seat]?.find((card) => card.index === parsed.cardIndex);
 		const name = picked
 			? (await getCardMeta(db, [picked.id], result.state.draftId)).get(picked.id)?.name
 			: undefined;
@@ -869,15 +875,19 @@ async function deckCardIds(
 ): Promise<number[]> {
 	if (method !== 'asynchronous') {
 		const state = await roomState(draftId);
-		if (state) {
-			const index = state.participants.indexOf(userId);
-			if (index !== -1) return (state.draftedDecks[index] ?? []).map((card) => card.id);
-		}
+		if (!state) return [];
+		const index = state.participants.indexOf(userId);
+		return index === -1 ? [] : (state.draftedDecks[index] ?? []).map((card) => card.id);
 	}
 	const rows = await db
 		.select({ cardId: cubes.cardId })
 		.from(cubes)
-		.where(and(eq(cubes.draftId, draftId), eq(cubes.owner, userId), eq(cubes.picked, true)));
+		.where(
+			and(
+				eq(cubes.draftId, draftId),
+				or(and(eq(cubes.owner, userId), eq(cubes.picked, true)), eq(cubes.isFree, true))
+			)
+		);
 	return rows.map((row) => row.cardId).filter((id): id is number => id != null);
 }
 
@@ -988,6 +998,7 @@ function createOptions(options: DiscordCommandOption[]): CreateOptions {
 		showAllDecks: booleanOption(options, 'show_all_decks'),
 		extraDeck: booleanOption(options, 'extra_deck'),
 		allowOverlap: booleanOption(options, 'allow_overlap'),
+		bundleSkipTurn: booleanOption(options, 'bundle_skip_turn'),
 		public: booleanOption(options, 'public'),
 		source: parseSource(stringOption(options, 'source'))
 	};
@@ -1033,6 +1044,9 @@ async function payloadCube(
 		quantity: number;
 		apiData?: { type: string; archetype?: string };
 		custom_rarity?: string | null;
+		index?: number;
+		bundle_parent_index?: number | null;
+		is_free?: boolean;
 	}[]
 > {
 	const meta = await getCardMeta(db, [...new Set(cards.map((c) => c.card_id))]);
@@ -1043,7 +1057,10 @@ async function payloadCube(
 			type: meta.get(card.card_id)?.type ?? '',
 			archetype: meta.get(card.card_id)?.archetype
 		},
-		custom_rarity: card.custom_rarity ?? null
+		custom_rarity: card.custom_rarity ?? null,
+		index: card.index,
+		bundle_parent_index: card.bundle_parent_index ?? null,
+		is_free: card.is_free === true
 	}));
 }
 
@@ -1063,6 +1080,7 @@ function draftPayloadInput(o: CreateOptions, cubeId: string, cardCount: number):
 		draftedDeckSize: o.deckSize,
 		allowOverlap: !!o.allowOverlap,
 		showAllDecks: o.showAllDecks,
+		bundleSkipTurn: o.bundleSkipTurn,
 		name: o.name,
 		sourceCubeId: cubeId
 	};

@@ -92,7 +92,17 @@
 					.sort((a, b) => a.index - b.index)
 					.flatMap((c) => {
 						const row = byId.get(c.card_id);
-						return row ? [{ ...row, custom_rarity: c.custom_rarity ?? null }] : [];
+						return row
+							? [
+									{
+										...row,
+										index: c.index,
+										custom_rarity: c.custom_rarity ?? null,
+										bundle_parent_index: c.bundle_parent_index ?? null,
+										is_free: c.is_free === true
+									}
+								]
+							: [];
 					});
 				cubeCards = formatCardsFromDatabase(merged);
 				cubeName = loaded.name;
@@ -154,6 +164,8 @@
 					packSize: draft.pack_size,
 					picksPerPack: draft.picks_per_pack,
 					showAllDecks: draft.show_all_decks,
+					fairRochesterOrder: draft.fair_rochester_order,
+					bundleSkipTurn: draft.bundle_skip_turn,
 					// Round-trips the draft's label back into the form.
 					name: draft.name ?? undefined
 				};
@@ -173,7 +185,17 @@
 					.sort((a, b) => a.index - b.index)
 					.flatMap((c) => {
 						const row = byId.get(c.card_id);
-						return row ? [{ ...row, custom_rarity: c.custom_rarity ?? null }] : [];
+						return row
+							? [
+									{
+										...row,
+										index: c.index,
+										custom_rarity: c.custom_rarity ?? null,
+										bundle_parent_index: c.bundle_parent_index ?? null,
+										is_free: c.is_free === true
+									}
+								]
+							: [];
 					});
 				cubeCards = formatCardsFromDatabase(merged);
 				cubeName = loaded.name;
@@ -202,7 +224,13 @@
 		name?: string;
 		description?: string;
 		visibility?: CubeVisibility;
-		cards: { card_id: number; custom_rarity: string | null }[];
+		cards: {
+			card_id: number;
+			custom_rarity: string | null;
+			index?: number;
+			bundle_parent_index?: number | null;
+			is_free?: boolean;
+		}[];
 	};
 
 	function parsePendingCube(raw: string): PendingCube | null {
@@ -222,7 +250,11 @@
 			if (typeof c.card_id !== 'number' || !Number.isFinite(c.card_id)) return null;
 			cards.push({
 				card_id: c.card_id,
-				custom_rarity: typeof c.custom_rarity === 'string' ? c.custom_rarity : null
+				custom_rarity: typeof c.custom_rarity === 'string' ? c.custom_rarity : null,
+				index: typeof c.index === 'number' ? c.index : undefined,
+				bundle_parent_index:
+					typeof c.bundle_parent_index === 'number' ? c.bundle_parent_index : null,
+				is_free: c.is_free === true
 			});
 		}
 		return {
@@ -253,7 +285,17 @@
 				const byId = new Map(rows.map((row) => [row.id, row]));
 				const merged = pending.cards.flatMap((c) => {
 					const row = byId.get(c.card_id);
-					return row ? [{ ...row, custom_rarity: c.custom_rarity }] : [];
+					return row
+						? [
+								{
+									...row,
+									index: c.index,
+									custom_rarity: c.custom_rarity,
+									bundle_parent_index: c.bundle_parent_index ?? null,
+									is_free: c.is_free === true
+								}
+							]
+						: [];
 				});
 				cubeCards = formatCardsFromDatabase(merged);
 			} catch (e) {

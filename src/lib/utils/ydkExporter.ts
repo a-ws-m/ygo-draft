@@ -2,7 +2,7 @@
  * Converts a cube of Yu-Gi-Oh cards to YDK format
  * YDK format has sections for main deck, extra deck, and side deck
  */
-export function convertToYdk(cube: any[]): string {
+export function convertToYdk(cube: any[], side: any[] = []): string {
 	const { main, extra } = deckPasscodes(cube);
 
 	// YDK file header
@@ -17,6 +17,14 @@ export function convertToYdk(cube: any[]): string {
 	extra.forEach((id) => {
 		ydkContent += `${id}\n`;
 	});
+
+	const sideIds = flatPasscodes(side);
+	if (sideIds.length > 0) {
+		ydkContent += '#side\n';
+		sideIds.forEach((id) => {
+			ydkContent += `${id}\n`;
+		});
+	}
 
 	return ydkContent;
 }
@@ -37,6 +45,16 @@ function deckPasscodes(deck: any[]): { main: number[]; extra: number[] } {
 	return { main, extra };
 }
 
+/** Side-deck passcodes are flat: every card goes to `#side`, including Extra Deck types. */
+function flatPasscodes(deck: any[]): number[] {
+	const ids: number[] = [];
+	deck.forEach((card) => {
+		const quantity = card.quantity || 1;
+		for (let i = 0; i < quantity; i++) ids.push(card.id);
+	});
+	return ids;
+}
+
 /** One YDKE section: `ids` as uint32 little-endian bytes, base64-encoded. `''` when empty. */
 function encodeSection(ids: number[]): string {
 	const bytes = new Uint8Array(ids.length * 4);
@@ -52,9 +70,9 @@ function encodeSection(ids: number[]): string {
  * main / extra / side lists joined by `!`. A draft has no side deck, so the third
  * section is empty. This is the string dueling clients import.
  */
-export function toYdke(deck: any[]): string {
+export function toYdke(deck: any[], side: any[] = []): string {
 	const { main, extra } = deckPasscodes(deck);
-	return `ydke://${encodeSection(main)}!${encodeSection(extra)}!`;
+	return `ydke://${encodeSection(main)}!${encodeSection(extra)}!${encodeSection(flatPasscodes(side))}`;
 }
 
 /**

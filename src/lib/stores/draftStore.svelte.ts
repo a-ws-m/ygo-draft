@@ -38,6 +38,7 @@ export const store = $state({
 	currentRound: 0, // Current draft round
 	currentPackIndex: {} as Record<number, number>, // Map of player index to their current pack index
 	selectedPlayers: [] as number[], // Players who have made selections for the current turn
+	skippingPlayers: [] as number[], // Players sitting out this Rochester rotation
 	hasSelected: false // Whether this player has selected a card this turn
 });
 
@@ -99,6 +100,7 @@ export function resetDraftStore() {
 	store.currentRound = 0;
 	store.currentPackIndex = {};
 	store.selectedPlayers = [];
+	store.skippingPlayers = [];
 	store.hasSelected = false;
 	store.draftedDeckSize = 0;
 

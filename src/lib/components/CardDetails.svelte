@@ -17,6 +17,9 @@
 			name?: string;
 			type: string;
 			custom_rarity?: string | null;
+			isFree?: boolean;
+			bundle_parent_index?: number | null;
+			bundle?: { name?: string }[];
 			apiData: {
 				type: string;
 				desc: string;
@@ -123,6 +126,33 @@
 						<div class="gap-gutter-sm flex items-center">
 							<span class="font-body text-label-sm text-on-surface-variant">{raritySource}:</span>
 							<Badge variant={rarityVariant} size="sm">{displayRarity}</Badge>
+						</div>
+					{/if}
+
+					{#if card.isFree}
+						<div class="gap-gutter-sm flex items-center">
+							<Badge variant="success" size="sm">Free card</Badge>
+						</div>
+					{/if}
+
+					{#if card.bundle_parent_index != null}
+						<div class="gap-gutter-sm flex items-center">
+							<Badge variant="outline" size="sm">Attached to another card</Badge>
+						</div>
+					{/if}
+
+					{#if card.bundle?.length}
+						<div class="gap-gutter-sm flex flex-col">
+							<span class="font-body text-label-sm text-on-surface-variant">
+								Comes with {card.bundle.length} attached {card.bundle.length === 1
+									? 'card'
+									: 'cards'}:
+							</span>
+							<div class="gap-gutter-xs flex flex-wrap">
+								{#each card.bundle as attached (attached.name)}
+									<Badge variant="outline" size="sm">{attached.name}</Badge>
+								{/each}
+							</div>
 						</div>
 					{/if}
 				</div>

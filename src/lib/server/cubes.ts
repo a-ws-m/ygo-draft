@@ -2,7 +2,12 @@ import { and, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { cards, publicCubes, type CubeCard } from '#lib/server/db/schema.ts';
 import type { Db } from '#lib/server/db/index.ts';
 import type { PublicCubeRow } from '#lib/api/types.ts';
-import { cardsHash, cubeAggregates, type CubeRangeAggregates } from '#lib/server/cube-hash.ts';
+import {
+	cardsHash,
+	cubeAggregates,
+	validateCubeRoles,
+	type CubeRangeAggregates
+} from '#lib/server/cube-hash.ts';
 
 // Re-export the pure content-hash/aggregate helpers so existing importers of
 // this module keep working; the implementations live in `cube-hash.ts` (no DB
@@ -193,9 +198,50 @@ function parseCubeCards(input: unknown): { cards: CubeCard[] } | { error: string
 			return { error: 'Each card needs an integer card_id > 0' };
 		if (!Number.isInteger(c.index)) return { error: 'Each card needs an integer index' };
 		if (indexes.has(c.index)) return { error: 'Card indexes must be unique' };
+		if (c.is_free !== undefined && typeof c.is_free !== 'boolean')
+			return { error: 'is_free must be a boolean' };
+		const parent = c.bundle_parent_index ?? null;
+		if (parent !== null && !Number.isInteger(parent))
+			return { error: 'bundle_parent_index must be an integer or null' };
+		if (c.is_free && parent !== null) return { error: 'A card cannot be both free and attached' };
 		indexes.add(c.index);
-		out.push({ card_id: c.card_id, index: c.index, custom_rarity: c.custom_rarity ?? null });
+		out.push({
+			card_id: c.card_id,
+			index: c.index,
+			custom_rarity: c.custom_rarity ?? null,
+			bundle_parent_index: parent,
+			is_free: c.is_free === true
+		});
 	}
+
+	// Role checks run after the full list is known: a child must point at a real
+	// pool row, nesting is not allowed, and a card id cannot straddle roles.
+	const byIndex = new Map(out.map((c) => [c.index, c]));
+	const poolIds = new Set<number>();
+	const freeIds = new Set<number>();
+	const bundleIds = new Set<number>();
+	for (const c of out) {
+		if (c.is_free) freeIds.add(c.card_id);
+		else if (c.bundle_parent_index != null) bundleIds.add(c.card_id);
+		else poolIds.add(c.card_id);
+	}
+	if (poolIds.size === 0) return { error: 'cards must contain at least one pool card' };
+	for (const c of out) {
+		if (c.bundle_parent_index == null) continue;
+		const parent = byIndex.get(c.bundle_parent_index);
+		if (!parent) return { error: `Attached card ${c.index} has no parent row` };
+		if (parent.is_free || parent.bundle_parent_index != null)
+			return { error: `Attached card ${c.index} must point at a pool card` };
+	}
+	for (const id of bundleIds) {
+		if (poolIds.has(id) || freeIds.has(id))
+			return { error: `Card ${id} cannot be both attached and pool/free` };
+	}
+	for (const id of freeIds) {
+		if (poolIds.has(id)) return { error: `Card ${id} cannot be both free and pool` };
+	}
+	const roleError = validateCubeRoles(out);
+	if (roleError) return { error: roleError };
 	return { cards: out };
 }
 
@@ -241,7 +287,8 @@ export async function prepareCubeContent(
 		kind: 'ok',
 		content: {
 			cards: cubeCards,
-			cardCount: cubeCards.length,
+			// The library count is the draftable pool, not attached/free extras.
+			cardCount: cubeCards.filter((c) => !c.is_free && c.bundle_parent_index == null).length,
 			cardsHash: hash,
 			...cubeAggregates(cubeCards, tcgDates)
 		}

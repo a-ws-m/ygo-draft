@@ -163,6 +163,7 @@ describe('create select custom_id', () => {
 			showAllDecks: true,
 			extraDeck: true,
 			allowOverlap: true,
+			bundleSkipTurn: true,
 			public: true,
 			name: 'Friday Night'
 		});
@@ -179,6 +180,7 @@ describe('create select custom_id', () => {
 				showAllDecks: true,
 				extraDeck: true,
 				allowOverlap: true,
+				bundleSkipTurn: true,
 				public: true,
 				name: 'Friday Night'
 			}
@@ -196,6 +198,7 @@ describe('create select custom_id', () => {
 				showAllDecks: false,
 				extraDeck: false,
 				allowOverlap: false,
+				bundleSkipTurn: false,
 				public: false
 			}
 		});
@@ -213,6 +216,7 @@ describe('create select custom_id', () => {
 				showAllDecks: false,
 				extraDeck: false,
 				allowOverlap: false,
+				bundleSkipTurn: false,
 				public: false
 			}
 		});

@@ -12,6 +12,7 @@
 	} from '#lib/utils/draftManager.svelte.ts';
 	import CardList from '#lib/components/CardList.svelte';
 	import DeckExportPanel from '#lib/components/DeckExportPanel.svelte';
+	import DeckPileBoard from '#lib/components/DeckPileBoard.svelte';
 	import RochesterDraftView from '#lib/components/RochesterDraftView.svelte';
 	import WinstonDraftView from '#lib/components/WinstonDraftView.svelte';
 	import GridDraftView from '#lib/components/GridDraftView.svelte';
@@ -626,14 +627,21 @@
 										{draftStore.store.draftedDecks[index]?.length ?? 0} cards
 									</Badge>
 								</div>
-								<CardList
-									cube={draftStore.store.draftedDecks[index] ?? []}
-									showYdkDownload={false}
-									showChart={true}
-								/>
-								<!-- The export panel owns the .ydk download, next to the deck code
-								     copy. Rendered only for decks the viewer may see (outer guard). -->
-								<DeckExportPanel deck={draftStore.store.draftedDecks[index] ?? []} />
+								{#if playerId === draftStore.store.userId && myIndex !== -1}
+									<DeckPileBoard
+										deck={draftStore.store.draftedDecks[index] ?? []}
+										storageKey={`draft-piles:${draftStore.store.draftId}:${draftStore.store.userId}`}
+									/>
+								{:else}
+									<CardList
+										cube={draftStore.store.draftedDecks[index] ?? []}
+										showYdkDownload={false}
+										showChart={true}
+									/>
+									<!-- The export panel owns the .ydk download, next to the deck code
+									     copy. Rendered only for decks the viewer may see (outer guard). -->
+									<DeckExportPanel deck={draftStore.store.draftedDecks[index] ?? []} />
+								{/if}
 							</div>
 						</Card>
 					{/if}

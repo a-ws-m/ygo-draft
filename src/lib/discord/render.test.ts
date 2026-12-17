@@ -64,6 +64,12 @@ function state(over: Partial<WireState> = {}): WireState {
 		grid: [],
 		completedPlayers: [],
 		draftedDecks: [],
+		bundles: {},
+		freeCards: [],
+		picksMade: [0, 0],
+		roundPicks: 0,
+		skipNext: [false, false],
+		skippingPlayers: [],
 		...over
 	};
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import CardList from '#lib/components/CardList.svelte';
+	import DeckPileBoard from '#lib/components/DeckPileBoard.svelte';
 	import RulesModal from '#lib/components/RulesModal.svelte';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
@@ -90,7 +91,7 @@
 		isParticipant = participants.includes(draftStore.store.userId);
 		currentPack = data.currentPack;
 		draftStore.store.draftedDeck = data.pickedCards;
-		currentPickCount = data.pickedCards.length;
+		currentPickCount = data.poolPickCount;
 		draftCompleted = data.completed;
 
 		draftStore.initializeDraft({
@@ -330,19 +331,10 @@
 							You have successfully completed your asynchronous draft.
 						</Alert>
 					</div>
-					<Card class="w-full md:w-2/3">
-						<div class="gap-gutter-md flex flex-col">
-							<h2 class="font-display text-title-lg text-on-surface">
-								Your Drafted Deck ({draftStore.store.draftedDeck.length} cards)
-							</h2>
-							<Divider />
-							<CardList
-								cube={draftStore.store.draftedDeck}
-								showYdkDownload={true}
-								showChart={true}
-							/>
-						</div>
-					</Card>
+					<DeckPileBoard
+						deck={draftStore.store.draftedDeck}
+						storageKey={`draft-piles:${draftId}:${draftStore.store.userId}`}
+					/>
 				</div>
 			{:else}
 				<div class="gap-gutter-lg grid grid-cols-1 md:grid-cols-2">
@@ -387,7 +379,7 @@
 							<div class="gap-gutter-sm flex items-center justify-between">
 								<h2 class="font-display text-title-lg text-on-surface">Your Drafted Cards</h2>
 								<Badge variant="secondary">
-									{draftStore.store.draftedDeck.length}/{targetDeckSize}
+									{currentPickCount}/{targetDeckSize}
 								</Badge>
 							</div>
 							<Divider />

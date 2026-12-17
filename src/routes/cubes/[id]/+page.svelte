@@ -100,7 +100,17 @@
 					.sort((a, b) => a.index - b.index)
 					.flatMap((c) => {
 						const row = byId.get(c.card_id);
-						return row ? [{ ...row, custom_rarity: c.custom_rarity ?? null }] : [];
+						return row
+							? [
+									{
+										...row,
+										index: c.index,
+										custom_rarity: c.custom_rarity ?? null,
+										bundle_parent_index: c.bundle_parent_index ?? null,
+										is_free: c.is_free === true
+									}
+								]
+							: [];
 					});
 				cards = formatCardsFromDatabase(merged);
 			} catch (e) {
@@ -293,7 +303,12 @@
 								size="sm"
 								icon="download"
 								disabled={!cards?.length}
-								onclick={() => cards && downloadCubeCsv(cards, cube.name)}
+								onclick={() =>
+									cards &&
+									downloadCubeCsv(
+										cards.filter((c) => !c.isFree && c.bundle_parent_index == null),
+										cube.name
+									)}
 								data-testid="cube-download-csv"
 							>
 								Download CSV

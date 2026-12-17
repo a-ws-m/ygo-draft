@@ -28,6 +28,12 @@ export interface DraftCard {
 	smallImageUrl: string;
 	quantity: number;
 	custom_rarity: string | null;
+	/** Attached cards this card brings with it, when it is a bundle parent. */
+	bundle?: DraftCard[];
+	/** True for the free cards every deck starts with. */
+	isFree?: boolean;
+	/** Present on an attached card: the parent pool index. */
+	bundle_parent_index?: number | null;
 }
 
 /** A connected user shown in the lobby presence list. */

@@ -716,6 +716,17 @@
 							</button>
 							<!-- Card Name and Quantity -->
 							<p class="mt-gutter-xs font-body text-body-md text-center">{card.name}</p>
+							{#if card.isFree || card.bundle?.length || card.bundle_parent_index != null}
+								<div class="mt-gutter-xs gap-gutter-xs flex flex-wrap justify-center">
+									{#if card.isFree}<Badge variant="success" size="sm">Free</Badge>{/if}
+									{#if card.bundle?.length}
+										<Badge variant="outline" size="sm">Bundle ×{card.bundle.length}</Badge>
+									{/if}
+									{#if card.bundle_parent_index != null}
+										<Badge variant="outline" size="sm">Attached</Badge>
+									{/if}
+								</div>
+							{/if}
 							{#if cardActions}
 								{@render cardActions({ card })}
 							{:else if card.quantity && card.quantity > 1}

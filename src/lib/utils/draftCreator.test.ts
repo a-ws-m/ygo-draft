@@ -269,4 +269,90 @@ describe('buildDraftPayload', () => {
 		});
 		expect(cubes).toHaveLength(10);
 	});
+
+	it('appends one attached set per parent copy and one global free set', () => {
+		const { draft, cubes } = buildDraftPayload(
+			[
+				{ id: 1, quantity: 2, apiData: { type: 'Effect Monster' }, index: 0 },
+				{
+					id: 2,
+					quantity: 1,
+					apiData: { type: 'Effect Monster' },
+					index: 1,
+					bundle_parent_index: 0
+				},
+				{
+					id: 3,
+					quantity: 1,
+					apiData: { type: 'Effect Monster' },
+					index: 2,
+					is_free: true
+				}
+			],
+			{ draftMethod: 'winston', poolSize: 2, numberOfPlayers: 2 }
+		);
+
+		const pool = cubes.filter((card) => card.bundle_parent_index == null && !card.is_free);
+		const attached = cubes.filter((card) => card.bundle_parent_index != null);
+		const free = cubes.filter((card) => card.is_free);
+		expect(pool).toHaveLength(2);
+		expect(pool.every((card) => card.card_id === 1)).toBe(true);
+		expect(attached).toHaveLength(2);
+		expect(new Set(attached.map((card) => card.bundle_parent_index)).size).toBe(2);
+		for (const child of attached)
+			expect(pool.some((parent) => parent.index === child.bundle_parent_index)).toBe(true);
+		expect(free).toHaveLength(1);
+		expect(draft.pool_size).toBe(2);
+	});
+
+	it('remaps overlap parents per player pool, not by card id', () => {
+		const { cubes } = buildDraftPayload(
+			[
+				{ id: 1, quantity: 1, apiData: { type: 'Effect Monster' }, index: 0 },
+				{
+					id: 2,
+					quantity: 1,
+					apiData: { type: 'Effect Monster' },
+					index: 1,
+					bundle_parent_index: 0
+				},
+				{
+					id: 3,
+					quantity: 1,
+					apiData: { type: 'Effect Monster' },
+					index: 2,
+					is_free: true
+				}
+			],
+			{
+				draftMethod: 'asynchronous',
+				poolSize: 2,
+				numberOfPlayers: 2,
+				packSize: 1,
+				picksPerPack: 1,
+				allowOverlap: true
+			}
+		);
+
+		const parents = cubes.filter(
+			(card) => card.card_id === 1 && card.bundle_parent_index == null && !card.is_free
+		);
+		const attached = cubes.filter((card) => card.bundle_parent_index != null);
+		expect(parents).toHaveLength(2);
+		expect(attached).toHaveLength(2);
+		expect(new Set(attached.map((card) => card.bundle_parent_index)).size).toBe(2);
+		for (const child of attached)
+			expect(parents.some((parent) => parent.index === child.bundle_parent_index)).toBe(true);
+		expect(cubes.filter((card) => card.is_free)).toHaveLength(1);
+	});
+
+	it('passes the Rochester sit-out option into the draft row', () => {
+		const { draft } = buildDraftPayload([card(1)], {
+			draftMethod: 'rochester',
+			poolSize: 1,
+			numberOfPlayers: 2,
+			bundleSkipTurn: true
+		});
+		expect(draft.bundle_skip_turn).toBe(true);
+	});
 });

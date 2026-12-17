@@ -11,7 +11,10 @@ function joinCubeWithCards(entries: api.CubeRow[], cards: any[]): any[] {
 		picked: entry.picked,
 		owner: entry.owner,
 		pile: entry.pile,
-		custom_rarity: entry.custom_rarity
+		custom_rarity: entry.custom_rarity,
+		bundle_parent_index: entry.bundle_parent_index,
+		is_free: entry.is_free,
+		isFree: entry.is_free
 	}));
 }
 
@@ -27,6 +30,8 @@ export interface AsyncDraftState {
 	participants: string[];
 	currentPack: any[];
 	pickedCards: any[];
+	/** Pool picks only; attached/free cards never advance the pack counter. */
+	poolPickCount: number;
 	completed: boolean;
 }
 
@@ -47,7 +52,12 @@ function packSlice(
 	const endIndex = startIndex + packSize - 1;
 	return cubes
 		.filter(
-			(c) => c.picked === false && (c.index ?? -1) >= startIndex && (c.index ?? -1) <= endIndex
+			(c) =>
+				c.picked === false &&
+				c.bundle_parent_index == null &&
+				!c.is_free &&
+				(c.index ?? -1) >= startIndex &&
+				(c.index ?? -1) <= endIndex
 		)
 		.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
 }
@@ -69,22 +79,39 @@ export async function loadAsyncDraft(draftId: string, userId: string): Promise<A
 	const picked = cubes
 		.filter((c) => c.owner === userId && c.picked === true)
 		.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+	const pickedPool = picked.filter((c) => c.bundle_parent_index == null && !c.is_free);
+	const freeRows = cubes.filter((c) => c.is_free);
 
 	const participantIndex = participants.indexOf(userId);
-	const currentPackNumber = Math.floor(picked.length / picksPerPack) + 1;
-	const picksRemainingInPack = picksPerPack - (picked.length % picksPerPack);
+	const currentPackNumber = Math.floor(pickedPool.length / picksPerPack) + 1;
+	const picksRemainingInPack = picksPerPack - (pickedPool.length % picksPerPack);
 	const pack =
 		participantIndex === -1
 			? []
 			: packSlice(cubes, participantIndex, currentPackNumber, packSize, totalPacks);
 
-	const allIds = [...new Set([...pack, ...picked].map((c) => c.card_id as number))];
+	const childRows = cubes.filter((c) => c.bundle_parent_index != null);
+	const allIds = [
+		...new Set([...pack, ...picked, ...freeRows, ...childRows].map((c) => c.card_id as number))
+	];
 	let formatted: any[] = [];
 	if (allIds.length > 0) {
 		const { cards, error } = await fetchCardData(allIds);
 		if (error) throw new Error(`Failed to fetch card details: ${error}`);
 		formatted = formatCardsFromDatabase(cards);
 	}
+
+	const bundlesByParent = new Map<number, api.CubeRow[]>();
+	for (const child of childRows) {
+		const parent = child.bundle_parent_index as number;
+		const list = bundlesByParent.get(parent) ?? [];
+		list.push(child);
+		bundlesByParent.set(parent, list);
+	}
+	const withBundle = (card: any) => {
+		const bundle = bundlesByParent.get(card.card_index);
+		return bundle ? { ...card, bundle: joinCubeWithCards(bundle, formatted) } : card;
+	};
 
 	return {
 		draft,
@@ -95,9 +122,10 @@ export async function loadAsyncDraft(draftId: string, userId: string): Promise<A
 		currentPackNumber,
 		picksRemainingInPack,
 		participants,
-		currentPack: joinCubeWithCards(pack, formatted),
-		pickedCards: joinCubeWithCards(picked, formatted),
-		completed: picked.length >= targetDeckSize
+		currentPack: joinCubeWithCards(pack, formatted).map(withBundle),
+		pickedCards: joinCubeWithCards([...picked, ...freeRows], formatted).map(withBundle),
+		poolPickCount: pickedPool.length,
+		completed: pickedPool.length >= targetDeckSize
 	};
 }
 

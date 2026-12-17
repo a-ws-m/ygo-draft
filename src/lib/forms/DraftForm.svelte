@@ -85,6 +85,7 @@
 	let showAllDecks = $state(false); // Show every participant's deck on the results screen (off by default)
 	let advertise = $state(false); // Announce the draft in the project's Discord #lfg channel (off by default)
 	let fairRochesterOrder = $state(false);
+	let bundleSkipTurn = $state(false); // Rochester: bundles cost the next rotation
 	let draftName = $state(''); // Optional label shown in the waiting room / results
 	let useRarityDistribution = $state(false); // New state for rarity distribution option
 	// Archetype focus applies to every draft method; rarity is its v1 alternative.
@@ -101,6 +102,12 @@
 	let optionErrorMessage = $state('');
 	let totalCards = $state(0);
 	let cube = $state<any[]>([]);
+	// Attached/free rows are never dealt; keep pool-only views for validation and
+	// the rarity warnings.
+	const poolCards = $derived(
+		cube.filter((card) => !card?.is_free && card?.bundle_parent_index == null)
+	);
+	const cubeHasBundles = $derived(cube.some((card) => card?.bundle_parent_index != null));
 	let isAuthenticated = $derived(!!authStore.session);
 	// A public draft posts to the Discord #lfg channel, which the server gates on a
 	// linked Discord account. A signed-out visitor has no session and a guest has
@@ -114,17 +121,17 @@
 	// disappears once none are missing). `setCardRarity` mutates that same `cube`,
 	// which is what `createDraft` reads.
 	let cardsWithoutCustomRarity = $derived(
-		hasCustomRarities ? cube.filter((card) => !card?.custom_rarity) : []
+		hasCustomRarities ? poolCards.filter((card) => !card?.custom_rarity) : []
 	);
 	let cardsMissingBothRarities = $derived(
-		cube.filter((card) => !card?.custom_rarity && !card?.apiData?.rarity)
+		poolCards.filter((card) => !card?.custom_rarity && !card?.apiData?.rarity)
 	);
 	// A custom rarity wins over the Master Duel one (`getRarityFromCard`), so a
 	// card that only lacks an MD rarity but has custom is not "missing".
 	let cardsWithoutRarity = $derived(
 		hasCustomRarities
 			? cardsWithoutCustomRarity
-			: cube.filter((card) => !card?.custom_rarity && !card?.apiData?.rarity)
+			: poolCards.filter((card) => !card?.custom_rarity && !card?.apiData?.rarity)
 	);
 
 	// Non-blocking: a saturated cube still drafts, just without a featured subset.
@@ -222,7 +229,9 @@
 		isCubeValid = true;
 		errorMessage = '';
 		cube = cards;
-		totalCards = cards.reduce((sum, card) => sum + card.quantity, 0);
+		totalCards = cards
+			.filter((card) => !card?.is_free && card?.bundle_parent_index == null)
+			.reduce((sum, card) => sum + card.quantity, 0);
 
 		// Default the label to the loaded cube's name, but never overwrite an
 		// existing one (a `?fromDraft` restore or something the user typed).
@@ -231,7 +240,11 @@
 		// `processCubeFile` attaches rarity metadata to the array; a library cube
 		// carries `custom_rarity` per card instead. The affected lists are derived
 		// from `cube` above.
-		hasCustomRarities = !!cards.hasCustomRarities || cards.some((card) => card.custom_rarity);
+		hasCustomRarities =
+			!!cards.hasCustomRarities ||
+			cards.some(
+				(card) => !card?.is_free && card?.bundle_parent_index == null && card.custom_rarity
+			);
 
 		// Call the callback prop instead of dispatching an event
 		onCubeUploaded(cube);
@@ -495,7 +508,10 @@
 					apiData: card.apiData,
 					imageUrl: card.imageUrl,
 					smallImageUrl: card.smallImageUrl,
-					custom_rarity: card?.custom_rarity
+					custom_rarity: card?.custom_rarity,
+					index: card?.index,
+					bundle_parent_index: card?.bundle_parent_index ?? null,
+					is_free: card?.is_free === true
 				})),
 				// Third parameter is different based on draft method
 				draftMethod === 'winston'
@@ -540,7 +556,9 @@
 				// Balance early and late Rochester pack visits across seats
 				draftMethod === 'rochester' && fairRochesterOrder,
 				// Archetype focus applies to every draft method
-				useArchetypeCollation ? archetypeLevel : null
+				useArchetypeCollation ? archetypeLevel : null,
+				// Rochester: a bundle costs the next rotation
+				draftMethod === 'rochester' && bundleSkipTurn
 			);
 
 			// Store draft settings in sessionStorage for additional backup
@@ -597,6 +615,7 @@
 		allowOverlap?: boolean;
 		showAllDecks: boolean;
 		fairRochesterOrder?: boolean;
+		bundleSkipTurn?: boolean;
 		name?: string;
 		raritySettings?: {
 			commonPerPack: number;
@@ -636,6 +655,7 @@
 			allowOverlap: draftMethod === 'asynchronous' ? allowOverlap : undefined,
 			showAllDecks,
 			fairRochesterOrder: draftMethod === 'rochester' ? fairRochesterOrder : undefined,
+			bundleSkipTurn: draftMethod === 'rochester' ? bundleSkipTurn : undefined,
 			name: draftName || undefined,
 			raritySettings: useRarityDistribution
 				? {
@@ -688,6 +708,7 @@
 		if (isBool(s.allowOverlap)) allowOverlap = s.allowOverlap;
 		if (isBool(s.showAllDecks)) showAllDecks = s.showAllDecks;
 		if (isBool(s.fairRochesterOrder)) fairRochesterOrder = s.fairRochesterOrder;
+		if (isBool(s.bundleSkipTurn)) bundleSkipTurn = s.bundleSkipTurn;
 		if (typeof s.name === 'string') draftName = s.name;
 
 		const rarity = s.raritySettings;
@@ -1036,6 +1057,20 @@
 				</Tooltip>
 			</div>
 		</div>
+
+		{#if cubeHasBundles}
+			<Checkbox
+				id="bundle-skip-turn"
+				data-testid="bundle-skip-turn"
+				bind:checked={bundleSkipTurn}
+				label="Taking a bundle costs your next pick"
+			/>
+			{#if bundleSkipTurn && fairRochesterOrder}
+				<p class={mutedClass}>
+					The sit-out penalty overrides the fair-order balance for the affected player.
+				</p>
+			{/if}
+		{/if}
 
 		<!-- Rarity Distribution Component -->
 		<RarityDistribution

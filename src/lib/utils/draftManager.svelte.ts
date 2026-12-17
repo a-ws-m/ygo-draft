@@ -43,7 +43,7 @@ export function hydrateCards(rows: CardRow[]) {
 /** Rebuild a full card object from a wire id, queueing an on-demand fetch if unknown. */
 function toDraftCard(wire: WireCard): DraftCard {
 	const card = cardsById.get(wire.id);
-	if (card) return { ...card, index: wire.index };
+	if (card) return { ...card, index: wire.index, isFree: wire.isFree };
 	if (!attempted.has(wire.id)) {
 		attempted.add(wire.id);
 		pendingHydration.add(wire.id);
@@ -58,7 +58,8 @@ function toDraftCard(wire: WireCard): DraftCard {
 		imageUrl: '',
 		smallImageUrl: '',
 		quantity: 1,
-		custom_rarity: null
+		custom_rarity: null,
+		isFree: wire.isFree
 	};
 }
 
@@ -80,6 +81,23 @@ export function applyState(state: WireState | null) {
 	const me = draftStore.store.userId;
 	const myIndex = state.participants.indexOf(me);
 
+	const bundleMap = new Map<number, DraftCard[]>();
+	const attachedTo = new Map<number, number>();
+	for (const [index, cards] of Object.entries(state.bundles ?? {})) {
+		bundleMap.set(Number(index), cards.map(toDraftCard));
+		for (const child of cards) attachedTo.set(child.index, Number(index));
+	}
+	const withBundle = (card: DraftCard): DraftCard => {
+		const bundle = bundleMap.get(card.index);
+		const parent = attachedTo.get(card.index);
+		if (!bundle && parent == null) return card;
+		return {
+			...card,
+			...(bundle ? { bundle } : {}),
+			...(parent != null ? { bundle_parent_index: parent } : {})
+		};
+	};
+
 	draftStore.store.draftId = state.draftId;
 	draftStore.store.draftMethod = state.draftMethod;
 	draftStore.store.participants = state.participants;
@@ -91,20 +109,29 @@ export function applyState(state: WireState | null) {
 	draftStore.store.currentPlayer = state.currentPlayer;
 	draftStore.store.currentPileIndex = state.currentPileIndex;
 	draftStore.store.lastAcceptedPile = state.lastAcceptedPile;
-	draftStore.store.piles = state.piles.map((pile) => pile.map(toDraftCard));
-	draftStore.store.deck = state.deck.map(toDraftCard);
-	draftStore.store.rounds = state.rounds.map((round) => round.map((pack) => pack.map(toDraftCard)));
+	draftStore.store.piles = state.piles.map((pile) =>
+		pile.map((card) => withBundle(toDraftCard(card)))
+	);
+	draftStore.store.deck = state.deck.map((card) => withBundle(toDraftCard(card)));
+	draftStore.store.rounds = state.rounds.map((round) =>
+		round.map((pack) => pack.map((card) => withBundle(toDraftCard(card))))
+	);
 	draftStore.store.currentRound = state.currentRound;
 	draftStore.store.currentPackIndex = state.currentPackIndex;
 	draftStore.store.selectedPlayers = state.selectedPlayers;
+	draftStore.store.skippingPlayers = state.skippingPlayers ?? [];
 	draftStore.store.grid = state.grid.map((row) =>
-		row.map((card) => (card ? toDraftCard(card) : null))
+		row.map((card) => (card ? withBundle(toDraftCard(card)) : null))
 	);
 	draftStore.store.completedPlayers = state.completedPlayers;
 	draftStore.store.draftedDeckSize = state.draftedDeckSize;
-	draftStore.store.draftedDecks = state.draftedDecks.map((deck) => deck.map(toDraftCard));
+	draftStore.store.draftedDecks = state.draftedDecks.map((deck) =>
+		deck.map((card) => withBundle(toDraftCard(card)))
+	);
 	draftStore.store.draftedDeck =
-		myIndex >= 0 ? (state.draftedDecks[myIndex] ?? []).map(toDraftCard) : [];
+		myIndex >= 0
+			? (state.draftedDecks[myIndex] ?? []).map((card) => withBundle(toDraftCard(card)))
+			: [];
 
 	// Derive the per-player flags the DO no longer tracks.
 	if (state.draftMethod === 'rochester') {

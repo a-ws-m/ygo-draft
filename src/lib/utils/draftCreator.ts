@@ -39,6 +39,10 @@ interface ExpandedCube {
 	apiData: any;
 	custom_rarity?: string | null;
 	index?: number;
+	/** The source row's index, used to remap attached children after shuffling. */
+	sourceIndex?: number;
+	/** One token per expanded parent copy. */
+	sourceKey?: string;
 }
 
 /**
@@ -74,6 +78,9 @@ export async function createDraft(
 		smallImageUrl: string;
 		apiData: any;
 		custom_rarity?: string;
+		index?: number;
+		bundle_parent_index?: number | null;
+		is_free?: boolean;
 	}[],
 	numberOfPiles: number = 3,
 	packSize: number = 5,
@@ -87,7 +94,8 @@ export async function createDraft(
 	name?: string, // Optional draft label
 	advertise?: boolean, // Announce the draft in the Discord #lfg channel
 	fairRochesterOrder = false,
-	archetypeCollation: ArchetypeCollationLevel | null = null
+	archetypeCollation: ArchetypeCollationLevel | null = null,
+	bundleSkipTurn = false
 ): Promise<string> {
 	try {
 		const { draft, cubes } = buildDraftPayload(cube, {
@@ -103,6 +111,7 @@ export async function createDraft(
 			allowOverlap,
 			showAllDecks,
 			fairRochesterOrder,
+			bundleSkipTurn,
 			name,
 			sourceCubeId,
 			archetypeCollation
@@ -134,6 +143,7 @@ export interface DraftPayloadInput {
 	allowOverlap?: boolean;
 	showAllDecks?: boolean;
 	fairRochesterOrder?: boolean;
+	bundleSkipTurn?: boolean;
 	name?: string;
 	sourceCubeId?: string;
 	archetypeCollation?: ArchetypeCollationLevel | null;
@@ -151,6 +161,9 @@ export function buildDraftPayload(
 		quantity: number;
 		apiData?: any;
 		custom_rarity?: string | null;
+		index?: number;
+		bundle_parent_index?: number | null;
+		is_free?: boolean;
 	}[],
 	opts: DraftPayloadInput
 ): { draft: DraftInput; cubes: CubeInput[] } {
@@ -167,20 +180,38 @@ export function buildDraftPayload(
 		allowOverlap = false,
 		showAllDecks = false,
 		fairRochesterOrder,
+		bundleSkipTurn,
 		name,
 		sourceCubeId,
 		archetypeCollation = null,
 		random = Math.random
 	} = opts;
 
-	// Expand the cube into individual cards based on their quantity
-	const expandedCube: ExpandedCube[] = [];
+	// Split roles first: only pool rows are shuffled/dealt. Attached rows travel
+	// with their parent copy; free rows are one global set.
+	const poolCards: typeof cube = [];
+	const attachedByParent = new Map<number, typeof cube>();
+	const freeCards: typeof cube = [];
 	for (const card of cube) {
+		if (card.is_free) freeCards.push(card);
+		else if (card.bundle_parent_index != null) {
+			const list = attachedByParent.get(card.bundle_parent_index) ?? [];
+			list.push(card);
+			attachedByParent.set(card.bundle_parent_index, list);
+		} else poolCards.push(card);
+	}
+
+	// Expand pool rows by quantity. Each copy keeps its source index so attached
+	// rows can be remapped to the copy's assigned index after shuffling.
+	const expandedCube: ExpandedCube[] = [];
+	for (const card of poolCards) {
 		for (let i = 0; i < card.quantity; i++) {
 			expandedCube.push({
-				card_id: card.id, // Ensure card_id is properly set from the card.id
-				apiData: card.apiData, // Include API data for rarity information
-				custom_rarity: card.custom_rarity // Include custom rarity if present
+				card_id: card.id,
+				apiData: card.apiData,
+				custom_rarity: card.custom_rarity,
+				sourceIndex: card.index,
+				sourceKey: `${card.index ?? card.id}:${i}`
 			});
 		}
 	}
@@ -188,18 +219,19 @@ export function buildDraftPayload(
 	let cubeWithIndexes: ExpandedCube[];
 
 	if (draftMethod === 'asynchronous' && allowOverlap) {
-		// For async drafts with overlap, create a separate pool for each player
+		// For async drafts with overlap, create a separate pool for each player.
+		// Each pool remaps its own parent copies, so one player's children never
+		// point at another player's copy of the same card.
 		const playerPoolSize = Math.floor(poolSize / numberOfPlayers);
 		cubeWithIndexes = [];
 		let currentIndex = 0;
 
 		for (let playerIndex = 0; playerIndex < numberOfPlayers; playerIndex++) {
-			// Process the card pool for this player
 			const limitedPlayerCube = processCardPool(
-				[...expandedCube], // Create a copy of the expanded cube
+				[...expandedCube],
 				rarityDistribution,
 				packSize,
-				1, // Single player for individual pool
+				1,
 				playerPoolSize,
 				extraDeckAtEnd,
 				draftMethod,
@@ -207,16 +239,12 @@ export function buildDraftPayload(
 				random
 			);
 
-			// Assign player index and global index to each card
 			const playerCubeWithIndexes = limitedPlayerCube.map((entry, idx) => ({
 				...entry,
-				index: currentIndex + idx // Global index across all players
+				index: currentIndex + idx
 			}));
 
-			// Add this player's cards to the overall cube
 			cubeWithIndexes = [...cubeWithIndexes, ...playerCubeWithIndexes];
-
-			// Update the current index for the next player
 			currentIndex += playerPoolSize;
 		}
 
@@ -224,7 +252,6 @@ export function buildDraftPayload(
 			`Async draft with overlap: Created ${numberOfPlayers} separate pools of ${playerPoolSize} cards each.`
 		);
 	} else {
-		// Process the card pool for the draft
 		const limitedCube = processCardPool(
 			expandedCube,
 			rarityDistribution,
@@ -236,17 +263,47 @@ export function buildDraftPayload(
 			archetypeCollation,
 			random
 		);
-
-		// Assign shuffled indexes to the cards
 		cubeWithIndexes = limitedCube.map((entry, index) => ({ ...entry, index }));
 	}
 
-	// Reduce to the wire shape; the server fills owner/pile/picked.
+	// Reduce pool rows to the wire shape; the server fills owner/picked.
 	const cubes: CubeInput[] = cubeWithIndexes.map((entry) => ({
 		card_id: entry.card_id,
 		index: entry.index as number,
 		custom_rarity: entry.custom_rarity ?? null
 	}));
+
+	// Attached rows come after every pool row, one set per assigned parent copy.
+	let nextIndex =
+		cubeWithIndexes.reduce((max, entry) => Math.max(max, entry.index as number), -1) + 1;
+	for (const parent of cubeWithIndexes) {
+		const attached =
+			parent.sourceIndex == null ? undefined : attachedByParent.get(parent.sourceIndex);
+		if (!attached) continue;
+		for (const child of attached) {
+			for (let i = 0; i < child.quantity; i++) {
+				cubes.push({
+					card_id: child.id,
+					index: nextIndex++,
+					custom_rarity: child.custom_rarity ?? null,
+					bundle_parent_index: parent.index as number
+				});
+			}
+		}
+	}
+
+	// Free rows are a single global set (even for overlap): every player receives
+	// them, but they are never duplicated per pool.
+	for (const card of freeCards) {
+		for (let i = 0; i < card.quantity; i++) {
+			cubes.push({
+				card_id: card.id,
+				index: nextIndex++,
+				custom_rarity: card.custom_rarity ?? null,
+				is_free: true
+			});
+		}
+	}
 
 	const draft: DraftInput = {
 		draft_method: draftMethod,
@@ -258,6 +315,7 @@ export function buildDraftPayload(
 		picks_per_pack: draftMethod === 'asynchronous' ? picksPerPack : undefined,
 		show_all_decks: showAllDecks,
 		fair_rochester_order: fairRochesterOrder || undefined,
+		bundle_skip_turn: bundleSkipTurn || undefined,
 		// `undefined` is dropped by JSON.stringify, so the body is unchanged when absent.
 		name: name || undefined,
 		source_cube_id: sourceCubeId

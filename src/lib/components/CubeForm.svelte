@@ -1,20 +1,122 @@
 <script module lang="ts">
 	/** The wire card shape publish expects (structurally a `CubeInput`). */
-	type CubeInputLite = { card_id: number; index: number; custom_rarity: string | null };
+	type CubeInputLite = {
+		card_id: number;
+		index: number;
+		custom_rarity: string | null;
+		bundle_parent_index?: number | null;
+		is_free?: boolean;
+	};
 
 	/**
-	 * Flatten a processed cube (from `processCubeFile`: `{ id, quantity, custom_rarity }`)
-	 * into the wire card list publish expects, one entry per copy with a unique index.
+	 * Flatten a working set into the wire card list publish expects, one entry per
+	 * copy with a unique index. Pool rows come first, then one attached set per
+	 * parent copy, then the free rows.
 	 */
 	export function processedToCubeInput(cards: any[]): CubeInputLite[] {
 		const out: CubeInputLite[] = [];
+		const cardIdByIndex = new Map<number, number>();
 		for (const card of cards) {
-			const quantity = Number.isInteger(card?.quantity) && card.quantity > 0 ? card.quantity : 1;
-			for (let i = 0; i < quantity; i++)
+			if (typeof card?.index === 'number') cardIdByIndex.set(card.index, card.id ?? card.card_id);
+		}
+
+		// Collapse rows by role so both builder entries (already grouped) and
+		// hydrated public-cube rows (one per copy) expand the same way.
+		type Group = {
+			card_id: number;
+			parent_card_id: number | null;
+			is_free: boolean;
+			quantity: number;
+			custom_rarity: string | null;
+			/** Row-based input (public-cube rows) counts rows, not copies per parent. */
+			row_based: boolean;
+		};
+		const groups = new Map<string, Group>();
+		for (const card of cards) {
+			const cardId = card.id ?? card.card_id;
+			if (cardId == null) continue;
+			const free = card.is_free === true || card.isFree === true;
+			const parentId =
+				card.parent_card_id ??
+				(card.bundle_parent_index != null
+					? (cardIdByIndex.get(card.bundle_parent_index) ?? null)
+					: null);
+			const key = `${cardId}:${parentId ?? ''}:${free ? 'free' : ''}:${card.custom_rarity ?? ''}`;
+			const rowBased = card.parent_card_id == null && card.bundle_parent_index != null;
+			const quantity = rowBased
+				? 1
+				: Number.isInteger(card?.quantity) && card.quantity > 0
+					? card.quantity
+					: 1;
+			const existing = groups.get(key);
+			if (existing) existing.quantity += quantity;
+			else
+				groups.set(key, {
+					card_id: cardId,
+					parent_card_id: parentId,
+					is_free: free,
+					quantity,
+					custom_rarity: card.custom_rarity ?? null,
+					row_based: rowBased
+				});
+		}
+
+		const all = [...groups.values()];
+		const parentCopies = new Map<number, number>();
+		for (const group of all) {
+			if (group.parent_card_id != null || group.is_free) continue;
+			parentCopies.set(group.card_id, (parentCopies.get(group.card_id) ?? 0) + group.quantity);
+		}
+		for (const group of all) {
+			if (group.parent_card_id == null || !group.row_based) continue;
+			const copies = parentCopies.get(group.parent_card_id) ?? 1;
+			group.quantity = Math.max(1, Math.round(group.quantity / copies));
+		}
+		const pool = all.filter((g) => g.parent_card_id == null && !g.is_free);
+		const attached = new Map<number, Group[]>();
+		for (const group of all) {
+			if (group.parent_card_id == null || group.is_free) continue;
+			const list = attached.get(group.parent_card_id) ?? [];
+			list.push(group);
+			attached.set(group.parent_card_id, list);
+		}
+
+		const parentIndexes = new Map<number, number[]>();
+		for (const group of pool) {
+			const indexes = parentIndexes.get(group.card_id) ?? [];
+			for (let i = 0; i < group.quantity; i++) {
+				indexes.push(out.length);
 				out.push({
-					card_id: card.id,
+					card_id: group.card_id,
 					index: out.length,
-					custom_rarity: card.custom_rarity ?? null
+					custom_rarity: group.custom_rarity
+				});
+			}
+			parentIndexes.set(group.card_id, indexes);
+		}
+
+		for (const [cardId, children] of attached) {
+			for (const parentIndex of parentIndexes.get(cardId) ?? []) {
+				for (const child of children) {
+					for (let i = 0; i < child.quantity; i++)
+						out.push({
+							card_id: child.card_id,
+							index: out.length,
+							custom_rarity: child.custom_rarity,
+							bundle_parent_index: parentIndex
+						});
+				}
+			}
+		}
+
+		for (const group of all) {
+			if (!group.is_free) continue;
+			for (let i = 0; i < group.quantity; i++)
+				out.push({
+					card_id: group.card_id,
+					index: out.length,
+					custom_rarity: group.custom_rarity,
+					is_free: true
 				});
 		}
 		return out;
@@ -64,7 +166,9 @@
 	let uploading = $state(false);
 	let fileError = $state<string | null>(null);
 
-	const cardCount = $derived(cardList.length);
+	const cardCount = $derived(
+		cardList.filter((card) => !card.is_free && card.bundle_parent_index == null).length
+	);
 	// Cheap live summary: custom rarities present in the list (Master Duel
 	// rarities live in apiData and are not part of the wire card list).
 	const rarityCounts = $derived.by(() => {

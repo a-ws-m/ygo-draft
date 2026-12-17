@@ -141,6 +141,13 @@
       "when": 1797291740748,
       "tag": "0019_bent_shocker",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797544907621,
+      "tag": "0020_wet_obadiah_stane",
+      "breakpoints": true
     }
   ]
 }

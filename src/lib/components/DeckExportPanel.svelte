@@ -3,7 +3,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 
-	let { deck = [] }: { deck?: any[] } = $props();
+	let { deck = [], side = [] }: { deck?: any[]; side?: any[] } = $props();
 
 	// Every client is "copy the code / import the file": none exposes a public
 	// import API and none of these links starts a duel, so the copy stays factual.
@@ -42,14 +42,14 @@
 		}
 	];
 
-	const empty = $derived(deck.length === 0);
+	const empty = $derived(deck.length === 0 && side.length === 0);
 	// Short-lived confirmation; the aria-live region reads it out for screen readers.
 	let status = $state('');
 	let resetTimer: ReturnType<typeof setTimeout> | null = null;
 
 	async function copyDeckCode() {
 		try {
-			await navigator.clipboard.writeText(toYdke(deck));
+			await navigator.clipboard.writeText(toYdke(deck, side));
 			status = 'Deck code copied to clipboard.';
 		} catch (error) {
 			console.error('Could not copy deck code:', error);
@@ -74,7 +74,7 @@
 			<Button
 				variant="secondary"
 				icon="download"
-				onclick={() => downloadYdkFile(convertToYdk(deck))}
+				onclick={() => downloadYdkFile(convertToYdk(deck, side))}
 				disabled={empty}
 			>
 				Download .ydk

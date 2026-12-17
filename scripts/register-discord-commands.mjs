@@ -87,6 +87,11 @@ export const COMMANDS = [
 					},
 					{
 						type: 5,
+						name: 'bundle_skip_turn',
+						description: 'Rochester: taking a bundle costs the next pick'
+					},
+					{
+						type: 5,
 						name: 'public',
 						description: 'Announce this draft in #lfg so anyone can join (default: off)'
 					},

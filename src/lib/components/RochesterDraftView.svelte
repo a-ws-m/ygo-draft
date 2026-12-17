@@ -92,7 +92,11 @@
 					</div>
 				</div>
 
-				{#if draftStore.store.hasSelected}
+				{#if draftStore.store.skippingPlayers.includes(playerIndex)}
+					<Alert variant="warning">
+						You took a bundle — you sit out this rotation. Waiting for the next pack…
+					</Alert>
+				{:else if draftStore.store.hasSelected}
 					<Alert variant="success">
 						You've made your selection for this round. Waiting for other players…
 					</Alert>

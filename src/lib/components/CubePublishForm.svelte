@@ -74,7 +74,9 @@
 		!!sessionUser && !sessionUser.isAnonymous && !!sessionUser.emailVerified
 	);
 
-	const cardCount = $derived(cards.length);
+	const cardCount = $derived(
+		cards.filter((card) => !card.is_free && card.bundle_parent_index == null).length
+	);
 	const submitId = $derived(submitTestId ?? `${idPrefix}-submit`);
 
 	const linkClass = [
@@ -95,7 +97,7 @@
 			cards,
 			allowDuplicate
 		};
-		if (!payload.name || cards.length === 0) {
+		if (!payload.name || cardCount === 0) {
 			errorMessage = 'Give the cube a name and load at least one card.';
 			return;
 		}

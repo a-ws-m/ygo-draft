@@ -398,6 +398,171 @@ describe('grid', () => {
 	});
 });
 
+describe('bundles and free cards', () => {
+	it('strips attached/free rows from the dealt pool and adds free cards to every deck', () => {
+		const s = init({ ...base, draftMethod: 'winston' }, [
+			{ id: 1, index: 0 },
+			{ id: 2, index: 1, bundleParentIndex: 0 },
+			{ id: 3, index: 2, isFree: true },
+			{ id: 4, index: 3, isFree: true }
+		]);
+		expect(s.piles[0].map((card) => card.index)).toEqual([0]);
+		expect(s.bundles[0]?.map((card) => card.index)).toEqual([1]);
+		expect(s.draftedDecks[0].map((card) => card.index)).toEqual([2, 3]);
+		expect(s.draftedDecks[1].map((card) => card.index)).toEqual([2, 3]);
+	});
+
+	it('awards attached cards on every pick path', () => {
+		const s = init({ ...base, draftMethod: 'winston', numberOfPiles: 1 }, [
+			{ id: 1, index: 0 },
+			{ id: 2, index: 1, bundleParentIndex: 0 },
+			{ id: 3, index: 2 },
+			{ id: 4, index: 3, isFree: true }
+		]);
+		applyAction(s, { action: 'pick' }, 'a');
+		expect(s.draftedDecks[0].map((card) => card.index)).toEqual([3, 0, 1]);
+		expect(s.picksMade[0]).toBe(1);
+	});
+
+	it('Rochester sit-out consumes the next rotation, then play resumes', () => {
+		const s = init(
+			{
+				...base,
+				draftMethod: 'rochester',
+				packSize: 2,
+				draftedDeckSize: 4,
+				bundleSkipTurn: true
+			},
+			[
+				{ id: 1, index: 0 },
+				{ id: 2, index: 1 },
+				{ id: 3, index: 2 },
+				{ id: 4, index: 3 },
+				{ id: 5, index: 4 },
+				{ id: 6, index: 5 },
+				{ id: 7, index: 6 },
+				{ id: 8, index: 7 },
+				{ id: 9, index: 100, bundleParentIndex: 0 }
+			]
+		);
+		// Seat 0 takes its bundle parent; seat 1 takes a normal card, closing the
+		// first rotation. Seat 0 must now be marked as sitting out the next one.
+		applyAction(s, { action: 'pick', cardIndex: 0 }, 'a');
+		applyAction(s, { action: 'pick', cardIndex: 2 }, 'b');
+		expect(s.skippingPlayers).toEqual([0]);
+		expect(s.selectedPlayers).toEqual([0]);
+		expect(s.roundPicks).toBe(1);
+		expect(s.draftedDecks[0].map((card) => card.index)).toEqual([0, 100]);
+
+		// Seat 0 cannot pick while skipping; seat 1 closes the round.
+		expect(applyAction(s, { action: 'pick', cardIndex: 5 }, 'a').ok).toBe(false);
+		applyAction(s, { action: 'pick', cardIndex: 1 }, 'b');
+		expect(s.currentRound).toBe(1);
+		expect(s.roundPicks).toBe(0);
+		expect(s.skippingPlayers).toEqual([]);
+		expect(s.picksMade).toEqual([1, 2]);
+
+		// The next round is open to both seats again.
+		expect(applyAction(s, { action: 'pick', cardIndex: 4 }, 'a').ok).toBe(true);
+	});
+
+	it('handles every player skipping the same rotation without stalling', () => {
+		const s = init(
+			{
+				...base,
+				draftMethod: 'rochester',
+				packSize: 2,
+				draftedDeckSize: 4,
+				bundleSkipTurn: true
+			},
+			[
+				{ id: 1, index: 0 },
+				{ id: 2, index: 1 },
+				{ id: 3, index: 2 },
+				{ id: 4, index: 3 },
+				{ id: 5, index: 4 },
+				{ id: 6, index: 5 },
+				{ id: 7, index: 6 },
+				{ id: 8, index: 7 },
+				{ id: 9, index: 100, bundleParentIndex: 0 },
+				{ id: 10, index: 101, bundleParentIndex: 2 }
+			]
+		);
+		applyAction(s, { action: 'pick', cardIndex: 0 }, 'a');
+		applyAction(s, { action: 'pick', cardIndex: 2 }, 'b');
+
+		// Both players' sit-outs close the second rotation of round 0; the room
+		// must advance to round 1 rather than wait for a pick nobody can make.
+		expect(s.currentRound).toBe(1);
+		expect(s.roundPicks).toBe(0);
+		expect(s.skippingPlayers).toEqual([]);
+		expect(s.selectedPlayers).toEqual([]);
+		expect(s.picksMade).toEqual([1, 1]);
+		expect(applyAction(s, { action: 'pick', cardIndex: 4 }, 'a').ok).toBe(true);
+	});
+
+	it('keeps fair-order offsets coherent across a sit-out and round boundary', () => {
+		const s = init(
+			{
+				...base,
+				draftMethod: 'rochester',
+				packSize: 2,
+				draftedDeckSize: 4,
+				fairRochesterOrder: true,
+				bundleSkipTurn: true
+			},
+			[
+				{ id: 1, index: 0 },
+				{ id: 2, index: 1 },
+				{ id: 3, index: 2 },
+				{ id: 4, index: 3 },
+				{ id: 5, index: 4 },
+				{ id: 6, index: 5 },
+				{ id: 7, index: 6 },
+				{ id: 8, index: 7 },
+				{ id: 9, index: 100, bundleParentIndex: 0 }
+			]
+		);
+		applyAction(s, { action: 'pick', cardIndex: 0 }, 'a');
+		applyAction(s, { action: 'pick', cardIndex: 2 }, 'b');
+
+		const offsets = fairOffsets(2, 2, 2);
+		expect(s.skippingPlayers).toEqual([0]);
+		expect(s.roundPicks).toBe(1);
+		for (let seat = 0; seat < 2; seat++) {
+			const offset = offsets[1] ?? offsets[offsets.length - 1];
+			expect(s.currentPackIndex[seat]).toBe((seat + s.currentRound + offset) % 2);
+		}
+
+		// Seat 1 closes the round; the fresh round uses offsets[0] for round 1.
+		const pack = currentPackFor(s, 1) ?? [];
+		applyAction(s, { action: 'pick', cardIndex: pack[0].index }, 'b');
+		expect(s.currentRound).toBe(1);
+		expect(s.roundPicks).toBe(0);
+		for (let seat = 0; seat < 2; seat++) {
+			const offset = offsets[0] ?? offsets[offsets.length - 1];
+			expect(s.currentPackIndex[seat]).toBe((seat + s.currentRound + offset) % 2);
+		}
+	});
+
+	it('grid completion counts pool picks, not free/attached deck cards', () => {
+		const s = init({ ...base, draftMethod: 'grid', numberOfPiles: 2, draftedDeckSize: 2 }, [
+			{ id: 1, index: 0 },
+			{ id: 2, index: 1 },
+			{ id: 3, index: 2, bundleParentIndex: 0 },
+			{ id: 4, index: 3 },
+			{ id: 5, index: 4 },
+			{ id: 6, index: 5, isFree: true }
+		]);
+		// Free cards alone do not complete a player.
+		expect(s.completedPlayers).toEqual([]);
+		applyAction(s, { action: 'grid-select', selectionType: 'row', index: 0 }, 'a');
+		expect(s.picksMade[0]).toBe(2);
+		expect(s.completedPlayers).toEqual([0]);
+		expect(s.draftedDecks[0].map((card) => card.index)).toEqual([5, 0, 1, 2]);
+	});
+});
+
 describe('selectors', () => {
 	const turn = (over: Partial<WinstonTurn> = {}): WinstonTurn => ({
 		draftMethod: 'winston',

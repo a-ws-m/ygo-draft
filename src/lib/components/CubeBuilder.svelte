@@ -31,6 +31,7 @@
 	import Card from '#lib/ui/Card.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Input from '#lib/ui/Input.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
 	import FileInput from '#lib/ui/FileInput.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
@@ -51,7 +52,19 @@
 	 * higher quantity and its non-null rarity, so re-importing a file never
 	 * doubles the cube.
 	 */
-	type Entry = { card_id: number; quantity: number; custom_rarity: string | null };
+	type Entry = {
+		card_id: number;
+		quantity: number;
+		custom_rarity: string | null;
+		/** Set on an attached child row: the parent card's id. */
+		parent_card_id: number | null;
+		/** True for a free card included in every deck. */
+		is_free: boolean;
+	};
+
+	/** A stable key for one working-set row (pool, attached, or free). */
+	const entryRoleKey = (entry: Pick<Entry, 'card_id' | 'parent_card_id' | 'is_free'>) =>
+		`${entry.card_id}:${entry.parent_card_id ?? ''}:${entry.is_free ? 'free' : ''}`;
 
 	// A quiet inline link that carries the app's shared focus + hover states.
 	const linkClass = [
@@ -95,46 +108,161 @@
 			entries.flatMap((entry) => {
 				const row = cardRows.get(entry.card_id);
 				return row
-					? [{ ...row, quantity: entry.quantity, custom_rarity: entry.custom_rarity }]
+					? [
+							{
+								...row,
+								quantity: entry.quantity,
+								custom_rarity: entry.custom_rarity,
+								role_key: entryRoleKey(entry)
+							}
+						]
 					: [];
 			})
 		)
 	);
 
 	const totalCount = $derived(entries.reduce((sum, entry) => sum + entry.quantity, 0));
-	// The wire shape publish/save expects (one row per copy, unique index).
-	const cubeInput = $derived(
-		processedToCubeInput(
-			entries.map((e) => ({ id: e.card_id, quantity: e.quantity, custom_rarity: e.custom_rarity }))
-		)
+	const poolCount = $derived(
+		entries
+			.filter((entry) => entry.parent_card_id == null && !entry.is_free)
+			.reduce((sum, entry) => sum + entry.quantity, 0)
 	);
+	const freeCount = $derived(
+		entries.filter((entry) => entry.is_free).reduce((sum, entry) => sum + entry.quantity, 0)
+	);
+	const bundleCount = $derived.by(() => {
+		const copies = new Map(
+			entries
+				.filter((entry) => entry.parent_card_id == null && !entry.is_free)
+				.map((entry) => [entry.card_id, entry.quantity])
+		);
+		return entries
+			.filter((entry) => entry.parent_card_id != null)
+			.reduce((sum, entry) => sum + entry.quantity * (copies.get(entry.parent_card_id!) ?? 1), 0);
+	});
+	// The wire shape publish/save expects (one row per copy, unique index).
+	const cubeInput = $derived(processedToCubeInput(entries));
 
 	// ── Working-set mutations ─────────────────────────────────────────────────
+	// While a parent is selected, search-adds become its attached children.
+	let attachTarget = $state<number | null>(null);
+	let attachError = $state('');
+	const attachName = $derived(
+		formatted.find((card) => card.id === attachTarget)?.name ?? 'this card'
+	);
+
 	function addCard(cardId: number) {
-		const existing = entries.find((entry) => entry.card_id === cardId);
-		entries = existing
-			? entries.map((entry) =>
-					entry.card_id === cardId ? { ...entry, quantity: entry.quantity + 1 } : entry
-				)
-			: [...entries, { card_id: cardId, quantity: 1, custom_rarity: null }];
+		attachError = '';
+		if (attachTarget != null) {
+			const parent = entries.find(
+				(entry) => entry.card_id === attachTarget && entry.parent_card_id == null && !entry.is_free
+			);
+			if (!parent) {
+				attachTarget = null;
+				return;
+			}
+			const sameParent = entries.find(
+				(entry) =>
+					entry.card_id === cardId && entry.parent_card_id === attachTarget && !entry.is_free
+			);
+			if (sameParent) {
+				entries = entries.map((entry) =>
+					entry === sameParent ? { ...entry, quantity: entry.quantity + 1 } : entry
+				);
+				return;
+			}
+			if (entries.some((entry) => entry.card_id === cardId && entry.parent_card_id == null)) {
+				attachError = 'That card is already a pool card. Remove it first, then attach it.';
+				return;
+			}
+			if (entries.some((entry) => entry.card_id === cardId && entry.is_free)) {
+				attachError = 'That card is already a free card. Remove it first, then attach it.';
+				return;
+			}
+			attachError = '';
+			entries = [
+				...entries,
+				{
+					card_id: cardId,
+					quantity: 1,
+					custom_rarity: null,
+					parent_card_id: attachTarget,
+					is_free: false
+				}
+			];
+			return;
+		}
+
+		const existing = entries.find(
+			(entry) => entry.card_id === cardId && entry.parent_card_id == null && !entry.is_free
+		);
+		if (existing) {
+			entries = entries.map((entry) =>
+				entry === existing ? { ...entry, quantity: entry.quantity + 1 } : entry
+			);
+			return;
+		}
+		if (entries.some((entry) => entry.card_id === cardId)) {
+			attachError = 'That card is already attached or free in this cube.';
+			return;
+		}
+		entries = [
+			...entries,
+			{ card_id: cardId, quantity: 1, custom_rarity: null, parent_card_id: null, is_free: false }
+		];
 	}
 
-	function removeCard(cardId: number) {
-		entries = entries.filter((entry) => entry.card_id !== cardId);
+	function entryByKey(roleKey: string): Entry | undefined {
+		return entries.find((entry) => entryRoleKey(entry) === roleKey);
 	}
 
-	/** Raise/lower one card's copy count. Never below 1 — the ✕ removes it. */
-	function changeQuantity(cardId: number, delta: number) {
+	function removeEntry(roleKey: string) {
+		const target = entryByKey(roleKey);
+		if (!target) return;
+		// Removing a pool parent also removes its attached children.
+		entries = entries.filter(
+			(entry) =>
+				entryRoleKey(entry) !== roleKey &&
+				(target.is_free || target.parent_card_id != null
+					? true
+					: entry.parent_card_id !== target.card_id)
+		);
+		if (attachTarget === target.card_id && target.parent_card_id == null) attachTarget = null;
+	}
+
+	/** Raise/lower one row's copy count. Never below 1 — the ✕ removes it. */
+	function changeQuantity(roleKey: string, delta: number) {
 		entries = entries.map((entry) =>
-			entry.card_id === cardId ? { ...entry, quantity: Math.max(1, entry.quantity + delta) } : entry
+			entryRoleKey(entry) === roleKey
+				? { ...entry, quantity: Math.max(1, entry.quantity + delta) }
+				: entry
 		);
 	}
 
-	/** Set (or clear, for null) one card's `custom_rarity` — the CSV's fifth column. */
-	function setRarity(cardId: number, rarity: string | null) {
+	/** Set (or clear, for null) one row's `custom_rarity` — the CSV's fifth column. */
+	function setRarity(roleKey: string, rarity: string | null) {
 		entries = entries.map((entry) =>
-			entry.card_id === cardId ? { ...entry, custom_rarity: rarity } : entry
+			entryRoleKey(entry) === roleKey ? { ...entry, custom_rarity: rarity } : entry
 		);
+	}
+
+	/** Toggle the free flag. A parent with attached cards cannot become free. */
+	function toggleFree(roleKey: string) {
+		const entry = entryByKey(roleKey);
+		if (!entry || entry.parent_card_id != null) return;
+		if (!entry.is_free && entries.some((e) => e.parent_card_id === entry.card_id)) {
+			attachError = 'Remove the attached cards before marking this card free.';
+			return;
+		}
+		attachError = '';
+		entries = entries.map((e) => (entryRoleKey(e) === roleKey ? { ...e, is_free: !e.is_free } : e));
+	}
+
+	function toggleAttach(roleKey: string) {
+		const entry = entryByKey(roleKey);
+		if (!entry || entry.is_free || entry.parent_card_id != null) return;
+		attachError = '';
+		attachTarget = attachTarget === entry.card_id ? null : entry.card_id;
 	}
 
 	// Destructive and unrecoverable, so the button opens a confirm modal first.
@@ -142,16 +270,22 @@
 
 	function clearAll() {
 		entries = [];
+		attachTarget = null;
 		clearOpen = false;
 	}
 
-	/** Additive merge — see the `Entry` doc comment for the exact rule. */
+	/** Additive merge by role; imported CSV/YDK rows are always pool cards. */
 	function importEntries(incoming: Entry[]) {
-		const byId = new Map(entries.map((entry) => [entry.card_id, { ...entry }]));
+		const byKey = new Map(entries.map((entry) => [entryRoleKey(entry), { ...entry }]));
+		const blocked = new Set(
+			entries.filter((e) => e.parent_card_id != null || e.is_free).map((e) => e.card_id)
+		);
 		for (const add of incoming) {
-			const existing = byId.get(add.card_id);
-			byId.set(
-				add.card_id,
+			if (blocked.has(add.card_id)) continue;
+			const key = entryRoleKey(add);
+			const existing = byKey.get(key);
+			byKey.set(
+				key,
 				existing
 					? {
 							...existing,
@@ -161,23 +295,48 @@
 					: { ...add }
 			);
 		}
-		entries = [...byId.values()];
+		entries = [...byKey.values()];
 	}
 
-	/** One wire row per copy → one working-set row per id. */
+	/** One wire row per copy → one working-set row per card + role. */
 	function entriesFromCubeCards(cards: CubeInput[]): Entry[] {
-		const byId = new Map<number, Entry>();
+		const cardIdByIndex = new Map(cards.map((c) => [c.index, c.card_id]));
+		const poolCopies = new Map<number, number>();
 		for (const card of cards) {
-			const existing = byId.get(card.card_id);
-			if (existing) existing.quantity += 1;
+			if (card.bundle_parent_index == null && !card.is_free)
+				poolCopies.set(card.card_id, (poolCopies.get(card.card_id) ?? 0) + 1);
+		}
+
+		const groups = new Map<string, { entry: Entry; count: number }>();
+		for (const card of cards) {
+			const free = card.is_free === true;
+			const parent =
+				card.bundle_parent_index != null
+					? (cardIdByIndex.get(card.bundle_parent_index) ?? null)
+					: null;
+			const key = entryRoleKey({ card_id: card.card_id, parent_card_id: parent, is_free: free });
+			const existing = groups.get(key);
+			if (existing) existing.count += 1;
 			else
-				byId.set(card.card_id, {
-					card_id: card.card_id,
-					quantity: 1,
-					custom_rarity: card.custom_rarity ?? null
+				groups.set(key, {
+					count: 1,
+					entry: {
+						card_id: card.card_id,
+						quantity: 1,
+						custom_rarity: card.custom_rarity ?? null,
+						parent_card_id: parent,
+						is_free: free
+					}
 				});
 		}
-		return [...byId.values()];
+
+		return [...groups.values()].map(({ entry, count }) => {
+			if (entry.parent_card_id == null) return { ...entry, quantity: count };
+			// Child rows are per parent copy. The builder stores copies *per parent
+			// copy*, so divide the imported row count by the parent's copy count.
+			const copies = poolCopies.get(entry.parent_card_id) ?? 1;
+			return { ...entry, quantity: Math.max(1, Math.round(count / copies)) };
+		});
 	}
 
 	// ── Autocomplete (GET /api/cards/search) ──────────────────────────────────
@@ -306,7 +465,9 @@
 		return processed.map((card) => ({
 			card_id: card.id,
 			quantity: Number.isInteger(card.quantity) && card.quantity > 0 ? card.quantity : 1,
-			custom_rarity: card.custom_rarity ?? null
+			custom_rarity: card.custom_rarity ?? null,
+			parent_card_id: null,
+			is_free: false
 		}));
 	}
 
@@ -319,7 +480,13 @@
 			const id = Number(line.trim());
 			if (Number.isInteger(id) && id > 0) counts.set(id, (counts.get(id) ?? 0) + 1);
 		}
-		return [...counts].map(([card_id, quantity]) => ({ card_id, quantity, custom_rarity: null }));
+		return [...counts].map(([card_id, quantity]) => ({
+			card_id,
+			quantity,
+			custom_rarity: null,
+			parent_card_id: null,
+			is_free: false
+		}));
 	}
 
 	// ── Fork from the public library ──────────────────────────────────────────
@@ -361,6 +528,8 @@
 		try {
 			const cube = await getCube(id);
 			entries = entriesFromCubeCards(cube.cards);
+			attachTarget = null;
+			attachError = '';
 			forkOpen = false;
 		} catch (e) {
 			forkError = e instanceof ApiError ? e.message : 'Could not load that cube.';
@@ -395,7 +564,7 @@
 	/** Canonical, order-independent form of the working set (id + quantity + rarity). */
 	function entryKey(list: Entry[]): string {
 		return list
-			.map((entry) => `${entry.card_id}:${entry.quantity}:${entry.custom_rarity ?? ''}`)
+			.map((entry) => `${entryRoleKey(entry)}:${entry.quantity}:${entry.custom_rarity ?? ''}`)
 			.sort()
 			.join('|');
 	}
@@ -431,6 +600,8 @@
 			try {
 				const cube = await getCube(id);
 				entries = entriesFromCubeCards(cube.cards);
+				attachTarget = null;
+				attachError = '';
 				loadedKey = entryKey(entries);
 				name = cube.name;
 				description = cube.description;
@@ -527,17 +698,12 @@
 	 * right after writing it.
 	 */
 	function draftNow() {
-		if (!browser || totalCount === 0) return;
+		if (!browser || poolCount === 0) return;
 		const payload = {
 			name: name.trim() || undefined,
 			description: description.trim() || undefined,
 			visibility,
-			cards: entries.flatMap((entry) =>
-				Array.from({ length: entry.quantity }, () => ({
-					card_id: entry.card_id,
-					custom_rarity: entry.custom_rarity
-				}))
-			)
+			cards: cubeInput
 		};
 		sessionStorage.setItem('pendingCube', JSON.stringify(payload));
 		guard.bypass();
@@ -643,6 +809,18 @@
 								{/if}
 							</div>
 						</Field>
+						{#if attachTarget != null}
+							<Alert variant="info" class="mt-gutter-sm">
+								Adding cards attached to <strong>{attachName}</strong>. Search and click a result to
+								attach it.
+								<Button variant="ghost" size="sm" onclick={() => (attachTarget = null)}>
+									Done
+								</Button>
+							</Alert>
+						{/if}
+						{#if attachError}
+							<Alert variant="error" class="mt-gutter-sm">{attachError}</Alert>
+						{/if}
 						{#if searchError}
 							<Alert variant="error" class="mt-gutter-sm">{searchError}</Alert>
 						{/if}
@@ -686,12 +864,18 @@
 					<!-- One tile per card in the working set — the same grid the cube
 					     pages render, with quantity editing slotted in under each card. -->
 					{#snippet cardActions({ card }: { card: any })}
+						{@const entry = entryByKey(card.role_key)}
 						<div class="mt-gutter-xs gap-gutter-xs flex flex-wrap items-center justify-center">
+							{#if entry?.is_free}
+								<Badge variant="success" size="sm">Free card</Badge>
+							{:else if entry?.parent_card_id != null}
+								<Badge variant="outline" size="sm">Attached</Badge>
+							{/if}
 							<div class="w-44">
 								<RaritySelect
 									value={card.custom_rarity}
 									name={card.name}
-									onchange={(rarity) => setRarity(card.id, rarity)}
+									onchange={(rarity) => setRarity(card.role_key, rarity)}
 									data-testid="builder-rarity"
 								/>
 							</div>
@@ -707,7 +891,7 @@
 									size="sm"
 									aria-label={`Decrease copies of ${card.name}`}
 									disabled={card.quantity <= 1}
-									onclick={() => changeQuantity(card.id, -1)}
+									onclick={() => changeQuantity(card.role_key, -1)}
 									data-testid="builder-qty-dec"
 								>
 									−
@@ -722,7 +906,7 @@
 									variant="ghost"
 									size="sm"
 									aria-label={`Increase copies of ${card.name}`}
-									onclick={() => changeQuantity(card.id, 1)}
+									onclick={() => changeQuantity(card.role_key, 1)}
 									data-testid="builder-qty-inc"
 								>
 									+
@@ -732,7 +916,7 @@
 									label={`Remove ${card.name}`}
 									size="sm"
 									variant="ghost"
-									onclick={() => removeCard(card.id)}
+									onclick={() => removeEntry(card.role_key)}
 									data-testid="builder-remove"
 								/>
 								<span class="sr-only" aria-live="polite">
@@ -740,6 +924,20 @@
 									{card.quantity === 1 ? 'copy' : 'copies'} of {card.name}
 								</span>
 							</div>
+							{#if entry && entry.parent_card_id == null}
+								<div class="gap-gutter-xs flex flex-wrap items-center justify-center">
+									<Button
+										variant={attachTarget === card.id ? 'primary' : 'secondary'}
+										size="sm"
+										onclick={() => toggleAttach(card.role_key)}
+									>
+										{attachTarget === card.id ? 'Attaching…' : 'Attach cards'}
+									</Button>
+									<Button variant="secondary" size="sm" onclick={() => toggleFree(card.role_key)}>
+										{entry.is_free ? 'Make draftable' : 'Mark free'}
+									</Button>
+								</div>
+							{/if}
 						</div>
 					{/snippet}
 
@@ -754,6 +952,11 @@
 						<div class="gap-gutter-md flex flex-col">
 							<!-- The card count now lives in CardList's header (total + unique). -->
 							<div class="gap-gutter-sm flex flex-wrap items-center justify-end">
+								<Badge variant="primary">{poolCount} draftable</Badge>
+								{#if freeCount > 0}<Badge variant="success">{freeCount} free</Badge>{/if}
+								{#if bundleCount > 0}
+									<Badge variant="outline">{bundleCount} attached</Badge>
+								{/if}
 								{#if entries.length > 0}
 									<Button
 										variant="ghost"
