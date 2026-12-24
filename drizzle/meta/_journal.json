@@ -141,6 +141,13 @@
       "when": 1797291740748,
       "tag": "0019_bent_shocker",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1798121743737,
+      "tag": "0020_remove_order_option",
+      "breakpoints": true
     }
   ]
 }

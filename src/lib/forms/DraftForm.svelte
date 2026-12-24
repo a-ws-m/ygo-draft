@@ -84,7 +84,6 @@
 	let allowOverlap = $state(false); // New state for allowing overlap in player packs
 	let showAllDecks = $state(false); // Show every participant's deck on the results screen (off by default)
 	let advertise = $state(false); // Announce the draft in the project's Discord #lfg channel (off by default)
-	let fairRochesterOrder = $state(false);
 	let draftName = $state(''); // Optional label shown in the waiting room / results
 	let useRarityDistribution = $state(false); // New state for rarity distribution option
 	// Archetype focus applies to every draft method; rarity is its v1 alternative.
@@ -537,8 +536,6 @@
 				draftName.trim() || undefined,
 				// Announce the draft in the project's Discord #lfg channel
 				advertise,
-				// Balance early and late Rochester pack visits across seats
-				draftMethod === 'rochester' && fairRochesterOrder,
 				// Archetype focus applies to every draft method
 				useArchetypeCollation ? archetypeLevel : null
 			);
@@ -596,7 +593,6 @@
 		archetypeLevel?: ArchetypeCollationLevel;
 		allowOverlap?: boolean;
 		showAllDecks: boolean;
-		fairRochesterOrder?: boolean;
 		name?: string;
 		raritySettings?: {
 			commonPerPack: number;
@@ -635,7 +631,6 @@
 			archetypeLevel,
 			allowOverlap: draftMethod === 'asynchronous' ? allowOverlap : undefined,
 			showAllDecks,
-			fairRochesterOrder: draftMethod === 'rochester' ? fairRochesterOrder : undefined,
 			name: draftName || undefined,
 			raritySettings: useRarityDistribution
 				? {
@@ -687,7 +682,6 @@
 		if (isCollationLevel(s.archetypeLevel)) archetypeLevel = s.archetypeLevel;
 		if (isBool(s.allowOverlap)) allowOverlap = s.allowOverlap;
 		if (isBool(s.showAllDecks)) showAllDecks = s.showAllDecks;
-		if (isBool(s.fairRochesterOrder)) fairRochesterOrder = s.fairRochesterOrder;
 		if (typeof s.name === 'string') draftName = s.name;
 
 		const rarity = s.raritySettings;
@@ -989,54 +983,6 @@
 			<label for="pack-size" class={labelClass}> Pack Size </label>
 			<Input id="pack-size" type="number" bind:value={packSize} min="1" oninput={validateOptions} />
 		</div>
-		<div class="flex items-center">
-			<Checkbox
-				id="fair-rochester-order"
-				bind:checked={fairRochesterOrder}
-				label="Fair Rochester order"
-			/>
-			<div class="ml-gutter-sm relative">
-				<Tooltip interactive>
-					{@render helpTrigger('Why use fair Rochester order?')}
-					<div class="tooltip-content hidden">
-						<div class="gap-gutter-sm flex flex-col">
-							<h4 class="font-body text-title-md text-on-surface">Fair Rochester order</h4>
-							<p class={mutedClass}>
-								Everyone still picks at the same time. In each complete block of {numberOfPlayers} picks,
-								you visit every pack once. Your opening pack shifts each round.
-							</p>
-							<p class={mutedClass}>
-								For player counts and pack lengths in our schedule table, we use a precomputed order
-								that balances early and late access to each pack. For other combinations, the order
-								reverses after each block. Picks are spread evenly across the rounds, and each round
-								discards its unused cards.
-							</p>
-							<p class={mutedClass}>
-								Our starting question came from Cooper and Dutle’s study of two-player turn order,
-								<a
-									href="https://arxiv.org/abs/1110.1137"
-									target="_blank"
-									rel="noreferrer"
-									class="text-primary underline"
-								>
-									<em>Greedy Galois Games</em>
-								</a>. For related work on balancing the effect of position in an ordered block, see
-								Yeh, Bradley and Notz,
-								<a
-									href="https://doi.org/10.1080/01621459.1985.10478214"
-									target="_blank"
-									rel="noreferrer"
-									class="text-primary underline"
-								>
-									<em>Nearly Trend-Free Block Designs</em>
-								</a>.
-							</p>
-						</div>
-					</div>
-				</Tooltip>
-			</div>
-		</div>
-
 		<!-- Rarity Distribution Component -->
 		<RarityDistribution
 			bind:useRarityDistribution

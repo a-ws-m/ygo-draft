@@ -24,7 +24,6 @@ export const toDraft = (d: DraftSelect): DraftRow => ({
 	drafted_deck_size: d.draftedDeckSize,
 	picks_per_pack: d.picksPerPack,
 	show_all_decks: d.showAllDecks,
-	fair_rochester_order: d.fairRochesterOrder,
 	name: d.name,
 	source_cube_id: d.sourceCubeId
 });

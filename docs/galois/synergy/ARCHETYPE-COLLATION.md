@@ -375,7 +375,7 @@ setup-page control shifts it.
 Standard `m=5, kFactor=2.25` (default), Heavy `m=6, kFactor=2.25`, Light
 `m=3, kFactor=2` (see the tuning section). The product choices (rarity
 exclusivity, Standard default, the GOAT hint, the 6/3 commitment target) are
-accepted. The E7 table-drift note is already in `E7-FINDINGS.md`.
+accepted.
 
 **Non-goals.** Option 2 in the app; a hard per-archetype cap; server-side
 re-derivation; persisted seeds; rarity composition in v1; physical pack

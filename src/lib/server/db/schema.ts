@@ -64,10 +64,6 @@ export const drafts = sqliteTable(
 		// Off by default (owner decision) — the results screen then shows only the
 		// viewer's own deck.
 		showAllDecks: integer('show_all_decks', { mode: 'boolean' }).default(false).notNull(),
-		// Creator option: balance Rochester pack visits across seats.
-		fairRochesterOrder: integer('fair_rochester_order', { mode: 'boolean' })
-			.default(false)
-			.notNull(),
 		// Optional creator-supplied label (trimmed, ≤60 chars server-side), shown in
 		// the waiting room and on the results screen. NULL when the creator left it
 		// blank; the UI then falls back to the source cube's name or "Draft".

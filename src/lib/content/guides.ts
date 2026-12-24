@@ -109,15 +109,6 @@ export const guides: Guide[] = [
 					'Repeat until every player has reached the target deck size; the picks are spread as evenly as possible over the rounds.'
 				]
 			},
-			{ kind: 'h2', text: 'Optional fair Rochester order' },
-			{
-				kind: 'p',
-				text: 'Select “Fair Rochester order” in draft setup to balance who sees each pack first. Everyone still picks one card at the same time. In each complete block of picks, every seat visits every pack once. For player counts and pack lengths in the schedule table, a precomputed order balances early and late visits to each pack.'
-			},
-			{
-				kind: 'p',
-				text: 'Your opening pack shifts each round, so the same seat does not always open the same pack. Packs stay full every round: drafting 40 cards from 15-card packs runs three rounds with pick depths of 14, 13 and 13, and 1, 2 and 2 unused cards are discarded from each pack in those rounds. Everyone stops once the target is reached, so the final picks leave cards behind rather than emptying the packs. For combinations outside the table, the rotation reverses after each complete block, and leaving the checkbox off keeps the usual adjacent-player rotation.'
-			},
 			{ kind: 'h2', text: 'Strategy tips' },
 			{
 				kind: 'p',

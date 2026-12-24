@@ -1,0 +1,1 @@
+ALTER TABLE `drafts` DROP COLUMN `fair_rochester_order`;
