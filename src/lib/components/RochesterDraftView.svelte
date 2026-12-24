@@ -44,25 +44,54 @@
 		].join(':')
 	);
 
+	// Selecting also replaces the pack block; focus must not drop to <body> while
+	// the player waits for the rotation.
+	const packLayoutKey = $derived(
+		`${packKey}:${draftStore.store.hasSelected ? 'selected' : 'choosing'}`
+	);
+
 	let lastPackKey: string | null = null;
+	let lastLayoutKey: string | null = null;
+	// Whether a pack was on screen before this change. A pick confirmed in a dialog
+	// removes its trigger, so focus is already on <body> by the time this runs; only
+	// restore in that case if the user had a pack to begin with (not first load).
+	let renderedPack = false;
 	$effect.pre(() => {
+		const layoutKey = packLayoutKey;
 		const key = packKey;
-		if (lastPackKey === null) {
+		const hadFocus = !!packRegion && packRegion.contains(document.activeElement);
+		const hadPack = renderedPack;
+
+		if (lastLayoutKey === null) {
+			lastLayoutKey = layoutKey;
 			lastPackKey = key;
+			renderedPack = !!(currentPack && currentPack.length > 0);
 			return;
 		}
-		if (key === lastPackKey) return;
+		renderedPack = !!(currentPack && currentPack.length > 0);
+		if (layoutKey === lastLayoutKey) return;
+
+		const packChanged = key !== lastPackKey;
+		lastLayoutKey = layoutKey;
 		lastPackKey = key;
 
-		const hadFocus = !!packRegion && packRegion.contains(document.activeElement);
-		if (draftStore.store.skippingPlayers.includes(playerIndex)) {
-			packAnnouncement = 'You took a bundle. You sit out this rotation.';
-		} else if (currentPack && currentPack.length > 0) {
-			packAnnouncement = `Round ${roundDisplay}: new pack, ${currentPack.length} cards.`;
-		} else if (!draftStore.store.allFinished) {
-			packAnnouncement = 'Waiting for the next pack.';
+		if (packChanged) {
+			if (draftStore.store.skippingPlayers.includes(playerIndex)) {
+				packAnnouncement = 'You took a bundle. You sit out this rotation.';
+			} else if (currentPack && currentPack.length > 0) {
+				packAnnouncement = `Round ${roundDisplay}: new pack, ${currentPack.length} cards.`;
+			} else if (!draftStore.store.allFinished) {
+				packAnnouncement = 'Waiting for the next pack.';
+			}
 		}
-		if (hadFocus) tick().then(() => packHeading?.focus());
+		if (hadFocus || (packChanged && hadPack)) {
+			tick().then(() => {
+				const lost = !document.activeElement || document.activeElement === document.body;
+				if (!hadFocus && !lost) return;
+				if (packHeading) packHeading.focus();
+				else if (lost) packRegion?.focus();
+			});
+		}
 	});
 
 	// Select a card from the current pack
@@ -131,35 +160,37 @@
 					</div>
 				</div>
 
-				{#if draftStore.store.skippingPlayers.includes(playerIndex)}
-					<Alert variant="warning">
-						You took a bundle — you sit out this rotation. Waiting for the next pack…
-					</Alert>
-				{:else if draftStore.store.hasSelected}
-					<Alert variant="success">
-						You've made your selection for this round. Waiting for other players…
-					</Alert>
-				{:else if currentPack && currentPack.length > 0}
-					<div class="gap-gutter-md flex flex-col" bind:this={packRegion}>
-						<h3
-							class="font-display text-title-md text-on-surface"
-							tabindex="-1"
-							bind:this={packHeading}
-						>
-							Your Pack ({currentPack.length} cards)
-						</h3>
-						<CardList
-							cube={currentPack}
-							border={false}
-							showDescription={true}
-							clickable={!draftStore.store.hasSelected}
-							onCardClick={selectCard}
-							preferredViewMode="tile"
-						/>
-					</div>
-				{:else if !draftStore.store.allFinished}
-					<Alert variant="info">Waiting for pack update…</Alert>
-				{/if}
+				<div tabindex="-1" bind:this={packRegion}>
+					{#if draftStore.store.skippingPlayers.includes(playerIndex)}
+						<Alert variant="warning">
+							You took a bundle — you sit out this rotation. Waiting for the next pack…
+						</Alert>
+					{:else if draftStore.store.hasSelected}
+						<Alert variant="success">
+							You've made your selection for this round. Waiting for other players…
+						</Alert>
+					{:else if currentPack && currentPack.length > 0}
+						<div class="gap-gutter-md flex flex-col">
+							<h3
+								class="font-display text-title-md text-on-surface"
+								tabindex="-1"
+								bind:this={packHeading}
+							>
+								Your Pack ({currentPack.length} cards)
+							</h3>
+							<CardList
+								cube={currentPack}
+								border={false}
+								showDescription={true}
+								clickable={!draftStore.store.hasSelected}
+								onCardClick={selectCard}
+								preferredViewMode="tile"
+							/>
+						</div>
+					{:else if !draftStore.store.allFinished}
+						<Alert variant="info">Waiting for pack update…</Alert>
+					{/if}
+				</div>
 			</div>
 		</Card>
 

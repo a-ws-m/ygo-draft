@@ -37,20 +37,32 @@
 	);
 
 	let lastPileKey: string | null = null;
+	let renderedPile = false;
 	$effect.pre(() => {
 		const key = pileKey;
+		const hadFocus = !!pileRegion && pileRegion.contains(document.activeElement);
+		const hadPile = renderedPile;
+
 		if (lastPileKey === null) {
 			lastPileKey = key;
+			renderedPile = !!(activePile && activePile.length > 0);
 			return;
 		}
+		renderedPile = !!(activePile && activePile.length > 0);
 		if (key === lastPileKey) return;
 		lastPileKey = key;
 
-		const hadFocus = !!pileRegion && pileRegion.contains(document.activeElement);
 		if (isActivePlayer && activePile && activePile.length > 0) {
 			pileAnnouncement = `Pile ${draftStore.store.currentPileIndex + 1}: ${activePile.length} cards.`;
 		}
-		if (hadFocus) tick().then(() => pileHeading?.focus());
+		if (hadFocus || hadPile) {
+			tick().then(() => {
+				const lost = !document.activeElement || document.activeElement === document.body;
+				if (!hadFocus && !lost) return;
+				if (pileHeading) pileHeading.focus();
+				else if (lost) pileRegion?.focus();
+			});
+		}
 	});
 </script>
 
@@ -61,41 +73,43 @@
 		{#if isActivePlayer}
 			<WinstonPileSelector />
 
-			{#if draftStore.store.piles.length > draftStore.store.currentPileIndex}
-				<div bind:this={pileRegion}>
-					<h2 class="sr-only" tabindex="-1" bind:this={pileHeading}>
-						Pile {draftStore.store.currentPileIndex + 1}
-					</h2>
-					<CardList
-						cube={draftStore.store.piles[draftStore.store.currentPileIndex]}
-						border={false}
-						showDescription={true}
-						preferredViewMode="tile"
-					/>
-				</div>
-				<div class="mt-gutter-md flex justify-between">
-					<Button
-						variant="success"
-						icon="check"
-						onclick={handleAcceptPile}
-						data-testid="winston-accept"
-					>
-						Accept
-					</Button>
-					{#if canDecline}
+			<div tabindex="-1" bind:this={pileRegion}>
+				{#if draftStore.store.piles.length > draftStore.store.currentPileIndex}
+					<div>
+						<h2 class="sr-only" tabindex="-1" bind:this={pileHeading}>
+							Pile {draftStore.store.currentPileIndex + 1}
+						</h2>
+						<CardList
+							cube={draftStore.store.piles[draftStore.store.currentPileIndex]}
+							border={false}
+							showDescription={true}
+							preferredViewMode="tile"
+						/>
+					</div>
+					<div class="mt-gutter-md flex justify-between">
 						<Button
-							variant="danger"
-							icon="x"
-							onclick={handleDeclineCurrentPile}
-							data-testid="winston-decline"
+							variant="success"
+							icon="check"
+							onclick={handleAcceptPile}
+							data-testid="winston-accept"
 						>
-							Decline
+							Accept
 						</Button>
-					{/if}
-				</div>
-			{:else}
-				<p class="font-body text-body-md text-on-surface-variant">Loading pile data…</p>
-			{/if}
+						{#if canDecline}
+							<Button
+								variant="danger"
+								icon="x"
+								onclick={handleDeclineCurrentPile}
+								data-testid="winston-decline"
+							>
+								Decline
+							</Button>
+						{/if}
+					</div>
+				{:else}
+					<p class="font-body text-body-md text-on-surface-variant">Loading pile data…</p>
+				{/if}
+			</div>
 		{:else}
 			<Alert variant="info" icon="clock">Waiting for the current player…</Alert>
 		{/if}
