@@ -1,9 +1,13 @@
 <script lang="ts">
-	import { convertToYdk, downloadYdkFile, toYdke } from '#lib/utils/ydkExporter.ts';
+	import { convertToYdk, downloadYdkFile, toYdke, type DeckCard } from '#lib/utils/ydkExporter.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 
-	let { deck = [], side = [] }: { deck?: any[]; side?: any[] } = $props();
+	let {
+		deck = [],
+		side = [],
+		extra
+	}: { deck?: DeckCard[]; side?: DeckCard[]; extra?: DeckCard[] } = $props();
 
 	// Every client is "copy the code / import the file": none exposes a public
 	// import API and none of these links starts a duel, so the copy stays factual.
@@ -42,14 +46,14 @@
 		}
 	];
 
-	const empty = $derived(deck.length === 0 && side.length === 0);
+	const empty = $derived(deck.length === 0 && side.length === 0 && (extra?.length ?? 0) === 0);
 	// Short-lived confirmation; the aria-live region reads it out for screen readers.
 	let status = $state('');
 	let resetTimer: ReturnType<typeof setTimeout> | null = null;
 
 	async function copyDeckCode() {
 		try {
-			await navigator.clipboard.writeText(toYdke(deck, side));
+			await navigator.clipboard.writeText(toYdke(deck, side, extra));
 			status = 'Deck code copied to clipboard.';
 		} catch (error) {
 			console.error('Could not copy deck code:', error);
@@ -74,7 +78,7 @@
 			<Button
 				variant="secondary"
 				icon="download"
-				onclick={() => downloadYdkFile(convertToYdk(deck, side))}
+				onclick={() => downloadYdkFile(convertToYdk(deck, side, extra))}
 				disabled={empty}
 			>
 				Download .ydk
