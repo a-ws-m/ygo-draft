@@ -1,3 +1,7 @@
+<script module lang="ts">
+	export type DeckPile = 'main' | 'extra' | 'side' | 'excluded';
+</script>
+
 <script lang="ts">
 	import { browser } from '$app/env';
 	import { onMount } from 'svelte';
@@ -7,7 +11,7 @@
 	import Card from '#lib/ui/Card.svelte';
 	import { isExtraDeckCard } from '#lib/utils/ydkExporter.ts';
 
-	type Pile = 'main' | 'extra' | 'side' | 'excluded';
+	type Pile = DeckPile;
 	type AnyCard = {
 		id: number;
 		index?: number;
@@ -19,8 +23,17 @@
 	let {
 		deck = [],
 		storageKey,
-		editable = true
-	}: { deck?: AnyCard[]; storageKey: string; editable?: boolean } = $props();
+		editable = true,
+		activePile = $bindable<DeckPile | null>(null),
+		onCounts
+	}: {
+		deck?: AnyCard[];
+		storageKey: string;
+		editable?: boolean;
+		/** When a caller's sidebar drives it, show one pile; `null` stacks them all. */
+		activePile?: DeckPile | null;
+		onCounts?: (counts: Record<DeckPile, number>) => void;
+	} = $props();
 
 	const keyOf = (card: AnyCard): string => String(card.index ?? card.card_index ?? card.id);
 
@@ -61,6 +74,16 @@
 	const extra = $derived(deck.filter((card) => pileOf(card) === 'extra'));
 	const side = $derived(deck.filter((card) => pileOf(card) === 'side'));
 	const excluded = $derived(deck.filter((card) => pileOf(card) === 'excluded'));
+
+	// Feed the caller's sidebar counts without making it own the assignments.
+	$effect(() => {
+		onCounts?.({
+			main: main.length,
+			extra: extra.length,
+			side: side.length,
+			excluded: excluded.length
+		});
+	});
 
 	function move(card: AnyCard, pile: Pile) {
 		const next = { ...assignments, [keyOf(card)]: pile };
@@ -123,29 +146,37 @@
 {/snippet}
 
 <div class="gap-gutter-lg flex w-full flex-col" data-testid="deck-piles">
-	{@render pile(
-		'Main deck',
-		'These cards count toward the drafted deck size.',
-		main,
-		'No cards in the main deck.'
-	)}
-	{@render pile(
-		'Extra deck',
-		'Does not count toward the main deck; exported in the YDK/YDKE extra section.',
-		extra,
-		'No cards in the extra deck.'
-	)}
-	{@render pile(
-		'Side deck',
-		'Exported in the YDK/YDKE side section.',
-		side,
-		'No cards in the side deck.'
-	)}
-	{@render pile(
-		'Excluded',
-		'Not included in the downloaded deck or deck code.',
-		excluded,
-		'No excluded cards.'
-	)}
+	{#if activePile === null || activePile === 'main'}
+		{@render pile(
+			'Main deck',
+			'These cards count toward the drafted deck size.',
+			main,
+			'No cards in the main deck.'
+		)}
+	{/if}
+	{#if activePile === null || activePile === 'extra'}
+		{@render pile(
+			'Extra deck',
+			'Does not count toward the main deck; exported in the YDK/YDKE extra section.',
+			extra,
+			'No cards in the extra deck.'
+		)}
+	{/if}
+	{#if activePile === null || activePile === 'side'}
+		{@render pile(
+			'Side deck',
+			'Exported in the YDK/YDKE side section.',
+			side,
+			'No cards in the side deck.'
+		)}
+	{/if}
+	{#if activePile === null || activePile === 'excluded'}
+		{@render pile(
+			'Excluded',
+			'Not included in the downloaded deck or deck code.',
+			excluded,
+			'No excluded cards.'
+		)}
+	{/if}
 	<DeckExportPanel deck={main} {side} {extra} />
 </div>

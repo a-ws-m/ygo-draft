@@ -12,7 +12,7 @@
 	} from '#lib/utils/draftManager.svelte.ts';
 	import CardList from '#lib/components/CardList.svelte';
 	import DeckExportPanel from '#lib/components/DeckExportPanel.svelte';
-	import DeckPileBoard from '#lib/components/DeckPileBoard.svelte';
+	import DeckPileBoard, { type DeckPile } from '#lib/components/DeckPileBoard.svelte';
 	import RochesterDraftView from '#lib/components/RochesterDraftView.svelte';
 	import WinstonDraftView from '#lib/components/WinstonDraftView.svelte';
 	import GridDraftView from '#lib/components/GridDraftView.svelte';
@@ -74,6 +74,25 @@
 			visibleResultDecks[0] ??
 			null
 	);
+
+	// The sidebar has two groups: players, then the deck's piles for your own deck.
+	const PILE_OPTIONS: { id: DeckPile; label: string }[] = [
+		{ id: 'main', label: 'Main' },
+		{ id: 'extra', label: 'Extra' },
+		{ id: 'side', label: 'Side' },
+		{ id: 'excluded', label: 'Excluded' }
+	];
+	let activePile = $state<DeckPile>('main');
+	let pileCounts = $state<Record<DeckPile, number>>({
+		main: 0,
+		extra: 0,
+		side: 0,
+		excluded: 0
+	});
+	const isOwnResultDeck = $derived(
+		!!activeResultDeck && myIndex !== -1 && activeResultDeck.playerId === draftStore.store.userId
+	);
+	const showResultSidebar = $derived(visibleResultDecks.length > 1 || isOwnResultDeck);
 
 	// A signed-in non-participant watching an active draft read-only.
 	const isSpectator = $derived(
@@ -627,36 +646,66 @@
 				</Alert>
 
 				<div class="gap-gutter-lg flex w-full flex-col md:flex-row md:items-start">
-					{#if visibleResultDecks.length > 1}
+					{#if showResultSidebar}
 						<Card
 							class="md:top-gutter-lg w-full shrink-0 self-start md:sticky md:w-60"
 							data-testid="result-sidebar"
 						>
-							<h3 class="font-display text-title-md text-on-surface">Decks</h3>
-							<div class="gap-gutter-xs mt-gutter-sm flex flex-col">
-								{#each visibleResultDecks as deck (deck.playerId)}
-									{@const selected = activeResultDeck?.index === deck.index}
-									<Button
-										variant={selected ? 'primary' : 'secondary'}
-										class="w-full"
-										aria-pressed={selected}
-										onclick={() => (activeResultIndex = deck.index)}
-										data-testid={`result-player-${deck.index}`}
-									>
-										<span class="gap-gutter-sm flex w-full items-center justify-between">
-											<span class="truncate text-left">
-												{draftStore.playerName(deck.playerId)}
-												{#if deck.playerId === draftStore.store.userId}
-													<span class="font-normal opacity-75">(you)</span>
-												{/if}
+							{#if visibleResultDecks.length > 1}
+								<h3 class="font-display text-title-md text-on-surface">Players</h3>
+								<div class="gap-gutter-xs mt-gutter-sm flex flex-col">
+									{#each visibleResultDecks as deck (deck.playerId)}
+										{@const selected = activeResultDeck?.index === deck.index}
+										<Button
+											variant={selected ? 'primary' : 'secondary'}
+											class="w-full"
+											aria-pressed={selected}
+											onclick={() => (activeResultIndex = deck.index)}
+											data-testid={`result-player-${deck.index}`}
+										>
+											<span class="gap-gutter-sm flex w-full items-center justify-between">
+												<span class="truncate text-left">
+													{draftStore.playerName(deck.playerId)}
+													{#if deck.playerId === draftStore.store.userId}
+														<span class="font-normal opacity-75">(you)</span>
+													{/if}
+												</span>
+												<span class="text-label-sm shrink-0 font-normal tabular-nums">
+													{draftStore.store.draftedDecks[deck.index]?.length ?? 0}
+												</span>
 											</span>
-											<span class="text-label-sm shrink-0 font-normal tabular-nums">
-												{draftStore.store.draftedDecks[deck.index]?.length ?? 0}
+										</Button>
+									{/each}
+								</div>
+							{/if}
+
+							{#if isOwnResultDeck}
+								<h3
+									class="font-display text-title-md text-on-surface {visibleResultDecks.length > 1
+										? 'mt-gutter-md'
+										: ''}"
+								>
+									Deck
+								</h3>
+								<div class="gap-gutter-xs mt-gutter-sm flex flex-col">
+									{#each PILE_OPTIONS as option (option.id)}
+										<Button
+											variant={activePile === option.id ? 'primary' : 'secondary'}
+											class="w-full"
+											aria-pressed={activePile === option.id}
+											onclick={() => (activePile = option.id)}
+											data-testid={`result-pile-${option.id}`}
+										>
+											<span class="gap-gutter-sm flex w-full items-center justify-between">
+												<span class="truncate text-left">{option.label}</span>
+												<span class="text-label-sm shrink-0 font-normal tabular-nums">
+													{pileCounts[option.id]}
+												</span>
 											</span>
-										</span>
-									</Button>
-								{/each}
-							</div>
+										</Button>
+									{/each}
+								</div>
+							{/if}
 						</Card>
 					{/if}
 
@@ -683,8 +732,10 @@
 								</div>
 								{#if playerId === draftStore.store.userId && myIndex !== -1}
 									<DeckPileBoard
+										bind:activePile
 										deck={draftStore.store.draftedDecks[index] ?? []}
 										storageKey={`draft-piles:${draftStore.store.draftId}:${draftStore.store.userId}`}
+										onCounts={(counts) => (pileCounts = counts)}
 									/>
 								{:else}
 									<CardList
