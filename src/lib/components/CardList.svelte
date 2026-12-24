@@ -714,7 +714,7 @@
 								<Badge variant="neutral" size="sm" class="mt-gutter-xs">x{card.quantity}</Badge>
 							{/if}
 							{#if !cardActions && card.bundle?.length}
-								<div class="mt-gutter-sm w-full"><BundlePreview cards={card.bundle} /></div>
+								<div class="w-full"><BundlePreview cards={card.bundle} /></div>
 							{/if}
 						</div>
 					{/each}

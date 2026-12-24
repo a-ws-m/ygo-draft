@@ -63,7 +63,7 @@
 </script>
 
 {#if cards.length}
-	<Card variant="tonal" padding={false} class="p-gutter-sm w-full text-left">
+	<Card variant="tonal" padding={false} class="p-gutter-sm mt-gutter-md w-full text-left">
 		<div class="gap-gutter-xs flex flex-wrap items-center justify-between">
 			<span id={headingId} class="font-body text-label-sm text-on-surface font-semibold">
 				{label}
