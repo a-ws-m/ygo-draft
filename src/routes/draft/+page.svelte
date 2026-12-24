@@ -90,6 +90,17 @@
 	});
 	// Every visible deck is curatable locally, so the sidebar always has a Deck group.
 	const showResultSidebar = $derived(visibleResultDecks.length > 0);
+	const isDraftFinished = $derived(
+		draftStore.store.allFinished ||
+			(draftStore.store.draftMethod === 'rochester' && draftStore.store.playerFinished)
+	);
+	const draftStatusText = $derived(
+		isDraftFinished
+			? visibleResultDecks.length > 1
+				? 'Draft finished — pick a deck from the sidebar.'
+				: 'Draft finished.'
+			: ''
+	);
 
 	// A signed-in non-participant watching an active draft read-only.
 	const isSpectator = $derived(
@@ -407,7 +418,7 @@
 	<span hidden data-testid="wire-state">{wireState}</span>
 {/if}
 
-{#if socketDown}
+{#if socketDown && !draftStore.store.draftStarted}
 	<Alert
 		variant="warning"
 		icon="loader"
@@ -585,6 +596,23 @@
 				{#if draftStore.store.participants.length > 0}
 					<DraftPresenceStrip />
 				{/if}
+				{#if socketDown || draftStatusText}
+					<span
+						class="font-body text-label-sm text-on-surface-variant"
+						role="status"
+						aria-live="polite"
+						aria-atomic="true"
+						data-testid="draft-status"
+					>
+						{#if socketDown}
+							<span class="font-semibold text-[var(--warning)]" data-testid="reconnecting">
+								Reconnecting…
+							</span>
+						{:else}
+							{draftStatusText}
+						{/if}
+					</span>
+				{/if}
 			</div>
 			<div class="gap-gutter-sm flex flex-wrap items-center">
 				{#if isSpectator}
@@ -624,24 +652,11 @@
 	{#if authStore.session && !isLoading && !loadError}
 		{#if !draftStore.store.draftStarted}
 			<!-- The "Waiting for Draft to Start" card has been removed -->
-		{:else if draftStore.store.allFinished || (draftStore.store.draftMethod === 'rochester' && draftStore.store.playerFinished)}
+		{:else if isDraftFinished}
 			<div
 				class="gap-gutter-lg p-gutter-lg flex w-full flex-col items-center"
 				data-testid="results"
 			>
-				<h2 class="font-display text-title-lg text-on-surface" data-testid="draft-name-display">
-					{displayName}
-				</h2>
-				<Alert variant="success" class="w-full max-w-2xl">
-					{#if visibleResultDecks.length > 1}
-						Draft finished — pick a deck from the sidebar.
-					{:else if showAllDecks || myIndex === -1}
-						Draft finished — here are everyone's decks.
-					{:else}
-						Draft finished — here's your deck.
-					{/if}
-				</Alert>
-
 				<div class="gap-gutter-lg flex w-full flex-col md:flex-row md:items-start">
 					{#if showResultSidebar}
 						<Card
