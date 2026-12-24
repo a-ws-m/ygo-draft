@@ -20,7 +20,7 @@ export function convertToYdk(cube: any[], side: any[] = []): string {
 
 	const sideIds = flatPasscodes(side);
 	if (sideIds.length > 0) {
-		ydkContent += '#side\n';
+		ydkContent += '!side\n';
 		sideIds.forEach((id) => {
 			ydkContent += `${id}\n`;
 		});
@@ -45,7 +45,7 @@ function deckPasscodes(deck: any[]): { main: number[]; extra: number[] } {
 	return { main, extra };
 }
 
-/** Side-deck passcodes are flat: every card goes to `#side`, including Extra Deck types. */
+/** Side-deck passcodes are flat: every card goes to `!side`, including Extra Deck types. */
 function flatPasscodes(deck: any[]): number[] {
 	const ids: number[] = [];
 	deck.forEach((card) => {
@@ -67,12 +67,11 @@ function encodeSection(ids: number[]): string {
 
 /**
  * A `ydke://` deck code: base64 of the passcodes (uint32 little-endian) with the
- * main / extra / side lists joined by `!`. A draft has no side deck, so the third
- * section is empty. This is the string dueling clients import.
+ * main / extra / side lists each terminated by `!`. This is the string dueling clients import.
  */
 export function toYdke(deck: any[], side: any[] = []): string {
 	const { main, extra } = deckPasscodes(deck);
-	return `ydke://${encodeSection(main)}!${encodeSection(extra)}!${encodeSection(flatPasscodes(side))}`;
+	return `ydke://${encodeSection(main)}!${encodeSection(extra)}!${encodeSection(flatPasscodes(side))}!`;
 }
 
 /**
