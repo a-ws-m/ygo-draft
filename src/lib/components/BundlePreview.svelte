@@ -75,7 +75,7 @@
 		<div role="group" aria-labelledby={headingId} data-attached-parent={groupKey}>
 			<ul class="divide-outline-variant mt-gutter-xs divide-y">
 				{#each cards as card (cardKey(card))}
-					<li class="py-gutter-xs gap-gutter-xs flex flex-col">
+					<li class="py-gutter-xs gap-gutter-xs flex flex-col" data-attached-row>
 						<details class="group">
 							<summary
 								class="gap-gutter-sm flex min-h-11 w-full cursor-pointer list-none items-center rounded-sm [&::-webkit-details-marker]:hidden"

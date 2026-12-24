@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { tick } from 'svelte';
 	import {
 		ApiError,
 		deleteCube,
@@ -163,6 +164,8 @@
 	// While a parent is selected, search-adds become its attached children.
 	let attachTarget = $state<number | null>(null);
 	let attachError = $state('');
+	// Announced after an edit removes a row (the removed control takes focus with it).
+	let editStatus = $state('');
 	const attachName = $derived(
 		formatted.find((card) => card.id === attachTarget)?.name ?? 'this card'
 	);
@@ -235,6 +238,27 @@
 	function removeEntry(roleKey: string) {
 		const target = entryByKey(roleKey);
 		if (!target) return;
+
+		// Capture what the DOM needs for focus restoration before the rows go.
+		const removedName = formatted.find((card: any) => card.role_key === roleKey)?.name ?? 'card';
+		const parentEntry =
+			target.parent_card_id != null
+				? entries.find(
+						(entry) =>
+							entry.parent_card_id == null &&
+							!entry.is_free &&
+							entry.card_id === target.parent_card_id
+					)
+				: undefined;
+		const parentKey = parentEntry ? entryRoleKey(parentEntry) : undefined;
+		const removedAt =
+			target.parent_card_id != null
+				? entries
+						.filter((entry) => entry.parent_card_id === target.parent_card_id)
+						.map(entryRoleKey)
+						.indexOf(roleKey)
+				: -1;
+
 		// Removing a pool parent also removes its attached children.
 		entries = entries.filter(
 			(entry) =>
@@ -244,6 +268,24 @@
 					: entry.parent_card_id !== target.card_id)
 		);
 		if (attachTarget === target.card_id && target.parent_card_id == null) attachTarget = null;
+
+		editStatus = `Removed ${removedName}`;
+		if (!parentKey) return;
+		// Focus the row that took this one's place, the previous row, or the
+		// parent's attach button when the bundle is now empty.
+		tick().then(() => {
+			const list = document.querySelector<HTMLElement>(
+				`[data-attached-parent="${CSS.escape(parentKey)}"]`
+			);
+			const rows = list
+				? Array.from(list.querySelectorAll<HTMLElement>('[data-attached-row]'))
+				: [];
+			const nextRow = rows[Math.min(removedAt, rows.length - 1)];
+			const focusTarget =
+				nextRow?.querySelector<HTMLElement>('summary') ??
+				document.querySelector<HTMLElement>(`[data-attach-button="${CSS.escape(parentKey)}"]`);
+			focusTarget?.focus();
+		});
 	}
 
 	/** Raise/lower one row's copy count. Never below 1 — the ✕ removes it. */
@@ -729,6 +771,7 @@
 </script>
 
 <div class="bg-surface" data-testid="builder">
+	<p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{editStatus}</p>
 	<div class="max-w-site px-page-margin py-section mx-auto flex flex-col">
 		<header class="gap-gutter-sm mb-section flex max-w-2xl flex-col">
 			<h1 class="font-display text-display-lg-mobile text-on-surface md:text-display-lg">
@@ -957,6 +1000,7 @@
 										variant={attachTarget === card.id ? 'primary' : 'secondary'}
 										size="sm"
 										onclick={() => toggleAttach(card.role_key)}
+										data-attach-button={card.role_key}
 									>
 										{attachTarget === card.id ? 'Attaching…' : 'Attach cards'}
 									</Button>
@@ -966,7 +1010,12 @@
 								</div>
 							{/if}
 							{#if card.bundle?.length}
-								<BundlePreview cards={card.bundle} editable actions={cardControls} />
+								<BundlePreview
+									cards={card.bundle}
+									editable
+									actions={cardControls}
+									groupKey={card.role_key}
+								/>
 							{/if}
 						</div>
 					{/snippet}
