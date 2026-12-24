@@ -1004,7 +1004,15 @@
 									>
 										{attachTarget === card.id ? 'Attaching…' : 'Attach cards'}
 									</Button>
-									<Button variant="secondary" size="sm" onclick={() => toggleFree(card.role_key)}>
+									<Button
+										variant="secondary"
+										size="sm"
+										disabled={!entry.is_free && !!card.bundle?.length}
+										title={!entry.is_free && card.bundle?.length
+											? 'Remove the attached cards before marking this card free.'
+											: undefined}
+										onclick={() => toggleFree(card.role_key)}
+									>
 										{entry.is_free ? 'Make draftable' : 'Mark free'}
 									</Button>
 								</div>
