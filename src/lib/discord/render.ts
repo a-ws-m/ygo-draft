@@ -44,6 +44,8 @@ export interface DraftSummary {
 export interface RenderCtx {
 	/** Card metadata by id; a missing id falls back to `Card <id>`. */
 	cardMeta: Map<number, CardMeta>;
+	bundles?: WireState['bundles'];
+	bundleSkipTurn?: boolean;
 	/** `"<@snowflake>"` per participant index; `""` when the player is unlinked. */
 	mentions: string[];
 	currentMention: string;
@@ -145,7 +147,8 @@ export function renderTurn(
 	if (state.draftMethod === 'asynchronous')
 		return { content: `This draft is played on the web: ${ctx.webUrl}` };
 	if (state.draftMethod === 'rochester') return rochesterTurn(state, ctx);
-	if (state.draftMethod === 'grid') return gridTurn(state, ctx, image);
+	if (state.draftMethod === 'grid')
+		return gridTurn(state, { ...ctx, bundles: state.bundles }, image);
 	return winstonTurn(state, ctx);
 }
 
@@ -163,7 +166,7 @@ export function renderRochesterPack(pack: WireCard[], ctx: RenderCtx): Interacti
 		.slice(0, MAX_ROWS * MAX_BUTTONS_PER_ROW)
 		.map((card) =>
 			button(
-				nameOf(ctx, card),
+				pickLabel(ctx, card),
 				customId.rochesterPick(card.index, ctx.draftId),
 				ButtonStyle.PRIMARY
 			)
@@ -247,7 +250,9 @@ function mediaGalleries(ctx: RenderCtx, pack: WireCard[]): DiscordMediaGallery[]
 			type: ComponentType.MEDIA_GALLERY,
 			items: pack.slice(i, i + MAX_EMBEDS).map((card) => ({
 				media: { url: cardImageUrl(card.id, true) },
-				description: nameOf(ctx, card)
+				description: ctx.bundles?.[card.index]?.length
+					? clipBundleHeading(ctx, card, 1024)
+					: clip(nameOf(ctx, card), 1024)
 			}))
 		});
 	}
@@ -315,7 +320,11 @@ export function renderWinstonPile(state: WireState, ctx: RenderCtx): Interaction
 	// One embed per card, each with the card's own image — a pile is 1–3 cards, well
 	// under the 10-image limit, so the old single top-card image hid the rest.
 	const embeds: DiscordEmbed[] = pile.map((card) => ({
-		description: cardLine(ctx, card, MAX_EMBED_DESCRIPTION),
+		description: cardLine(
+			{ ...ctx, bundles: state.bundles },
+			card,
+			Math.min(MAX_EMBED_DESCRIPTION, Math.floor(5900 / Math.max(1, pile.length)))
+		),
 		image: { url: cardImageUrl(card.id, true) }
 	}));
 
@@ -327,7 +336,7 @@ export function renderWinstonPile(state: WireState, ctx: RenderCtx): Interaction
 	}
 
 	return {
-		content: `Your pile ${index + 1} — ${pile.length} card${pile.length === 1 ? '' : 's'}.`,
+		content: `Your pile ${index + 1} — ${pile.length} card${pile.length === 1 ? '' : 's'}.${pile.some((card) => state.bundles?.[card.index]?.length) ? `\n${ctx.webUrl}` : ''}`,
 		embeds,
 		components: actionRows(buttons)
 	};
@@ -340,11 +349,12 @@ function gridTurn(
 	image?: { filename: string }
 ): InteractionCallbackData {
 	const size = state.grid.length;
+	const fieldBudget = Math.min(MAX_FIELD_VALUE, Math.floor(5500 / Math.max(1, size * size)));
 	const embeds: DiscordEmbed[] = state.grid.slice(0, MAX_EMBEDS).map((row, r) => ({
 		title: `Row ${r + 1}`,
 		fields: row.map((card, c) => ({
 			name: `Col ${c + 1}`,
-			value: card ? cardLine(ctx, card, MAX_FIELD_VALUE) : '—',
+			value: card ? cardLine(ctx, card, fieldBudget) : '—',
 			inline: true
 		}))
 	}));
@@ -417,6 +427,36 @@ function nameOf(ctx: RenderCtx, card: WireCard): string {
 	return ctx.cardMeta.get(card.id)?.name ?? `Card ${card.id}`;
 }
 
+/** Include attached card IDs in metadata requests for the visible parents only. */
+export function cardIdsWithBundles(cards: WireCard[], bundles: WireState['bundles']): number[] {
+	return [
+		...new Set(
+			cards.flatMap((card) => [card.id, ...(bundles?.[card.index] ?? []).map((child) => child.id)])
+		)
+	];
+}
+
+function pickLabel(ctx: RenderCtx, card: WireCard): string {
+	const children = ctx.bundles?.[card.index];
+	if (!children?.length) return nameOf(ctx, card);
+	return `${ctx.bundleSkipTurn ? 'Bundle (skip next): ' : 'Bundle: '}${nameOf(ctx, card)}`;
+}
+
+function bundleHeading(ctx: RenderCtx, card: WireCard): string {
+	const name = `**${nameOf(ctx, card)}**`;
+	const children = ctx.bundles?.[card.index];
+	if (!children?.length) return name;
+	const penalty = ctx.bundleSkipTurn ? ' — costs your next pick' : '';
+	return `${name} — Bundle (+${children.length} cards)${penalty}: ${children.map((child) => nameOf(ctx, child)).join(', ')}`;
+}
+
+function clipBundleHeading(ctx: RenderCtx, card: WireCard, max: number): string {
+	const heading = bundleHeading(ctx, card);
+	if (!ctx.bundles?.[card.index]?.length || heading.length <= max) return clip(heading, max);
+	const hint = ' (full bundle on web)';
+	return clip(heading, max - hint.length) + hint;
+}
+
 /**
  * One line per card: `**Name** — <type/stats/rarity> · <effect text>`. The effect
  * is dropped rather than shown as a dangling separator when it is empty, and the
@@ -424,7 +464,7 @@ function nameOf(ctx: RenderCtx, card: WireCard): string {
  */
 function cardLine(ctx: RenderCtx, card: WireCard, max: number): string {
 	const meta = ctx.cardMeta.get(card.id);
-	const name = `**${nameOf(ctx, card)}**`;
+	const name = clipBundleHeading(ctx, card, max);
 	const info = meta ? cardInfo(meta) : '';
 	const prefix = info ? `${name} — ${info}` : name;
 	const desc = meta?.desc.trim();
@@ -439,7 +479,11 @@ function cardLine(ctx: RenderCtx, card: WireCard, max: number): string {
  */
 function packImageEmbeds(ctx: RenderCtx, pack: WireCard[]): DiscordEmbed[] {
 	return pack.slice(0, MAX_EMBEDS).map((card) => ({
-		description: cardLine(ctx, card, MAX_EMBED_DESCRIPTION),
+		description: cardLine(
+			ctx,
+			card,
+			Math.min(MAX_EMBED_DESCRIPTION, Math.floor(5900 / Math.max(1, pack.length)))
+		),
 		image: { url: cardImageUrl(card.id, true) }
 	}));
 }

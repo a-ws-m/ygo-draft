@@ -4,6 +4,7 @@ import type { WireCard, WireState } from '../../../worker/draft-engine.ts';
 import { customId } from './commands.ts';
 import type { CardMeta } from './data.ts';
 import {
+	cardIdsWithBundles,
 	renderAnnouncement,
 	renderLfgPost,
 	renderResults,
@@ -679,5 +680,52 @@ describe('component limits at the extremes', () => {
 			.filter((l) => l.length);
 		expect(rows.at(-1)).toBe('…');
 		expect((data.content ?? '').length).toBeLessThanOrEqual(2000);
+	});
+});
+
+describe('bundle previews', () => {
+	const parent = card(10);
+	const children = [{ id: 11, index: 100 }, { id: 11, index: 101 }, card(12)];
+	const bundles = { 10: children };
+	const rc = ctx({ cardMeta: metaMap([10, 11, 12]), bundles, bundleSkipTurn: true });
+
+	it('loads only visible parent and child ids, deduplicated', () => {
+		expect(cardIdsWithBundles([parent, card(20)], { ...bundles, 30: [card(99)] })).toEqual([
+			10, 11, 12, 20
+		]);
+	});
+
+	it('shows duplicate attached copies and penalty before Rochester picks', () => {
+		const [message] = renderRochesterPack([parent], rc);
+		expect(message.embeds?.[0].description).toContain(
+			'Bundle (+3 cards) — costs your next pick: Card 11, Card 11, Card 12'
+		);
+		expect(labels(message)).toEqual(['Bundle (skip next): Card 10']);
+		expect(customIds(message)).toEqual([customId.rochesterPick(10, DRAFT_ID)]);
+		checkLimits(message, rc.webUrl);
+	});
+
+	it('shows bundle contents on the large-pack gallery and pick button', () => {
+		const pack = [parent, ...Array.from({ length: 10 }, (_, i) => card(200 + i))];
+		const [art, ...details] = renderRochesterPack(pack, rc);
+		expect(galleries(art)[0].items[0].description).toContain(
+			'costs your next pick: Card 11, Card 11, Card 12'
+		);
+		expect(labels(art)[0]).toBe('Bundle (skip next): Card 10');
+		expect(details.map((x) => JSON.stringify(x)).join('')).toContain('Card 11, Card 11, Card 12');
+		checkLimits(art, rc.webUrl);
+	});
+
+	it('shows private Winston bundles and public grid bundles without a Rochester penalty', () => {
+		const context = ctx({ cardMeta: rc.cardMeta });
+		const w = state({ piles: [[parent]], bundles });
+		const room = renderTurn(w, context);
+		expect(JSON.stringify(room)).not.toContain('Card 11');
+		const dm = renderWinstonPile(w, context);
+		expect(dm.embeds?.[0].description).toContain('Card 11, Card 11, Card 12');
+		expect(dm.embeds?.[0].description).not.toContain('costs your next pick');
+		const grid = renderTurn(state({ draftMethod: 'grid', grid: [[parent]], bundles }), context);
+		expect(grid.embeds?.[0].fields?.[0].value).toContain('Card 11, Card 11, Card 12');
+		expect(grid.embeds?.[0].fields?.[0].value).not.toContain('costs your next pick');
 	});
 });

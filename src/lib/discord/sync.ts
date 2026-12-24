@@ -16,6 +16,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { getCardMeta, setBindingMessage, type Binding } from './data.ts';
 import {
+	cardIdsWithBundles,
 	renderAnnouncement,
 	renderResults,
 	renderRochesterPack,
@@ -375,13 +376,11 @@ export async function syncWinstonPileDm(
 	try {
 		const db = createDb(env.DB);
 		const pile = state.piles[state.currentPileIndex] ?? [];
-		const cardMeta = await getCardMeta(
-			db,
-			pile.map((card) => card.id),
-			state.draftId
-		);
+		const cardMeta = await getCardMeta(db, cardIdsWithBundles(pile, state.bundles), state.draftId);
 		const ctx: RenderCtx = {
 			cardMeta,
+			bundles: state.bundles,
+			bundleSkipTurn: state.draftMethod === 'rochester' && state.bundleSkipTurn,
 			mentions: [],
 			currentMention: '',
 			draftId: state.draftId,
@@ -409,13 +408,11 @@ export async function syncRochesterPackDm(
 	try {
 		const db = createDb(env.DB);
 		const pack = currentPackFor(state, playerIndex) ?? [];
-		const cardMeta = await getCardMeta(
-			db,
-			pack.map((card) => card.id),
-			state.draftId
-		);
+		const cardMeta = await getCardMeta(db, cardIdsWithBundles(pack, state.bundles), state.draftId);
 		const ctx: RenderCtx = {
 			cardMeta,
+			bundles: state.bundles,
+			bundleSkipTurn: state.draftMethod === 'rochester' && state.bundleSkipTurn,
 			mentions: [],
 			currentMention: '',
 			draftId: state.draftId,

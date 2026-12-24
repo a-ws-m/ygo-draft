@@ -49,6 +49,7 @@ import {
 import { addChannelMember, createPrivateChannel, deleteChannel } from './channels.ts';
 import { announceLfg, LFG_CHANNEL_ID } from './announce.ts';
 import {
+	cardIdsWithBundles,
 	renderAnnouncement,
 	renderRochesterPack,
 	webUrlFor,
@@ -775,14 +776,19 @@ async function rochesterPack(
 	if (index === -1)
 		return complete(interaction, applicationId, note('You’re not a participant in this draft.'));
 
+	if (state.skippingPlayers?.includes(index))
+		return complete(
+			interaction,
+			applicationId,
+			note('You took a bundle — you sit out this rotation.')
+		);
+
 	const pack = currentPackFor(state, index) ?? [];
-	const cardMeta = await getCardMeta(
-		db,
-		pack.map((card) => card.id),
-		draftId
-	);
+	const cardMeta = await getCardMeta(db, cardIdsWithBundles(pack, state.bundles), draftId);
 	const ctx: RenderCtx = {
 		cardMeta,
+		bundles: state.bundles,
+		bundleSkipTurn: state.bundleSkipTurn,
 		mentions: [],
 		currentMention: '',
 		draftId,
@@ -816,7 +822,13 @@ async function ydkFollowup(
 	const draft = await getDraft(db, draftId);
 	if (!draft) return complete(interaction, applicationId, note('That draft no longer exists.'));
 
-	const ids = await deckCardIds(db, draftId, userId, draft.draftMethod ?? '');
+	const ids = await deckCardIds(
+		db,
+		draftId,
+		userId,
+		draft.draftMethod ?? '',
+		draft.participants ?? []
+	);
 	if (ids.length === 0)
 		return complete(interaction, applicationId, note('No deck found for this draft yet.'));
 
@@ -848,7 +860,13 @@ async function deckCodeReply(
 	const draft = await getDraft(db, draftId);
 	if (!draft) return ephemeralMessage('That draft no longer exists.');
 
-	const ids = await deckCardIds(db, draftId, userId, draft.draftMethod ?? '');
+	const ids = await deckCardIds(
+		db,
+		draftId,
+		userId,
+		draft.draftMethod ?? '',
+		draft.participants ?? []
+	);
 	if (ids.length === 0) return ephemeralMessage('No deck found for this draft yet.');
 
 	const meta = await getCardMeta(db, ids);
@@ -871,7 +889,8 @@ async function deckCardIds(
 	db: Db,
 	draftId: string,
 	userId: string,
-	method: string
+	method: string,
+	participants: string[]
 ): Promise<number[]> {
 	if (method !== 'asynchronous') {
 		const state = await roomState(draftId);
@@ -879,6 +898,7 @@ async function deckCardIds(
 		const index = state.participants.indexOf(userId);
 		return index === -1 ? [] : (state.draftedDecks[index] ?? []).map((card) => card.id);
 	}
+	if (!participants.includes(userId)) return [];
 	const rows = await db
 		.select({ cardId: cubes.cardId })
 		.from(cubes)
