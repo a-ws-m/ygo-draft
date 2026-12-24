@@ -139,6 +139,8 @@ async function playToCompletion(s: Session, method: Method) {
 	await s.A.getByTestId('result-player-1').click();
 	await expect(s.A.getByTestId('result-deck-1')).toBeVisible();
 	await expect(s.A.locator('[data-testid^="result-deck-"]')).toHaveCount(1);
+	// Any visible deck can be curated locally, so the Deck group follows the deck.
+	await expect(s.A.getByTestId('result-pile-main')).toBeVisible();
 }
 
 const dispose = async (s: Session) => {

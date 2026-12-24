@@ -11,7 +11,6 @@
 		setActionSender
 	} from '#lib/utils/draftManager.svelte.ts';
 	import CardList from '#lib/components/CardList.svelte';
-	import DeckExportPanel from '#lib/components/DeckExportPanel.svelte';
 	import DeckPileBoard, { type DeckPile } from '#lib/components/DeckPileBoard.svelte';
 	import RochesterDraftView from '#lib/components/RochesterDraftView.svelte';
 	import WinstonDraftView from '#lib/components/WinstonDraftView.svelte';
@@ -89,10 +88,8 @@
 		side: 0,
 		excluded: 0
 	});
-	const isOwnResultDeck = $derived(
-		!!activeResultDeck && myIndex !== -1 && activeResultDeck.playerId === draftStore.store.userId
-	);
-	const showResultSidebar = $derived(visibleResultDecks.length > 1 || isOwnResultDeck);
+	// Every visible deck is curatable locally, so the sidebar always has a Deck group.
+	const showResultSidebar = $derived(visibleResultDecks.length > 0);
 
 	// A signed-in non-participant watching an active draft read-only.
 	const isSpectator = $derived(
@@ -679,7 +676,7 @@
 								</div>
 							{/if}
 
-							{#if isOwnResultDeck}
+							{#if activeResultDeck}
 								<h3
 									class="font-display text-title-md text-on-surface {visibleResultDecks.length > 1
 										? 'mt-gutter-md'
@@ -718,23 +715,18 @@
 							class="gap-gutter-md flex min-w-0 flex-1 flex-col"
 							data-testid="result-deck-{index}"
 						>
-							{#if playerId === draftStore.store.userId && myIndex !== -1}
+							<!-- Piles are browser-local, so curating someone else's deck cannot
+							     conflict with their own choices; the key keeps one map per deck.
+							     Remount per player: the pile map is loaded on mount only, and card
+							     keys (cube indexes) collide across decks. -->
+							{#key playerId}
 								<DeckPileBoard
 									bind:activePile
 									deck={draftStore.store.draftedDecks[index] ?? []}
-									storageKey={`draft-piles:${draftStore.store.draftId}:${draftStore.store.userId}`}
+									storageKey={`draft-piles:${draftStore.store.draftId}:${playerId}`}
 									onCounts={(counts) => (pileCounts = counts)}
 								/>
-							{:else}
-								<CardList
-									cube={draftStore.store.draftedDecks[index] ?? []}
-									showYdkDownload={false}
-									showChart={true}
-								/>
-								<!-- The export panel owns the .ydk download, next to the deck code
-								     copy. Rendered only for decks the viewer may see (outer guard). -->
-								<DeckExportPanel deck={draftStore.store.draftedDecks[index] ?? []} />
-							{/if}
+							{/key}
 						</div>
 					{/if}
 				</div>
