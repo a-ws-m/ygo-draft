@@ -1249,9 +1249,9 @@
 				</p>
 			{:else}
 				<p>
-					This cube has few enough archetype cards that {COLLATION_LEVEL_LABELS[archetypeLevel]} will
-					feature every archetype rather than a subset. Choose Light for more variety, or turn Archetype
-					focus off.
+					This pool may have limited room to vary its featured archetypes at {COLLATION_LEVEL_LABELS[
+						archetypeLevel
+					]} focus.
 				</p>
 				<p>
 					{archetypeStatus.eligibleCopies} archetype

@@ -1,4 +1,80 @@
-# Archetype collation prototype (revision 2)
+# Archetype focus: composition-preserving pools
+
+## Current implementation (2026-12-24)
+
+The pool targets the cube's original eligible-archetype share at every focus level.
+For a pool of P cards from C expanded copies, of which A belong to eligible
+archetypes, the target is round(P × A / C). An eligible archetype has at least
+two distinct card IDs. All other copies are sampled uniformly without replacement
+as generic cards.
+
+Light, Standard and Heavy retain their support floors (3, 5 and 6 copies),
+depth factors (2, 2.25 and 2.25) and weight jitter (0.4, 0.6 and 0.9).
+All featured groups are selected by size-weighted random sampling, including capacity top-ups. The initial featured count is at least two when the support floors and proportional budget permit. The largest archetype has no guaranteed place. If its support floors cannot meet the target, a reachable-total
+calculation considers every eligible group, allowing either zero or between its
+support floor and full capacity. It picks the closest feasible total within the
+available generic and archetype supply, preferring the lower total on a tie. At that total it prefers two or more supported groups when feasible.
+Only if no full pool can satisfy the support floors are they reduced, one copy
+at a time. Sampling remains distinct-first for featured groups. Standard transfers surplus copies to selected groups with five copies, at least three distinct available IDs and capacity for six, preserving the donor’s own support and six-copy commitment when applicable.
+
+### Randomised selection and allocation comparison
+
+2,000 seeds per cube, pool size and setting, using the same read-only D1 metadata snapshot, uniform sampling and both proportional selectors. Pool sizes 75, 120, 140 and 150, all focus levels, and ordinary random sampling give 280,000 pools. The complete [comparison](archetype-focus-comparison.csv) and [individual selection frequencies](archetype-focus-selection-frequencies.csv) use fractions from zero to one for rates. The strict commitment proxy is at least six copies and three distinct IDs. Isolated cards have no different card from their eligible archetype in the pool. Copy overlap is the sum of minimum per-ID multiplicities divided by pool size. Repeat rates measure card-name presence conditional on appearing in the first pool. Coverage counts eligible archetypes appearing at least once across the 2,000 seeds.
+
+**Standard, 75 cards (Generic Magnum Opus):**
+
+| Metric                                  |    Off | Previous | Revised |
+| --------------------------------------- | -----: | -------: | ------: |
+| Mean featured groups                    |  18.08 |     1.00 |    3.21 |
+| Archfiend selection                     |  42.1% |   100.0% |    9.4% |
+| Coverage                                |    167 |        1 |     167 |
+| Fewer than two strict commitment groups | 100.0% |   100.0% |   39.6% |
+| Isolated cards                          |  85.2% |     0.0% |    0.0% |
+| Copy overlap                            |   2.5% |    26.0% |    2.7% |
+
+**Standard, 150 cards:**
+
+| Cube                     | Overlap off | Previous | Revised | <2 strict groups previous | Revised |
+| ------------------------ | ----------: | -------: | ------: | ------------------------: | ------: |
+| goat-cube                |       25.0% |    31.4% |   25.7% |                      1.9% |   20.4% |
+| edison-cube              |       38.6% |    40.6% |   35.0% |                      0.0% |    0.0% |
+| demigamers-gx-cube       |       12.5% |    18.8% |   14.9% |                     14.4% |    0.2% |
+| dino-rabbit              |       41.9% |    47.8% |   38.4% |                      0.0% |    0.0% |
+| generic-cube-magnum-opus |        4.9% |    13.3% |    5.4% |                      0.0% |    1.4% |
+
+All 120,000 revised focus pools had exact proportional budgets, at least two eligible groups, zero isolated eligible copies and zero support-floor violations. The strict commitment proxy worsened on GOAT at Standard P=150, where small archetypes replace some of the previously guaranteed larger groups. Demigamers GX Standard P=120 improved from 35.5% to 0.7% of pools with fewer than two strict groups, and P=150 from 14.4% to 0.25%. The proxy does not measure actual drafting outcomes.
+
+### Earlier proportional selection experiment (before removing the guaranteed core)
+
+The research script now exercises the actual production selection function.
+Run it with a local SQLite snapshot containing card IDs and archetype metadata:
+
+```bash
+for level in light standard heavy; do
+  LEVEL=$level POOLS=120,140,150,180,240,360,480 node scripts/archetype-collation.mjs <local D1 sqlite> 100
+done
+```
+
+The 2026-12-24 run used a read-only card metadata snapshot from production D1
+and 100 seeds per cube, pool size and level (10,500 pools). For two players drafting
+70 cards each with 15-card packs, P=150. Mean featured archetype counts and
+archetype/generic allocations:
+
+| Cube                | Archetype cards | Generic cards | Light K | Standard K | Heavy K |
+| ------------------- | --------------: | ------------: | ------: | ---------: | ------: |
+| GOAT                |              29 |           121 |     5.2 |        4.6 |     4.7 |
+| Edison              |              60 |            90 |    10.0 |        5.2 |     4.5 |
+| Demigamers GX       |              62 |            88 |    10.0 |        5.0 |     4.0 |
+| Dino Rabbit         |              78 |            72 |    13.0 |        6.0 |     5.0 |
+| Generic Magnum Opus |              39 |           111 |     6.0 |        3.6 |     3.0 |
+
+Across all 105 cube/size/level combinations, minimum copy support was 100.0% and minimum distinct support was 100.0%. Maximum starvation was 0.0%.
+
+## Historical research (superseded fixed-budget model)
+
+The following results describe the previous absolute-budget model. The old prototype variants, tuning overrides, thresholds and commands do not describe the current runtime or research script.
+
+### Archetype collation prototype (revision 2)
 
 Two collation algorithms for the opt-in archetype-aware pool, run over the four
 existing cubes plus the new `dino-rabbit` cube. The objective is **support and

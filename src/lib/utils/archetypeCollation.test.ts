@@ -100,29 +100,31 @@ function expectSupport(
 
 describe('archetype collation presets', () => {
 	it('exposes the tuned light/standard/heavy presets, Standard by default', () => {
-		expect(ARCHETYPE_COLLATION_LEVELS.light).toMatchObject({ f: 0.5, m: 3, kFactor: 2 });
-		expect(ARCHETYPE_COLLATION_LEVELS.standard).toMatchObject({ f: 0.65, m: 5, kFactor: 2.25 });
-		expect(ARCHETYPE_COLLATION_LEVELS.heavy).toMatchObject({ f: 0.8, m: 6, kFactor: 2.25 });
+		expect(ARCHETYPE_COLLATION_LEVELS.light).toMatchObject({ m: 3, kFactor: 2 });
+		expect(ARCHETYPE_COLLATION_LEVELS.standard).toMatchObject({ m: 5, kFactor: 2.25 });
+		expect(ARCHETYPE_COLLATION_LEVELS.heavy).toMatchObject({ m: 6, kFactor: 2.25 });
 		expect(DEFAULT_ARCHETYPE_COLLATION_LEVEL).toBe('standard');
 	});
 
-	it('tunes K to 6/8 at the 2-player P=120/140 sizes', () => {
+	it('scales the budget with cube composition at the 2-player P=120/140 sizes', () => {
 		const cube = goatCube();
 		const status120 = archetypeCollationStatus(rows(cube), 120, 'standard');
 		const status140 = archetypeCollationStatus(rows(cube), 140, 'standard');
 		expect(status120.eligibleArchetypes).toBe(31);
 		expect(status120.eligibleCopies).toBe(117);
-		expect(status120.K).toBe(6);
-		expect(status140.K).toBe(8);
+		expect(status120.budget).toBe(27);
+		expect(status120.K).toBe(2);
+		expect(status140.budget).toBe(32);
+		expect(status140.K).toBe(2);
 		expect(status120.allFeatured).toBe(false);
 		expect(status140.allFeatured).toBe(false);
 		expect(status120.saturated).toBe(false);
 		expect(status140.saturated).toBe(false);
 	});
 
-	it('flags a saturated, all-featured GOAT cube at P>=180', () => {
+	it('flags saturation when the entire cube is drafted', () => {
 		const cube = goatCube();
-		for (const poolSize of [180, 240, 360]) {
+		for (const poolSize of [517]) {
 			const status = archetypeCollationStatus(rows(cube), poolSize, 'standard');
 			expect(status.saturated, `saturated at ${poolSize}`).toBe(true);
 			expect(status.allFeatured, `allFeatured at ${poolSize}`).toBe(true);
@@ -174,7 +176,7 @@ describe('selectArchetypePool', () => {
 	});
 
 	it('samples distinct cards before repeats', () => {
-		const cube = [...arch('cluster', 9, 3), ...filler(20)];
+		const cube = [...arch('cluster', 9, 3), ...filler(7)];
 		const pool = selectArchetypePool(cube, 8, 'standard', mulberry32(3));
 		const cluster = pool.filter((c) => c.apiData.archetype === 'cluster');
 		expect(cluster).toHaveLength(5);
@@ -185,8 +187,94 @@ describe('selectArchetypePool', () => {
 		const cube = broadCube();
 		const light = archetypeCollationStatus(rows(cube), 180, 'light');
 		const standard = archetypeCollationStatus(rows(cube), 180, 'standard');
-		expect(light.K).toBe(12); // all eligible
-		expect(standard.K).toBe(10);
+		expect(light.K).toBe(5);
+		expect(standard.K).toBe(3);
 		expect(standard.K).toBeLessThan(light.K);
+	});
+});
+
+describe('composition-preserving budgets', () => {
+	it('preserves the eligible share across levels and two-player pool sizes', () => {
+		for (const share of [20, 50, 70]) {
+			const cube = [
+				...Array.from({ length: share / 10 }, (_, i) => arch(`group-${i}`, 100, 20)).flat(),
+				...filler(1000 - share * 10)
+			];
+			for (const size of [140, 150]) {
+				for (const level of ['light', 'standard', 'heavy'] as const) {
+					const pool = selectArchetypePool(cube, size, level, mulberry32(42));
+					expect(pool).toHaveLength(size);
+					expect(pool.filter((c) => c.apiData.archetype)).toHaveLength(
+						Math.round((size * share) / 100)
+					);
+					expectSupport(cube, pool, level);
+				}
+			}
+		}
+	});
+	it('chooses the nearest feasible supported allocation, with lower ties', () => {
+		const cube = [...arch('a', 5, 3), ...arch('b', 5, 3), ...filler(10)];
+		for (const [size, count] of [
+			[4, 0],
+			[6, 5],
+			[14, 5],
+			[16, 10]
+		]) {
+			const pool = selectArchetypePool(cube, size, 'standard', mulberry32(9));
+			expect(pool).toHaveLength(size);
+			expect(pool.filter((c) => c.apiData.archetype)).toHaveLength(count);
+			expectSupport(cube, pool, 'standard');
+		}
+	});
+	it('relaxes support only when a full pool is otherwise impossible', () => {
+		const cube = arch('only', 10, 5);
+		expect(selectArchetypePool(cube, 2, 'heavy', mulberry32(9))).toHaveLength(2);
+	});
+});
+
+describe('featured archetype variety and depth', () => {
+	it('features at least two groups without requiring the largest group in every pool', () => {
+		const cube = [
+			...arch('largest', 40, 20),
+			...Array.from({ length: 10 }, (_, i) => arch(`other-${i}`, 20, 10)).flat(),
+			...filler(660)
+		];
+		for (const level of ['light', 'standard', 'heavy'] as const) {
+			let withoutLargest = 0;
+			for (let seed = 0; seed < 100; seed++) {
+				const pool = selectArchetypePool(cube, 75, level, mulberry32(seed));
+				const tagged = pool.filter((c) => c.apiData.archetype);
+				const groups = new Set(tagged.map((c) => c.apiData.archetype));
+				expect(tagged).toHaveLength(20);
+				expect(groups.size).toBeGreaterThanOrEqual(2);
+				expectSupport(cube, pool, level);
+				if (!groups.has('largest')) withoutLargest++;
+			}
+			expect(withoutLargest).toBeGreaterThan(0);
+		}
+	});
+	it('prioritises sixth copies of supported groups over another group’s surplus', () => {
+		const cube = [...arch('large', 100, 20), ...arch('small', 10, 5), ...filler(110)];
+		for (let seed = 0; seed < 20; seed++) {
+			const pool = selectArchetypePool(cube, 40, 'standard', mulberry32(seed));
+			expect(pool.filter((c) => c.apiData.archetype === 'small').length).toBeGreaterThanOrEqual(6);
+			expect(pool.filter((c) => c.apiData.archetype === 'large').length).toBeGreaterThanOrEqual(6);
+			expect(pool.filter((c) => c.apiData.archetype)).toHaveLength(20);
+		}
+	});
+	it('retains two groups at the nearest feasible budget when initial floors do not fit', () => {
+		const cube = [
+			...arch('large', 15, 10),
+			...arch('pair-a', 3, 3),
+			...arch('pair-b', 3, 3),
+			...filler(21)
+		];
+		for (let seed = 0; seed < 100; seed++) {
+			const pool = selectArchetypePool(cube, 12, 'heavy', mulberry32(seed));
+			expect(pool.filter((c) => c.apiData.archetype)).toHaveLength(6);
+			expect(
+				new Set(pool.filter((c) => c.apiData.archetype).map((c) => c.apiData.archetype)).size
+			).toBe(2);
+		}
 	});
 });
