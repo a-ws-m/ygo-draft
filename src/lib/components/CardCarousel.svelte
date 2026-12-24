@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import CardDetails from './CardDetails.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Button from '#lib/ui/Button.svelte';
 	import Swiper from 'swiper';
 	import { Virtual, EffectCards, Mousewheel, Scrollbar } from 'swiper/modules';
 	// `?inline` keeps Swiper's CSS out of each route's render-blocking <head>; it
@@ -45,6 +46,16 @@
 	let swiperContainer = $state<HTMLElement | null>(null);
 	let swiperInstance: Swiper | null = null;
 	let activeCardIndex = $state(0);
+
+	const totalCards = $derived(filteredCube.length);
+	const shownIndex = $derived(Math.max(0, activeCardIndex) + 1);
+	const activeCardName = $derived(filteredCube[activeCardIndex]?.name ?? '');
+
+	function stepCard(delta: number) {
+		const next = Math.min(totalCards - 1, Math.max(0, activeCardIndex + delta));
+		if (next === activeCardIndex) return;
+		swiperInstance?.slideTo(next);
+	}
 
 	// Track the handed-in set so a page/filter change (not a mere selection
 	// change) resets the carousel to the first slide.
@@ -217,6 +228,36 @@
 				<div
 					class="swiper-scrollbar [--swiper-scrollbar-bg-color:var(--surface-high)] [--swiper-scrollbar-drag-bg-color:var(--outline)]"
 				></div>
+			</div>
+
+			<!-- Explicit paging so every slide (and its attached list) is reachable
+			     without a swipe gesture; the status line reports the active card. -->
+			<div class="gap-gutter-sm mb-gutter-sm flex flex-wrap items-center justify-center">
+				<Button
+					variant="ghost"
+					size="sm"
+					disabled={activeCardIndex <= 0}
+					onclick={() => stepCard(-1)}
+					aria-label="Previous card"
+				>
+					Previous
+				</Button>
+				<span
+					class="font-body text-label-sm text-on-surface-variant tabular-nums"
+					aria-live="polite"
+					aria-atomic="true"
+				>
+					Card {shownIndex} of {totalCards}{activeCardName ? `: ${activeCardName}` : ''}
+				</span>
+				<Button
+					variant="ghost"
+					size="sm"
+					disabled={activeCardIndex >= totalCards - 1}
+					onclick={() => stepCard(1)}
+					aria-label="Next card"
+				>
+					Next
+				</Button>
 			</div>
 
 			<!-- Card details section with auto height -->
