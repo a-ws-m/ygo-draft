@@ -58,6 +58,23 @@
 	// also how every view already decides whether this user may act.
 	const myIndex = $derived(draftStore.store.participants.indexOf(draftStore.store.userId));
 
+	// Results screen: one deck at a time, chosen from a sticky sidebar. The
+	// selection resets to the viewer's own deck whenever a different draft mounts.
+	let activeResultIndex = $state<number | null>(null);
+	const visibleResultDecks = $derived(
+		draftStore.store.participants
+			.map((playerId, index) => ({ playerId, index }))
+			.filter(
+				({ playerId }) => showAllDecks || myIndex === -1 || playerId === draftStore.store.userId
+			)
+	);
+	const activeResultDeck = $derived(
+		visibleResultDecks.find((deck) => deck.index === activeResultIndex) ??
+			visibleResultDecks.find((deck) => deck.index === myIndex) ??
+			visibleResultDecks[0] ??
+			null
+	);
+
 	// A signed-in non-participant watching an active draft read-only.
 	const isSpectator = $derived(
 		draftStore.store.draftStarted && draftStore.store.participants.length > 0 && myIndex === -1
@@ -600,16 +617,53 @@
 					{displayName}
 				</h2>
 				<Alert variant="success" class="w-full max-w-2xl">
-					{#if showAllDecks || myIndex === -1}
+					{#if visibleResultDecks.length > 1}
+						Draft finished — pick a deck from the sidebar.
+					{:else if showAllDecks || myIndex === -1}
 						Draft finished — here are everyone's decks.
 					{:else}
 						Draft finished — here's your deck.
 					{/if}
 				</Alert>
 
-				{#each draftStore.store.participants as playerId, index (playerId)}
-					{#if showAllDecks || myIndex === -1 || playerId === draftStore.store.userId}
-						<Card class="w-full md:w-2/3" data-testid="result-deck-{index}">
+				<div class="gap-gutter-lg flex w-full flex-col md:flex-row md:items-start">
+					{#if visibleResultDecks.length > 1}
+						<Card
+							class="md:top-gutter-lg w-full shrink-0 self-start md:sticky md:w-60"
+							data-testid="result-sidebar"
+						>
+							<h3 class="font-display text-title-md text-on-surface">Decks</h3>
+							<div class="gap-gutter-xs mt-gutter-sm flex flex-col">
+								{#each visibleResultDecks as deck (deck.playerId)}
+									{@const selected = activeResultDeck?.index === deck.index}
+									<Button
+										variant={selected ? 'primary' : 'secondary'}
+										class="w-full"
+										aria-pressed={selected}
+										onclick={() => (activeResultIndex = deck.index)}
+										data-testid={`result-player-${deck.index}`}
+									>
+										<span class="gap-gutter-sm flex w-full items-center justify-between">
+											<span class="truncate text-left">
+												{draftStore.playerName(deck.playerId)}
+												{#if deck.playerId === draftStore.store.userId}
+													<span class="font-normal opacity-75">(you)</span>
+												{/if}
+											</span>
+											<span class="text-label-sm shrink-0 font-normal tabular-nums">
+												{draftStore.store.draftedDecks[deck.index]?.length ?? 0}
+											</span>
+										</span>
+									</Button>
+								{/each}
+							</div>
+						</Card>
+					{/if}
+
+					{#if activeResultDeck}
+						{@const index = activeResultDeck.index}
+						{@const playerId = activeResultDeck.playerId}
+						<Card class="w-full min-w-0 flex-1" data-testid="result-deck-{index}">
 							<div class="gap-gutter-md flex flex-col">
 								<div class="flex items-center justify-between">
 									<span
@@ -645,7 +699,7 @@
 							</div>
 						</Card>
 					{/if}
-				{/each}
+				</div>
 			</div>
 		{:else if draftStore.store.draftMethod === 'winston'}
 			<WinstonDraftView />

@@ -126,10 +126,14 @@ async function finishDraft(s: Session, method: Method) {
 /** Play to the results screen of a draft that opted into showing every deck. */
 async function playToCompletion(s: Session, method: Method) {
 	await finishDraft(s, method);
-	// Results screen: every player's deck is listed, labelled with their name.
+	// Results screen: one deck at a time, switched from the sidebar.
 	await expect(s.A.getByTestId('results')).toBeVisible();
 	await expect(s.A.getByTestId('result-deck-0')).toBeVisible();
+	await expect(s.A.locator('[data-testid^="result-deck-"]')).toHaveCount(1);
+	await expect(s.A.getByTestId('result-sidebar')).toBeVisible();
+	await s.A.getByTestId('result-player-1').click();
 	await expect(s.A.getByTestId('result-deck-1')).toBeVisible();
+	await expect(s.A.locator('[data-testid^="result-deck-"]')).toHaveCount(1);
 }
 
 const dispose = async (s: Session) => {
