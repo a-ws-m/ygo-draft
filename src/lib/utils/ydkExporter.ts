@@ -1,9 +1,16 @@
+/** Minimal card shape the exporters need: passcode, copies, and type routing. */
+export type DeckCard = { id: number; quantity?: number; apiData: { type: string } };
+
 /**
  * Converts a cube of Yu-Gi-Oh cards to YDK format
  * YDK format has sections for main deck, extra deck, and side deck
  */
-export function convertToYdk(cube: any[], side: any[] = []): string {
-	const { main, extra } = deckPasscodes(cube);
+export function convertToYdk(
+	cube: DeckCard[],
+	side: DeckCard[] = [],
+	extraDeck?: DeckCard[]
+): string {
+	const { main, extra } = deckPasscodes(cube, extraDeck);
 
 	// YDK file header
 	let ydkContent = '#created by YGO Draft\n';
@@ -34,7 +41,14 @@ export function convertToYdk(cube: any[], side: any[] = []): string {
  * `id` repeated `quantity` times, routed to `extra` for Extra Deck monster types.
  * A draft has no side deck.
  */
-function deckPasscodes(deck: any[]): { main: number[]; extra: number[] } {
+function deckPasscodes(
+	deck: DeckCard[],
+	extraDeck?: DeckCard[]
+): { main: number[]; extra: number[] } {
+	// An explicit Extra Deck wins: the deck reviewer assigns the piles itself, so
+	// type inference is only the fallback for callers that have no pile state.
+	if (extraDeck) return { main: flatPasscodes(deck), extra: flatPasscodes(extraDeck) };
+
 	const main: number[] = [];
 	const extra: number[] = [];
 	deck.forEach((card) => {
@@ -46,7 +60,7 @@ function deckPasscodes(deck: any[]): { main: number[]; extra: number[] } {
 }
 
 /** Side-deck passcodes are flat: every card goes to `!side`, including Extra Deck types. */
-function flatPasscodes(deck: any[]): number[] {
+function flatPasscodes(deck: DeckCard[]): number[] {
 	const ids: number[] = [];
 	deck.forEach((card) => {
 		const quantity = card.quantity || 1;
@@ -69,15 +83,15 @@ function encodeSection(ids: number[]): string {
  * A `ydke://` deck code: base64 of the passcodes (uint32 little-endian) with the
  * main / extra / side lists each terminated by `!`. This is the string dueling clients import.
  */
-export function toYdke(deck: any[], side: any[] = []): string {
-	const { main, extra } = deckPasscodes(deck);
+export function toYdke(deck: DeckCard[], side: DeckCard[] = [], extraDeck?: DeckCard[]): string {
+	const { main, extra } = deckPasscodes(deck, extraDeck);
 	return `ydke://${encodeSection(main)}!${encodeSection(extra)}!${encodeSection(flatPasscodes(side))}!`;
 }
 
 /**
  * Determines if a card belongs in the Extra Deck
  */
-function isExtraDeckCard(card: any): boolean {
+export function isExtraDeckCard(card: DeckCard): boolean {
 	// Get the card type from the apiData
 	const cardType = card.apiData.type.toLowerCase();
 

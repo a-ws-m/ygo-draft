@@ -33,6 +33,11 @@ describe('toYdke', () => {
 		expect(toYdke([pendulumMain(1, 2), pendulumExtra(10)])).toBe('ydke://AQAAAAEAAAA=!CgAAAA==!!');
 	});
 
+	it('routes an explicit extra deck verbatim, without type inference', () => {
+		// A Fusion listed in main stays in the main section when extra is explicit.
+		expect(toYdke([extra(10)], [], [main(20)])).toBe('ydke://CgAAAA==!FAAAAA==!!');
+	});
+
 	it('renders every empty section as an empty string', () => {
 		expect(toYdke([])).toBe('ydke://!!!');
 	});
@@ -47,6 +52,12 @@ describe('convertToYdk', () => {
 	it('still repeats by quantity and splits main/extra', () => {
 		expect(convertToYdk([main(1, 2), extra(10)])).toBe(
 			'#created by YGO Draft\n#main\n1\n1\n#extra\n10\n'
+		);
+	});
+
+	it('writes an explicit extra deck instead of inferring from type', () => {
+		expect(convertToYdk([extra(10)], [], [main(20)])).toBe(
+			'#created by YGO Draft\n#main\n10\n#extra\n20\n'
 		);
 	});
 
