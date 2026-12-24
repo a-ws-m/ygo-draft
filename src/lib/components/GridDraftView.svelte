@@ -2,6 +2,7 @@
 	import { handleCardSelection } from '#lib/utils/draftManager.svelte.ts';
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import CardDetails from '#lib/components/CardDetails.svelte';
+	import { bundleSize } from '#lib/components/BundlePreview.svelte';
 	import CardList from '#lib/components/CardList.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
@@ -210,8 +211,17 @@
 																	'https://via.placeholder.com/400x586?text=Image+Not+Found';
 															}}
 														/>
+														{#if card.bundle?.length}
+															<Badge
+																variant="primary"
+																size="sm"
+																class="bottom-gutter-xs left-gutter-xs absolute"
+															>
+																Bundle ×{bundleSize(card.bundle)}
+															</Badge>
+														{/if}
 														<div class="card-details-content hidden">
-															<CardDetails {card} />
+															<CardDetails {card} showBundle={false} />
 														</div>
 													</div>
 												{:else}

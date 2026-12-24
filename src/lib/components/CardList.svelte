@@ -1,13 +1,14 @@
 <script lang="ts">
 	import TextCard from '#lib/components/TextCard.svelte';
 	import CardDetails from '#lib/components/CardDetails.svelte';
+	import BundlePreview, { bundleSize } from '#lib/components/BundlePreview.svelte';
 	import { convertToYdk, downloadYdkFile } from '#lib/utils/ydkExporter.ts';
 	import { classifyCard, type CardCategory } from '#lib/utils/card-types.ts';
 	import { onMount, untrack } from 'svelte';
 	import type { Snippet } from 'svelte';
 	import FuzzySearch from 'fuzzy-search';
 	import Icon from '#lib/components/Icon.svelte';
-	import { delegate } from 'tippy.js';
+	import { cardTooltips } from '#lib/components/cardTooltips.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ButtonGroup from '#lib/ui/ButtonGroup.svelte';
 	import Input from '#lib/ui/Input.svelte';
@@ -88,10 +89,16 @@
 		}
 
 		// Initialize the fuzzy searcher with the cube data
-		searcher = new FuzzySearch(cube, matchDescription ? ['name', 'apiData.desc'] : ['name'], {
-			caseSensitive: false,
-			sort: true
-		});
+		searcher = new FuzzySearch(
+			cube,
+			matchDescription
+				? ['name', 'apiData.desc', 'bundle.name', 'bundle.apiData.desc']
+				: ['name', 'bundle.name'],
+			{
+				caseSensitive: false,
+				sort: true
+			}
+		);
 
 		// Add resize listener to update view mode when screen size changes
 		const handleResize = () => {
@@ -240,10 +247,16 @@
 	// Update the fuzzy searcher when cube or matchDescription changes
 	$effect(() => {
 		if (cube.length > 0) {
-			searcher = new FuzzySearch(cube, matchDescription ? ['name', 'apiData.desc'] : ['name'], {
-				caseSensitive: false,
-				sort: true
-			});
+			searcher = new FuzzySearch(
+				cube,
+				matchDescription
+					? ['name', 'apiData.desc', 'bundle.name', 'bundle.apiData.desc']
+					: ['name', 'bundle.name'],
+				{
+					caseSensitive: false,
+					sort: true
+				}
+			);
 		}
 	});
 
@@ -257,39 +270,6 @@
 	// Get resolved image URL for a card
 	function getCardImage(card: any, small = false) {
 		return small ? card.smallImageUrl : card.imageUrl;
-	}
-
-	// One delegated tippy over the whole tile grid. Instances are created lazily
-	// on first hover/focus of a card (not eagerly for every card), and the
-	// `.card-details-content` hook + `ink` theme are preserved.
-	//
-	// Content is resolved in `onShow`, not via the `content` option: the tile grid
-	// is keyed by position, so Svelte reuses a tile's DOM element for a different
-	// card whenever `cube` changes (e.g. a Winston/Rochester pile swap). A tippy
-	// instance is created once per target element and caches whatever `content`
-	// it was given at that moment, so reading `.card-details-content` only at
-	// creation would pin the first card's HTML to a reused tile forever.
-	function tileTooltips(node: HTMLElement) {
-		const instance = delegate(node, {
-			target: '[data-card-tip]',
-			content: '',
-			allowHTML: true,
-			maxWidth: 500,
-			interactive: false,
-			trigger: 'mouseenter focus',
-			arrow: false,
-			hideOnClick: false,
-			placement: 'auto',
-			duration: [200, 0],
-			animation: 'shift-away',
-			theme: 'ink',
-			onShow(instance) {
-				instance.setContent(
-					instance.reference.querySelector('.card-details-content')?.innerHTML ?? ''
-				);
-			}
-		});
-		return () => instance.destroy();
 	}
 
 	// Handle card selection for multiselect mode
@@ -657,7 +637,7 @@
 				<div
 					class="grid auto-cols-max grid-cols-1 justify-items-center gap-4 p-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
 					style="grid-template-columns: repeat(auto-fill, minmax(min(calc(100% / 3 - 16px), 271px), 1fr));"
-					{@attach tileTooltips}
+					{@attach cardTooltips}
 				>
 					{#each visibleIndices as index, i (index)}
 						{@const card = cube[index]}
@@ -699,7 +679,7 @@
 										class="h-full w-full rounded-sm object-cover"
 									/>
 									<div class="card-details-content hidden">
-										<CardDetails {card} />
+										<CardDetails {card} showBundle={false} />
 									</div>
 								</div>
 
@@ -720,7 +700,7 @@
 								<div class="mt-gutter-xs gap-gutter-xs flex flex-wrap justify-center">
 									{#if card.isFree}<Badge variant="success" size="sm">Free</Badge>{/if}
 									{#if card.bundle?.length}
-										<Badge variant="outline" size="sm">Bundle ×{card.bundle.length}</Badge>
+										<Badge variant="outline" size="sm">Bundle ×{bundleSize(card.bundle)}</Badge>
 									{/if}
 									{#if card.bundle_parent_index != null}
 										<Badge variant="outline" size="sm">Attached</Badge>
@@ -731,6 +711,9 @@
 								{@render cardActions({ card })}
 							{:else if card.quantity && card.quantity > 1}
 								<Badge variant="neutral" size="sm" class="mt-gutter-xs">x{card.quantity}</Badge>
+							{/if}
+							{#if !cardActions && card.bundle?.length}
+								<div class="mt-gutter-sm w-full"><BundlePreview cards={card.bundle} /></div>
 							{/if}
 						</div>
 					{/each}

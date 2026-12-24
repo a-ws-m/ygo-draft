@@ -22,6 +22,7 @@
 	import { formatCardsFromDatabase } from '#lib/services/cardService.ts';
 	import CardChart from '#lib/components/CardChart.svelte';
 	import CardList from '#lib/components/CardList.svelte';
+	import BundlePreview from '#lib/components/BundlePreview.svelte';
 	import CardSearchDropdown from '#lib/components/CardSearchDropdown.svelte';
 	import RaritySelect from '#lib/components/RaritySelect.svelte';
 	import CubePublishForm from '#lib/components/CubePublishForm.svelte';
@@ -120,6 +121,21 @@
 			})
 		)
 	);
+
+	const groupedCards = $derived.by(() => {
+		const byRole = new Map(entries.map((entry) => [entryRoleKey(entry), entry]));
+		const children = new Map<number, any[]>();
+		for (const card of formatted) {
+			const parentId = byRole.get(card.role_key)?.parent_card_id;
+			if (parentId == null) continue;
+			const list = children.get(parentId) ?? [];
+			list.push(card);
+			children.set(parentId, list);
+		}
+		return formatted
+			.filter((card) => byRole.get(card.role_key)?.parent_card_id == null)
+			.map((card) => ({ ...card, bundle: children.get(card.id) }));
+	});
 
 	const totalCount = $derived(entries.reduce((sum, entry) => sum + entry.quantity, 0));
 	const poolCount = $derived(
@@ -323,7 +339,8 @@
 					entry: {
 						card_id: card.card_id,
 						quantity: 1,
-						custom_rarity: card.custom_rarity ?? null,
+						// Attached rows carry no rarity: it only shapes the dealt pool.
+						custom_rarity: parent != null ? null : (card.custom_rarity ?? null),
 						parent_card_id: parent,
 						is_free: free
 					}
@@ -471,7 +488,7 @@
 		}));
 	}
 
-	// A .ydk is a flat list of card ids under #main/#extra/#side headers; a
+	// A .ydk is a flat list of card ids under #main/#extra/!side headers; a
 	// repeated id is a second copy. The format carries no rarity.
 	async function parseYdkFile(file: File): Promise<Entry[]> {
 		const text = await file.text();
@@ -863,22 +880,22 @@
 
 					<!-- One tile per card in the working set — the same grid the cube
 					     pages render, with quantity editing slotted in under each card. -->
-					{#snippet cardActions({ card }: { card: any })}
-						{@const entry = entryByKey(card.role_key)}
-						<div class="mt-gutter-xs gap-gutter-xs flex flex-wrap items-center justify-center">
-							{#if entry?.is_free}
-								<Badge variant="success" size="sm">Free card</Badge>
-							{:else if entry?.parent_card_id != null}
-								<Badge variant="outline" size="sm">Attached</Badge>
+					{#snippet cardControls(card: any)}
+						{@const attached = entryByKey(card.role_key)?.parent_card_id != null}
+						<div class="gap-gutter-xs flex w-full flex-wrap items-center justify-center">
+							<!-- Rarity shapes the dealt pool only (draftCreator splits attached
+							     rows out before pack collation), so attached cards have no
+							     rarity override to set. -->
+							{#if !attached}
+								<div class="w-44 max-w-full">
+									<RaritySelect
+										value={card.custom_rarity}
+										name={card.name}
+										onchange={(rarity) => setRarity(card.role_key, rarity)}
+										data-testid="builder-rarity"
+									/>
+								</div>
 							{/if}
-							<div class="w-44">
-								<RaritySelect
-									value={card.custom_rarity}
-									name={card.name}
-									onchange={(rarity) => setRarity(card.role_key, rarity)}
-									data-testid="builder-rarity"
-								/>
-							</div>
 							<div
 								class="gap-gutter-xs flex items-center"
 								role="group"
@@ -924,6 +941,16 @@
 									{card.quantity === 1 ? 'copy' : 'copies'} of {card.name}
 								</span>
 							</div>
+						</div>
+					{/snippet}
+
+					{#snippet cardActions({ card }: { card: any })}
+						{@const entry = entryByKey(card.role_key)}
+						<div class="mt-gutter-xs gap-gutter-xs flex w-full flex-col items-center">
+							{#if entry?.is_free}
+								<Badge variant="success" size="sm">Free card</Badge>
+							{/if}
+							{@render cardControls(card)}
 							{#if entry && entry.parent_card_id == null}
 								<div class="gap-gutter-xs flex flex-wrap items-center justify-center">
 									<Button
@@ -937,6 +964,9 @@
 										{entry.is_free ? 'Make draftable' : 'Mark free'}
 									</Button>
 								</div>
+							{/if}
+							{#if card.bundle?.length}
+								<BundlePreview cards={card.bundle} editable actions={cardControls} />
 							{/if}
 						</div>
 					{/snippet}
@@ -981,7 +1011,7 @@
 								<p class="font-body text-label-sm text-on-surface-variant">
 									Search and filter the cards already in your cube below.
 								</p>
-								<CardList cube={formatted} border={false} {cardActions} />
+								<CardList cube={groupedCards} border={false} {cardActions} />
 							{/if}
 						</div>
 					</Card>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import CardDetails from '#lib/components/CardDetails.svelte';
+	import { bundleSize, type AttachedCard } from '#lib/components/BundlePreview.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import type { Snippet } from 'svelte';
@@ -33,7 +34,7 @@
 			quantity?: number;
 			isFree?: boolean;
 			bundle_parent_index?: number | null;
-			bundle?: { name?: string }[];
+			bundle?: AttachedCard[];
 		};
 		showDescription?: boolean;
 		clickable?: boolean;
@@ -81,7 +82,7 @@
 				{/if}
 				{#if card.isFree}<Badge variant="success" size="sm">Free</Badge>{/if}
 				{#if card.bundle?.length}
-					<Badge variant="outline" size="sm">Bundle ×{card.bundle.length}</Badge>
+					<Badge variant="outline" size="sm">Bundle ×{bundleSize(card.bundle)}</Badge>
 				{/if}
 				{#if card.bundle_parent_index != null}
 					<Badge variant="outline" size="sm">Attached</Badge>
@@ -106,7 +107,14 @@
 	{/if}
 	<div class={`col-start-1 ${actions ? 'row-start-3' : 'row-start-2'} min-h-0 overflow-hidden`}>
 		<div class="px-gutter-md pb-gutter-md">
-			<CardDetails {card} compact={true} {clickable} {onSelect} {isSelected} />
+			<CardDetails
+				{card}
+				compact={true}
+				showBundle={!actions}
+				{clickable}
+				{onSelect}
+				{isSelected}
+			/>
 		</div>
 	</div>
 </div>

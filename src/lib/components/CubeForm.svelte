@@ -41,7 +41,9 @@
 				(card.bundle_parent_index != null
 					? (cardIdByIndex.get(card.bundle_parent_index) ?? null)
 					: null);
-			const key = `${cardId}:${parentId ?? ''}:${free ? 'free' : ''}:${card.custom_rarity ?? ''}`;
+			// Attached rows carry no rarity (see `cardControls` in CubeBuilder).
+			const rarity = parentId != null ? null : (card.custom_rarity ?? null);
+			const key = `${cardId}:${parentId ?? ''}:${free ? 'free' : ''}:${rarity ?? ''}`;
 			const rowBased = card.parent_card_id == null && card.bundle_parent_index != null;
 			const quantity = rowBased
 				? 1
@@ -56,7 +58,7 @@
 					parent_card_id: parentId,
 					is_free: free,
 					quantity,
-					custom_rarity: card.custom_rarity ?? null,
+					custom_rarity: rarity,
 					row_based: rowBased
 				});
 		}
@@ -174,7 +176,8 @@
 	const rarityCounts = $derived.by(() => {
 		const counts: Record<string, number> = {};
 		for (const card of cardList)
-			if (card.custom_rarity) counts[card.custom_rarity] = (counts[card.custom_rarity] ?? 0) + 1;
+			if (!card.is_free && card.bundle_parent_index == null && card.custom_rarity)
+				counts[card.custom_rarity] = (counts[card.custom_rarity] ?? 0) + 1;
 		return Object.entries(counts);
 	});
 

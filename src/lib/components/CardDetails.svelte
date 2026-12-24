@@ -3,6 +3,7 @@
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Divider from '#lib/ui/Divider.svelte';
+	import BundlePreview, { type AttachedCard } from '#lib/components/BundlePreview.svelte';
 
 	// Props using $props rune
 	const {
@@ -11,7 +12,10 @@
 		clickable = false,
 		onSelect = () => {},
 		useMaxWidth = true,
-		isSelected = false
+		isSelected = false,
+		// The tile tooltip renders the card alone; the attached panel lives on the
+		// tile itself (and on the detail surfaces: carousel pane, list view).
+		showBundle = true
 	}: {
 		card: {
 			name?: string;
@@ -19,7 +23,7 @@
 			custom_rarity?: string | null;
 			isFree?: boolean;
 			bundle_parent_index?: number | null;
-			bundle?: { name?: string }[];
+			bundle?: AttachedCard[];
 			apiData: {
 				type: string;
 				desc: string;
@@ -37,6 +41,7 @@
 		onSelect?: () => void;
 		useMaxWidth?: boolean;
 		isSelected?: boolean;
+		showBundle?: boolean;
 	} = $props();
 
 	// Derived values
@@ -141,19 +146,8 @@
 						</div>
 					{/if}
 
-					{#if card.bundle?.length}
-						<div class="gap-gutter-sm flex flex-col">
-							<span class="font-body text-label-sm text-on-surface-variant">
-								Comes with {card.bundle.length} attached {card.bundle.length === 1
-									? 'card'
-									: 'cards'}:
-							</span>
-							<div class="gap-gutter-xs flex flex-wrap">
-								{#each card.bundle as attached (attached.name)}
-									<Badge variant="outline" size="sm">{attached.name}</Badge>
-								{/each}
-							</div>
-						</div>
+					{#if showBundle && card.bundle?.length}
+						<BundlePreview cards={card.bundle} />
 					{/if}
 				</div>
 
