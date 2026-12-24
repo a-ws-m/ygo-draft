@@ -325,3 +325,13 @@
 	--tw-prose-pre-code: var(--on-surface);
 	--tw-prose-pre-bg: var(--surface-high);
 }
+
+/* Tooltips are informational; their slide/fade must not fight the OS motion
+   preference (the JS duration still governs show/hide timing). */
+@media (prefers-reduced-motion: reduce) {
+	.tippy-box,
+	.tippy-box .tippy-content {
+		transition: none !important;
+		animation: none !important;
+	}
+}

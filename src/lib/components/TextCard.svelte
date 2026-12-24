@@ -61,7 +61,7 @@
 	class={[
 		`rounded-card shadow-ink-sm bg-surface-lowest ease-surface-enter group grid ${
 			actions ? 'grid-rows-[auto_auto_0fr]' : 'grid-rows-[auto_0fr]'
-		} overflow-hidden border-2 transition-[grid-template-rows] duration-200 ${
+		} overflow-hidden border-2 motion-safe:transition-[grid-template-rows] motion-safe:duration-200 ${
 			actions
 				? 'has-[input:checked]:grid-rows-[auto_auto_1fr]'
 				: 'has-[input:checked]:grid-rows-[auto_1fr]'
@@ -101,7 +101,7 @@
 				{/if}
 			</div>
 			<span
-				class="text-on-surface-variant ease-surface-enter flex-shrink-0 transition-transform duration-200 group-has-[input:checked]:rotate-180"
+				class="text-on-surface-variant ease-surface-enter flex-shrink-0 group-has-[input:checked]:rotate-180 motion-safe:transition-transform motion-safe:duration-200"
 			>
 				<Icon name="arrow-down" size="16" />
 			</span>

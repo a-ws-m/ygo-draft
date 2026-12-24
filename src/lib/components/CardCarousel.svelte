@@ -237,3 +237,14 @@
 		{/if}
 	</div>
 </div>
+
+<style>
+	/* Swiper writes inline transition durations; drop them when the OS asks for
+	   reduced motion so slide changes (and the card-fan effect) are immediate. */
+	@media (prefers-reduced-motion: reduce) {
+		.swiper :global(.swiper-wrapper),
+		.swiper :global(.swiper-slide) {
+			transition-duration: 0ms !important;
+		}
+	}
+</style>
