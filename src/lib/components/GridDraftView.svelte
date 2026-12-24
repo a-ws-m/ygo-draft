@@ -32,6 +32,24 @@
 	let selectionType = $state<'row' | 'column' | null>(null);
 	let showConfirmationModal = $state(false); // New state for modal
 
+	// Cell inspection: a modal keeps attached cards reachable without a hover.
+	let previewCard = $state<DraftCard | null>(null);
+	let previewTrigger = $state<HTMLElement | null>(null);
+	let showPreviewModal = $state(false);
+
+	function openPreview(card: DraftCard, trigger: HTMLElement) {
+		previewCard = card;
+		previewTrigger = trigger;
+		showPreviewModal = true;
+	}
+
+	function closePreview() {
+		showPreviewModal = false;
+		previewCard = null;
+		previewTrigger?.focus();
+		previewTrigger = null;
+	}
+
 	// Get flat array of selected cards based on row or column
 	let selectedCards = $derived.by((): DraftCard[] => {
 		if (!grid || grid.length === 0) return [];
@@ -61,7 +79,8 @@
 				interactive: false,
 				arrow: false,
 				trigger: 'mouseenter focus',
-				hideOnClick: false,
+				// The cell opens a dialog on click; dismiss the hover bubble first.
+				hideOnClick: true,
 				placement: 'auto',
 				duration: [200, 0],
 				animation: 'shift-away',
@@ -193,17 +212,21 @@
 												]}
 											>
 												{#if card}
-													<div
-														class="rounded-base border-ink shadow-ink-sm aspect-[813/1185] cursor-pointer overflow-hidden border-2 motion-safe:transition-transform motion-safe:duration-100 motion-safe:hover:scale-105"
+													<!-- A button so the cell can be inspected from the keyboard
+													     and by touch; the hover bubble stays as a shortcut. -->
+													<button
+														type="button"
+														class="rounded-base border-ink shadow-ink-sm relative block aspect-[813/1185] w-full cursor-pointer overflow-hidden border-2 text-left motion-safe:transition-transform motion-safe:duration-100 motion-safe:hover:scale-105"
 														{@attach tooltip(card)}
-														role="img"
-														aria-label={card.name}
+														aria-haspopup="dialog"
+														aria-label={`View details for ${card.name}`}
+														onclick={(event) => openPreview(card, event.currentTarget)}
 													>
 														<img
 															src={card.smallImageUrl}
 															srcset="{card.smallImageUrl} 268w, {card.imageUrl} 813w"
 															sizes="(min-width: 768px) calc(66vw / {gridSize}), calc(100vw / {gridSize})"
-															alt={card.name}
+															alt=""
 															class="h-full w-full object-cover"
 															loading="lazy"
 															onerror={(e) => {
@@ -223,7 +246,7 @@
 														<div class="card-details-content hidden">
 															<CardDetails {card} showBundle={false} />
 														</div>
-													</div>
+													</button>
 												{:else}
 													<div
 														class="border-outline-variant bg-surface-low rounded-base flex aspect-[813/1185] items-center justify-center border border-dashed"
@@ -294,6 +317,15 @@
 				Confirm Selection
 			</Button>
 		{/snippet}
+	</Modal>
+{/if}
+
+<!-- Card preview: the parent plus its attached cards, reachable by keyboard/tap. -->
+{#if previewCard}
+	<Modal bind:open={showPreviewModal} onclose={closePreview} title="Card details" size="lg">
+		<div class="max-h-[70vh] overflow-y-auto">
+			<CardDetails card={previewCard} compact useMaxWidth={false} />
+		</div>
 	</Modal>
 {/if}
 
