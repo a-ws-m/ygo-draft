@@ -1,7 +1,7 @@
 /**
  * Server-side draft engine — the winston/rochester/grid rules as plain TS over a
  * plain state object, decoupled from Svelte `$state`/`#lib/stores/draftStore`.
- * It only imports the pure Rochester scheduler, so the `DraftRoom` Durable Object (and a Node test)
+ * It only imports the shared Rochester pack-sizing calculation, so the `DraftRoom` Durable Object (and a Node test)
  * can load it directly.
  *
  * Faithfulness: this mirrors the client strategies' picks, turn order, pack
@@ -16,7 +16,6 @@
  *    `currentPileIndex` on the last pile for the next player — see declinePile).
  */
 
-import { fairOffsets } from '../src/lib/utils/rochester-order.ts';
 import { rochesterPlan } from '../src/lib/utils/rochester.ts';
 
 export interface EngineCard {
@@ -52,7 +51,6 @@ export interface DraftState {
 	numberOfPlayers: number;
 	numberOfPiles: number;
 	packSize: number;
-	fairRochesterOrder?: boolean;
 	/** Rochester: picking a bundle makes that player sit out the next rotation. */
 	bundleSkipTurn?: boolean;
 	draftedDeckSize: number;
@@ -135,7 +133,6 @@ export interface DraftInit {
 	numberOfPlayers: number;
 	numberOfPiles: number;
 	packSize: number;
-	fairRochesterOrder?: boolean;
 	bundleSkipTurn?: boolean;
 	draftedDeckSize: number;
 	/** Defaults to false when omitted (web-created drafts pass it through explicitly). */
@@ -143,12 +140,6 @@ export interface DraftInit {
 }
 
 export type ApplyResult = { ok: true; events: DraftEvent[] } | { ok: false; error: string };
-
-/**
- * Persisted fair-order offsets, keyed `"<packSize>:<depth>"`. The room resolves
- * and stores this at start so a restarted draft keeps its exact pick order.
- */
-export type RochesterSchedule = Record<string, readonly number[]>;
 
 /** Build the initial state for a draft from its cards (already fetched from D1). */
 export function init(init: DraftInit, cards: EngineCard[]): DraftState {
@@ -160,7 +151,6 @@ export function init(init: DraftInit, cards: EngineCard[]): DraftState {
 		numberOfPlayers: init.numberOfPlayers,
 		numberOfPiles: init.numberOfPiles || 3,
 		packSize: init.packSize || 15,
-		...(method === 'rochester' && init.fairRochesterOrder === true && { fairRochesterOrder: true }),
 		...(method === 'rochester' && init.bundleSkipTurn === true && { bundleSkipTurn: true }),
 		draftedDeckSize: init.draftedDeckSize,
 		showAllDecks: init.showAllDecks ?? false,
@@ -209,12 +199,7 @@ export function init(init: DraftInit, cards: EngineCard[]): DraftState {
  * broadcasts it) and returns the semantic events to fan out, or an error to
  * send to the acting socket only.
  */
-export function applyAction(
-	state: DraftState,
-	action: DraftAction,
-	userId: string,
-	schedule?: RochesterSchedule
-): ApplyResult {
+export function applyAction(state: DraftState, action: DraftAction, userId: string): ApplyResult {
 	if (!state.started) return { ok: false, error: 'Draft has not started' };
 	if (state.finished) return { ok: false, error: 'Draft is finished' };
 
@@ -225,7 +210,7 @@ export function applyAction(
 		case 'winston':
 			return applyWinston(state, action, playerIndex);
 		case 'rochester':
-			return applyRochester(state, action, playerIndex, schedule);
+			return applyRochester(state, action, playerIndex);
 		case 'grid':
 			return applyGrid(state, action, playerIndex);
 		default:
@@ -407,12 +392,7 @@ function initRochester(s: DraftState): void {
 	s.selectedPlayers = [];
 }
 
-function applyRochester(
-	s: DraftState,
-	action: DraftAction,
-	playerIndex: number,
-	schedule?: RochesterSchedule
-): ApplyResult {
+function applyRochester(s: DraftState, action: DraftAction, playerIndex: number): ApplyResult {
 	if (action.action !== 'pick')
 		return { ok: false, error: `Unsupported rochester action: ${action.action}` };
 	// Rochester is simultaneous: each player may pick once per rotation.
@@ -437,7 +417,7 @@ function applyRochester(
 	];
 
 	if (s.selectedPlayers.length === s.numberOfPlayers) {
-		events.push(...rotatePacksAndAdvanceRound(s, schedule));
+		events.push(...rotatePacksAndAdvanceRound(s));
 	}
 	return { ok: true, events };
 }
@@ -448,7 +428,7 @@ function applyRochester(
  * finish. The picks made cannot be read off the packs because a round ends with
  * cards still in them, so the depth comes from the shared plan.
  */
-function rotatePacksAndAdvanceRound(s: DraftState, schedule?: RochesterSchedule): DraftEvent[] {
+function rotatePacksAndAdvanceRound(s: DraftState): DraftEvent[] {
 	s.selectedPlayers = [];
 	s.skippingPlayers = [];
 	s.roundPicks++;
@@ -470,18 +450,7 @@ function rotatePacksAndAdvanceRound(s: DraftState, schedule?: RochesterSchedule)
 		}
 	}
 
-	if (s.fairRochesterOrder) {
-		const newDepth = plan.picksPerRound[s.currentRound];
-		// Zero-based within the round: the first rotation is pick 0.
-		const pick = s.roundPicks;
-		const offsets =
-			schedule?.[`${s.packSize}:${newDepth}`] ??
-			fairOffsets(s.numberOfPlayers, s.packSize, newDepth);
-		for (let i = 0; i < s.numberOfPlayers; i++) {
-			const offset = offsets[pick] ?? offsets[offsets.length - 1] ?? 0;
-			s.currentPackIndex[i] = (i + s.currentRound + offset) % s.numberOfPlayers;
-		}
-	} else if (roundDone) {
+	if (roundDone) {
 		// A fresh round starts with each seat on its own pack.
 		for (let i = 0; i < s.numberOfPlayers; i++) s.currentPackIndex[i] = i;
 	} else {
@@ -502,8 +471,7 @@ function rotatePacksAndAdvanceRound(s: DraftState, schedule?: RochesterSchedule)
 		s.selectedPlayers.push(i);
 		s.skippingPlayers.push(i);
 	}
-	if (s.selectedPlayers.length === s.numberOfPlayers)
-		return rotatePacksAndAdvanceRound(s, schedule);
+	if (s.selectedPlayers.length === s.numberOfPlayers) return rotatePacksAndAdvanceRound(s);
 
 	return [
 		{

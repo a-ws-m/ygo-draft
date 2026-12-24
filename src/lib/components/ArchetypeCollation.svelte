@@ -62,12 +62,13 @@
 					<div class="gap-gutter-sm flex flex-col">
 						<h4 class="font-body text-title-md text-on-surface">Archetype focus</h4>
 						<p class={mutedClass}>
-							Archetype focus builds the pool around a chosen set of archetypes. Each featured
-							archetype gets enough cards to build around, so a player who commits early is less
-							likely to be starved. Light shows more archetypes with fewer cards each; Standard
-							balances breadth and depth; Heavy shows fewer archetypes with more cards each.
-							Distinct cards come first, and dominant archetypes stay as prominent as they are in
-							the cube.
+							Archetype focus preserves the cube’s mix of archetype and generic cards as closely as
+							possible. Each featured archetype gets enough cards to build around, so a player who
+							commits early is less likely to be starved. Featured archetypes vary between drafts,
+							with at least two when the pool can support them. Light shows more archetypes with
+							fewer cards each; Standard balances breadth and depth; Heavy shows fewer archetypes
+							with more cards each. Distinct cards come first, and dominant archetypes stay as
+							prominent as they are in the cube.
 						</p>
 					</div>
 				</div>

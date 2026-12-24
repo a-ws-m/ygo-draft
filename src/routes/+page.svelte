@@ -164,7 +164,6 @@
 					packSize: draft.pack_size,
 					picksPerPack: draft.picks_per_pack,
 					showAllDecks: draft.show_all_decks,
-					fairRochesterOrder: draft.fair_rochester_order,
 					bundleSkipTurn: draft.bundle_skip_turn,
 					// Round-trips the draft's label back into the form.
 					name: draft.name ?? undefined

@@ -93,7 +93,6 @@ export async function createDraft(
 	showAllDecks: boolean = false, // Show every player's deck on the results screen
 	name?: string, // Optional draft label
 	advertise?: boolean, // Announce the draft in the Discord #lfg channel
-	fairRochesterOrder = false,
 	archetypeCollation: ArchetypeCollationLevel | null = null,
 	bundleSkipTurn = false
 ): Promise<string> {
@@ -110,7 +109,6 @@ export async function createDraft(
 			picksPerPack,
 			allowOverlap,
 			showAllDecks,
-			fairRochesterOrder,
 			bundleSkipTurn,
 			name,
 			sourceCubeId,
@@ -142,7 +140,6 @@ export interface DraftPayloadInput {
 	picksPerPack?: number;
 	allowOverlap?: boolean;
 	showAllDecks?: boolean;
-	fairRochesterOrder?: boolean;
 	bundleSkipTurn?: boolean;
 	name?: string;
 	sourceCubeId?: string;
@@ -179,7 +176,6 @@ export function buildDraftPayload(
 		picksPerPack,
 		allowOverlap = false,
 		showAllDecks = false,
-		fairRochesterOrder,
 		bundleSkipTurn,
 		name,
 		sourceCubeId,
@@ -314,7 +310,6 @@ export function buildDraftPayload(
 		drafted_deck_size: draftedDeckSize ?? null,
 		picks_per_pack: draftMethod === 'asynchronous' ? picksPerPack : undefined,
 		show_all_decks: showAllDecks,
-		fair_rochester_order: fairRochesterOrder || undefined,
 		bundle_skip_turn: bundleSkipTurn || undefined,
 		// `undefined` is dropped by JSON.stringify, so the body is unchanged when absent.
 		name: name || undefined,

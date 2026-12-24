@@ -48,6 +48,7 @@ Branch: `feat/cube-bundles-and-free-cards`.
   pool-only.
 
 Second implementation review:
+
 - `validateCubeRoles` rejects asymmetric copies of a parent (different child ids,
   counts, or rarities) at cube publish/PATCH and draft create. The builder model
   is per-parent-copy, so an asymmetric cube is not representable.
@@ -60,8 +61,8 @@ Second implementation review:
   `state.bundles`.
 - Discord live decks no longer fall back to D1 free rows when the room state is
   unavailable; only async uses the D1 free set.
-- `?fromDraft=` restores `fairRochesterOrder` alongside `bundleSkipTurn`.
-- Tests cover all-player skips and fair-order offsets across skip/round boundaries.
+- `?fromDraft=` restores `bundleSkipTurn`.
+- Tests cover all-player skips and pack rotation across skip/round boundaries.
 
 ## Data model
 
@@ -132,8 +133,7 @@ type Entry = {
 ## Draft setup and hydration
 
 - `DraftForm` gets a `bundleSkipTurn` state, only shown for Rochester when the
-  loaded cube actually contains bundles. It warns that the penalty overrides the
-  fair-order guarantee; no hard block.
+  loaded cube actually contains bundles.
 - `initialSettings` / `?fromDraft=` and the sessionStorage settings snapshot
   include the flag.
 - The `?cube=` and `?fromDraft=` loaders in `src/routes/+page.svelte` must preserve
@@ -212,8 +212,7 @@ Free cards are already in every deck and are never awarded again.
   come.
 - `roundPicks` replaces deck-length arithmetic:
   - increment once per completed rotation;
-  - close the round when `roundPicks >= plan.picksPerRound[currentRound]`;
-  - fair-order offsets use `roundPicks` as the pick index.
+  - close the round when `roundPicks >= plan.picksPerRound[currentRound]`.
 - `picksMade` is the only per-player pick counter; deck lengths are no longer a
   proxy because bundles add extra cards.
 - `player-selected` is emitted only for real picks. The client renders
@@ -291,7 +290,7 @@ new `src/lib/server/cube-hash.test.ts`, `src/lib/utils/ydkExporter.test.ts`,
 ## Verification
 
 - Unit tests for hash stability, validation, all four methods' bundle awarding,
-  free-card math, Rochester skip/fair-order, and YDK/YDKE side sections.
+  free-card math, Rochester skip/rotation, and YDK/YDKE side sections.
 - API tests for async parent+child claim and free-card results.
 - `svelte-check`, Svelte autofixer on edited `.svelte` files, prettier/eslint.
 - `pnpm build` when the Worker/routing changes land (single build, as repo rules
@@ -300,8 +299,7 @@ new `src/lib/server/cube-hash.test.ts`, `src/lib/utils/ydkExporter.test.ts`,
 
 ## Known risks
 
-- Rochester fair order + skips is the riskiest logic; explicit `roundPicks` is
-  mandatory. The "fair" promise is weakened by design when the penalty is on.
+- Rochester rotation with skips requires explicit `roundPicks` to count completed rotations.
 - Async overlap duplicates the pool per player; child rows must be per parent copy,
   not per card id.
 - Free cards must never inflate target/completion math.

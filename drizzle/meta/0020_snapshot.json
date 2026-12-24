@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "bb859f6e-f51e-43c0-a519-0da95256491d",
+  "id": "08b577df-b2e1-4e05-9c3e-e7f21c70f502",
   "prevId": "a1f412b5-69fe-44f8-95d8-3abcc8ac8f6b",
   "tables": {
     "card_misses": {
@@ -346,21 +346,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "bundle_parent_index": {
-          "name": "bundle_parent_index",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "is_free": {
-          "name": "is_free",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         }
       },
       "indexes": {
@@ -618,24 +603,8 @@
           "autoincrement": false,
           "default": 1
         },
-        "bundle_skip_turn": {
-          "name": "bundle_skip_turn",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
         "show_all_decks": {
           "name": "show_all_decks",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "fair_rochester_order": {
-          "name": "fair_rochester_order",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

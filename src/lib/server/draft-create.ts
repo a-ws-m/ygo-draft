@@ -98,8 +98,6 @@ export async function createDraft(
 			status: 400,
 			error: 'number_of_players must be at least 2 for non-asynchronous drafts'
 		};
-	if (d.fair_rochester_order !== undefined && typeof d.fair_rochester_order !== 'boolean')
-		return { ok: false, status: 400, error: 'fair_rochester_order must be a boolean' };
 	if (d.show_all_decks !== undefined && typeof d.show_all_decks !== 'boolean')
 		return { ok: false, status: 400, error: 'show_all_decks must be a boolean' };
 	if (d.bundle_skip_turn !== undefined && typeof d.bundle_skip_turn !== 'boolean')
@@ -332,7 +330,6 @@ export async function createDraft(
 		packSize: d.pack_size ?? null,
 		draftedDeckSize: d.drafted_deck_size ?? null,
 		picksPerPack: d.picks_per_pack ?? 1,
-		fairRochesterOrder: d.draft_method === 'rochester' && d.fair_rochester_order === true,
 		bundleSkipTurn: d.draft_method === 'rochester' && d.bundle_skip_turn === true,
 		showAllDecks: d.show_all_decks ?? false,
 		name: draftName || null,

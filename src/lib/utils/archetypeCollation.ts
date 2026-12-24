@@ -4,15 +4,13 @@
  * Feature a supported subset of archetypes: every featured archetype gets at
  * least `min(copies, m)` copies and `min(distinct, 3)` distinct cards, sampled
  * distinct-first; above those floors the pool follows the cube's own archetype
- * shares. Filler (no archetype, or an archetype with a single card) fills the
- * remainder. Pure module: no Svelte, no DB, injectable RNG.
+ * shares. The total eligible share follows the original cube; filler (no
+ * archetype, or an archetype with a single distinct card) fills the remainder. Pure module: no Svelte, no DB, injectable RNG.
  */
 
 export type ArchetypeCollationLevel = 'light' | 'standard' | 'heavy';
 
 export interface ArchetypeCollationPreset {
-	/** Budget share of the pool size. */
-	f: number;
 	/** Support floor: minimum copies per featured archetype. */
 	m: number;
 	/** Depth: `K = floor(B / (m * kFactor))`. */
@@ -23,9 +21,9 @@ export interface ArchetypeCollationPreset {
 
 export const ARCHETYPE_COLLATION_LEVELS: Record<ArchetypeCollationLevel, ArchetypeCollationPreset> =
 	{
-		light: { f: 0.5, m: 3, kFactor: 2, sigma: 0.4 },
-		standard: { f: 0.65, m: 5, kFactor: 2.25, sigma: 0.6 },
-		heavy: { f: 0.8, m: 6, kFactor: 2.25, sigma: 0.9 }
+		light: { m: 3, kFactor: 2, sigma: 0.4 },
+		standard: { m: 5, kFactor: 2.25, sigma: 0.6 },
+		heavy: { m: 6, kFactor: 2.25, sigma: 0.9 }
 	};
 
 export const DEFAULT_ARCHETYPE_COLLATION_LEVEL: ArchetypeCollationLevel = 'standard';
@@ -103,12 +101,73 @@ function prepare(copies: CopyRef[]): CollationPrep {
 	return { eligible, filler, tagged, effective };
 }
 
-function budgetFor(
+function budgetFor(prep: CollationPrep, poolSize: number): number {
+	const total = prep.tagged + prep.filler.length;
+	return total ? Math.round((Math.min(poolSize, total) * prep.tagged) / total) : 0;
+}
+
+/** Reachable totals using zero or a supported interval per group. */
+function feasibleAllocation(
 	prep: CollationPrep,
 	poolSize: number,
-	preset: ArchetypeCollationPreset
-): number {
-	return Math.min(Math.floor(preset.f * poolSize), prep.tagged);
+	target: number,
+	order: number[],
+	m: number
+) {
+	const max = Math.min(poolSize, prep.tagged);
+	const min = Math.max(0, poolSize - prep.filler.length);
+	for (let floor = m; floor >= 1; floor--) {
+		// Bits 0, 1 and 2 represent totals using zero, one or at least two groups.
+		const reachable = [new Uint8Array(max + 1)];
+		reachable[0][0] = 1;
+		for (const i of order) {
+			const previous = reachable[reachable.length - 1];
+			const next = previous.slice();
+			const capacity = prep.eligible[i].copies;
+			const low = Math.min(capacity, floor);
+			let zero = 0;
+			let positive = 0;
+			for (let n = 0; n <= max; n++) {
+				if (n >= low) {
+					zero += Number(Boolean(previous[n - low] & 1));
+					positive += Number(Boolean(previous[n - low] & 6));
+				}
+				if (n > capacity) {
+					zero -= Number(Boolean(previous[n - capacity - 1] & 1));
+					positive -= Number(Boolean(previous[n - capacity - 1] & 6));
+				}
+				if (zero > 0) next[n] |= 2;
+				if (positive > 0) next[n] |= 4;
+			}
+			reachable.push(next);
+		}
+		const last = reachable[order.length];
+		let budget = -1;
+		for (let n = min; n <= max; n++) {
+			if (last[n] && (budget < 0 || Math.abs(n - target) < Math.abs(budget - target))) budget = n;
+		}
+		if (budget < 0) continue;
+		const selected: number[] = [];
+		let remaining = budget;
+		let state = last[budget] & 4 ? 4 : last[budget] & 2 ? 2 : 1;
+		for (let j = order.length - 1; j >= 0; j--) {
+			const i = order[j];
+			const previous = reachable[j];
+			if (previous[remaining] & state) continue;
+			const capacity = prep.eligible[i].copies;
+			for (let n = Math.min(capacity, remaining); n >= Math.min(capacity, floor); n--) {
+				const possible = previous[remaining - n] & (state === 4 ? 6 : 1);
+				if (!possible) continue;
+				selected.push(i);
+				remaining -= n;
+				state = possible & 4 ? 4 : possible & 2 ? 2 : 1;
+				break;
+			}
+		}
+
+		return { budget, selected, floor };
+	}
+	throw new Error('Cannot allocate available pool cards');
 }
 
 /**
@@ -120,12 +179,20 @@ function featuredCount(
 	poolSize: number,
 	preset: ArchetypeCollationPreset
 ): number {
-	const budget = budgetFor(prep, poolSize, preset);
-	if (budget < preset.m) return 0;
+	const budget = budgetFor(prep, poolSize);
+	if (budget === 0) return 0;
 	const floorsFit =
 		prep.eligible.reduce((sum, group) => sum + Math.min(group.copies, preset.m), 0) <= budget;
 	if (budget >= prep.tagged || (prep.effective < 6 && floorsFit)) return prep.eligible.length;
-	return Math.min(prep.eligible.length, Math.floor(budget / (preset.m * preset.kFactor)));
+	const smallestFloors = prep.eligible
+		.map((group) => Math.min(group.copies, preset.m))
+		.sort((a, b) => a - b);
+	const minimum =
+		smallestFloors.length >= 2 && smallestFloors[0] + smallestFloors[1] <= budget ? 2 : 1;
+	return Math.min(
+		prep.eligible.length,
+		Math.max(minimum, Math.floor(budget / (preset.m * preset.kFactor)))
+	);
 }
 
 function shuffle<T>(items: T[], rng: () => number): T[] {
@@ -225,7 +292,8 @@ export function selectArchetypePool<T extends { card_id: number; apiData?: any }
 			archetype: normalizeArchetype(card.apiData?.archetype)
 		}))
 	);
-	const budget = budgetFor(prep, poolSize, preset);
+	poolSize = Math.min(poolSize, cards.length);
+	const budget = budgetFor(prep, poolSize);
 	const K = featuredCount(prep, poolSize, preset);
 
 	const pool: number[] = [];
@@ -235,56 +303,54 @@ export function selectArchetypePool<T extends { card_id: number; apiData?: any }
 		const weights = prep.eligible.map(
 			(group) => group.copies * Math.exp(preset.sigma * (rng() - rng()))
 		);
-		const coreSize = Math.max(1, Math.floor(K / 3));
-		const core = prep.eligible.slice(0, coreSize).map((_, i) => i);
-		const coreSet = new Set(core);
-		const rest = prep.eligible
-			.map((_, i) => i)
-			.filter((i) => !coreSet.has(i))
-			.map((i) => ({ i, key: rng() ** (1 / weights[i]) }))
-			.sort((a, b) => b.key - a.key);
-		selected.push(...core, ...rest.slice(0, Math.max(0, K - coreSize)).map((x) => x.i));
-
-		// Capacity top-up: a small selected set may not absorb the budget.
-		const selectedSet = new Set(selected);
+		const order = prep.eligible
+			.map((_, i) => ({ i, key: rng() ** (1 / weights[i]) }))
+			.sort((a, b) => b.key - a.key)
+			.map(({ i }) => i);
+		selected.push(...order.slice(0, K));
 		const capacity = () => selected.reduce((sum, i) => sum + prep.eligible[i].copies, 0);
-		if (capacity() < budget) {
-			const extra = prep.eligible
-				.map((_, i) => i)
-				.filter((i) => !selectedSet.has(i))
-				.sort((a, b) => weights[b] - weights[a]);
-			for (const i of extra) {
-				selected.push(i);
-				selectedSet.add(i);
-				if (capacity() >= budget) break;
+		for (const i of order.slice(K)) {
+			if (capacity() >= budget) break;
+			selected.push(i);
+		}
+
+		const floors = selected.reduce(
+			(sum, i) => sum + Math.min(prep.eligible[i].copies, preset.m),
+			0
+		);
+		const allocation =
+			floors <= budget && capacity() >= budget
+				? { budget, selected, floor: preset.m }
+				: feasibleAllocation(prep, poolSize, budget, order, preset.m);
+		const counts = allocate(
+			prep.eligible,
+			allocation.selected,
+			weights,
+			allocation.budget,
+			allocation.floor
+		);
+		if (level === 'standard' && allocation.floor === preset.m) {
+			// Complete another six-copy, three-distinct group before retaining surplus.
+			for (const i of order) {
+				if (counts[i] !== 5 || prep.eligible[i].copies < 6 || prep.eligible[i].ids.size < 3)
+					continue;
+				let donor = -1;
+				for (const j of order) {
+					const minimum = prep.eligible[j].ids.size >= 3 ? 6 : 5;
+					if (counts[j] <= minimum) continue;
+					if (donor < 0 || counts[j] > counts[donor]) donor = j;
+				}
+				if (donor < 0) break;
+				counts[donor]--;
+				counts[i]++;
 			}
 		}
 
-		const counts = allocate(prep.eligible, selected, weights, budget, preset.m);
-		for (const i of selected) {
-			if (counts[i] <= 0) continue;
+		for (const i of allocation.selected) {
 			pool.push(...takeDistinctFirst(prep.eligible[i], counts[i], rng));
 		}
 	}
-
-	// Fill: filler first, then copies of featured archetypes beyond their quota,
-	// then entries of unselected eligible archetypes. Never throws.
-	const used = new Set(pool);
-	const fillFrom = (candidates: number[]) => {
-		if (pool.length >= poolSize) return;
-		for (const candidate of shuffle(
-			candidates.filter((entry) => !used.has(entry)),
-			rng
-		)) {
-			if (pool.length >= poolSize) break;
-			pool.push(candidate);
-			used.add(candidate);
-		}
-	};
-	fillFrom(prep.filler);
-	const selectedSet = new Set(selected);
-	fillFrom(selected.flatMap((i) => prep.eligible[i].entries));
-	fillFrom(prep.eligible.filter((_, i) => !selectedSet.has(i)).flatMap((group) => group.entries));
+	pool.push(...shuffle(prep.filler, rng).slice(0, poolSize - pool.length));
 
 	shuffle(pool, rng);
 	return pool.slice(0, poolSize).map((i) => cards[i]);
@@ -292,8 +358,8 @@ export function selectArchetypePool<T extends { card_id: number; apiData?: any }
 
 /**
  * Advisory status for the setup form's sparse-archetype warning: `saturated`
- * when the cube cannot fill the level's budget, `allFeatured` when the level
- * features every eligible archetype. `rows` are unexpanded cube rows with
+ * when the target includes every eligible copy, `allFeatured` when the initial
+ * featured count covers every eligible archetype. `rows` are unexpanded cube rows with
  * `quantity`; distinct cards use `id ?? card_id`.
  */
 export function archetypeCollationStatus(
@@ -326,9 +392,9 @@ export function archetypeCollationStatus(
 	return {
 		eligibleCopies: prep.tagged,
 		eligibleArchetypes: prep.eligible.length,
-		budget: budgetFor(prep, poolSize, preset),
+		budget: budgetFor(prep, poolSize),
 		K,
-		saturated: Math.floor(preset.f * poolSize) >= prep.tagged,
+		saturated: budgetFor(prep, poolSize) >= prep.tagged,
 		allFeatured: K >= prep.eligible.length
 	};
 }

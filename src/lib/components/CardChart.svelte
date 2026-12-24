@@ -493,6 +493,7 @@
 				const backgroundColor = dataset.backgroundColor;
 				labels.push({
 					text: String(chart.data.labels?.[offset + index] ?? ''),
+					fontColor: themeStore.baseContentColor,
 					fillStyle: Array.isArray(backgroundColor) ? backgroundColor[index] : backgroundColor,
 					strokeStyle: themeStore.baseContentColor,
 					lineWidth: 1,
@@ -543,6 +544,7 @@
 
 		if (!canvas || !data) return;
 
+		const options = buildOptions();
 		const context = canvas.getContext('2d');
 		if (!context) return;
 
@@ -562,7 +564,7 @@
 			chart = new chartJs.Chart(context, {
 				type: 'doughnut',
 				data,
-				options: buildOptions() as any
+				options: options as any
 			});
 			chartInstance = chart;
 		});
