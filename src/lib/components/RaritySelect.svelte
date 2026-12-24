@@ -13,21 +13,35 @@
 		name: string;
 		/** Chosen rarity, or null for "None". */
 		onchange: (rarity: string | null) => void;
+		/** Visible label above the control. */
+		label?: string;
 		'data-testid'?: string;
 	}
 
-	let { value = null, name, onchange, 'data-testid': testId }: Props = $props();
+	let {
+		value = null,
+		name,
+		onchange,
+		label = 'Custom Rarity',
+		'data-testid': testId
+	}: Props = $props();
+
+	const id = $props.id();
 </script>
 
-<Select
-	value={value ?? ''}
-	size="sm"
-	aria-label={`Rarity for ${name}`}
-	onchange={(event) => onchange(event.currentTarget.value || null)}
-	data-testid={testId}
->
-	<option value="">None</option>
-	{#each RARITIES as rarity (rarity)}
-		<option value={rarity}>{rarity}</option>
-	{/each}
-</Select>
+<div class="gap-gutter-xs flex flex-col">
+	<label for={id} class="font-body text-label-sm text-on-surface-variant">{label}</label>
+	<Select
+		{id}
+		value={value ?? ''}
+		size="sm"
+		aria-label={`${label} for ${name}`}
+		onchange={(event) => onchange(event.currentTarget.value || null)}
+		data-testid={testId}
+	>
+		<option value="">None</option>
+		{#each RARITIES as rarity (rarity)}
+			<option value={rarity}>{rarity}</option>
+		{/each}
+	</Select>
+</div>
