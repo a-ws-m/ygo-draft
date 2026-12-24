@@ -3,7 +3,6 @@
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import CardList from './CardList.svelte';
 	import WinstonPileSelector from './WinstonPileSelector.svelte';
-	import Alert from '#lib/ui/Alert.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import {
@@ -11,6 +10,11 @@
 		handleDeclineCurrentPile,
 		canPlayerDeclineCurrentOption
 	} from '#lib/utils/draftManager.svelte.ts';
+	import {
+		clearDraftStatus,
+		setDraftStatus,
+		type DraftStatusMessage
+	} from '#lib/stores/draftStatus.svelte.ts';
 
 	// Determine if current user is the active player
 	const isActivePlayer = $derived(
@@ -21,13 +25,26 @@
 	// Determine if player can decline the current pile
 	const canDecline = $derived(canPlayerDeclineCurrentOption());
 
-	// Announce the pile change once and keep focus on the pile when the option
+	// Header status: whose turn it is / which pile is on offer.
+	const activePile = $derived(draftStore.store.piles[draftStore.store.currentPileIndex] ?? null);
+	const viewStatus: DraftStatusMessage | null = $derived.by(() => {
+		if (!isActivePlayer) return { text: 'Waiting for the current player…', tone: 'info' };
+		if (activePile && activePile.length > 0) {
+			const count = activePile.length;
+			return {
+				text: `Pile ${draftStore.store.currentPileIndex + 1}: ${count} ${count === 1 ? 'card' : 'cards'}.`,
+				tone: 'neutral'
+			};
+		}
+		return null;
+	});
+	const statusOwner = Symbol('winston-status');
+
+	// Keep focus on the pile when the option the user was operating was replaced.
 	// the user was operating was replaced.
 	let pileRegion = $state<HTMLElement | null>(null);
 	let pileHeading = $state<HTMLElement | null>(null);
-	let pileAnnouncement = $state('');
 
-	const activePile = $derived(draftStore.store.piles[draftStore.store.currentPileIndex] ?? null);
 	const pileKey = $derived(
 		[
 			draftStore.store.currentPileIndex,
@@ -52,11 +69,6 @@
 		if (key === lastPileKey) return;
 		lastPileKey = key;
 
-		if (isActivePlayer && activePile && activePile.length > 0) {
-			pileAnnouncement = `Pile ${draftStore.store.currentPileIndex + 1}: ${activePile.length} cards.`;
-		} else if (!isActivePlayer) {
-			pileAnnouncement = 'Waiting for the other player.';
-		}
 		if (hadFocus || hadPile) {
 			tick().then(() => {
 				const lost = !document.activeElement || document.activeElement === document.body;
@@ -66,13 +78,16 @@
 			});
 		}
 	});
-</script>
 
-<p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{pileAnnouncement}</p>
+	$effect(() => {
+		setDraftStatus(statusOwner, viewStatus);
+		return () => clearDraftStatus(statusOwner);
+	});
+</script>
 
 <div class="gap-gutter-lg p-gutter-lg flex flex-col lg:flex-row">
 	<div class="border-outline-variant lg:pr-gutter-lg flex-1 overflow-y-auto lg:border-r">
-		<div tabindex="-1" bind:this={pileRegion}>
+		<div tabindex="-1" bind:this={pileRegion} data-testid="winston-pile-region">
 			{#if isActivePlayer}
 				<WinstonPileSelector />
 
@@ -111,8 +126,6 @@
 				{:else}
 					<p class="font-body text-body-md text-on-surface-variant">Loading pile data…</p>
 				{/if}
-			{:else}
-				<Alert variant="info" icon="clock">Waiting for the current player…</Alert>
 			{/if}
 		</div>
 	</div>

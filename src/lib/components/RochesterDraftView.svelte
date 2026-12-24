@@ -2,12 +2,16 @@
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import CardList from './CardList.svelte';
 	import RulesModal from './RulesModal.svelte';
-	import Alert from '#lib/ui/Alert.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
 	import { tick } from 'svelte';
 	import { handleCardSelection } from '#lib/utils/draftManager.svelte.ts';
+	import {
+		clearDraftStatus,
+		setDraftStatus,
+		type DraftStatusMessage
+	} from '#lib/stores/draftStatus.svelte.ts';
 
 	// Rules modal state
 	let showRulesModal = $state(false);
@@ -29,11 +33,44 @@
 		draftStore.store.currentRound % 2 === 0 ? 'Clockwise' : 'Counter-clockwise'
 	);
 
+	const isSkipping = $derived(draftStore.store.skippingPlayers.includes(playerIndex));
+	const remainingPlayers = $derived(
+		Math.max(0, draftStore.store.participants.length - draftStore.store.selectedPlayers.length)
+	);
+
+	// The header owns the live region; this view only says what the viewer is
+	// waiting on. Pack/pile announcements ride the same message.
+	const viewStatus: DraftStatusMessage = $derived.by(() => {
+		if (isSkipping)
+			return {
+				text: 'You took a bundle — you sit out this rotation. Waiting for the next pack…',
+				tone: 'warning'
+			};
+		if (draftStore.store.hasSelected) {
+			return {
+				text:
+					remainingPlayers > 0
+						? `Selection made. Waiting for ${remainingPlayers} ${remainingPlayers === 1 ? 'other player' : 'other players'}…`
+						: 'Selection made. Waiting for the next pack…',
+				tone: 'success'
+			};
+		}
+		if (currentPack && currentPack.length > 0) {
+			const count = currentPack.length;
+			return {
+				text: `Round ${roundDisplay}: new pack, ${count} ${count === 1 ? 'card' : 'cards'}.`,
+				tone: 'neutral'
+			};
+		}
+		return { text: 'Waiting for pack update…', tone: 'info' };
+	});
+
+	const statusOwner = Symbol('rochester-status');
+
 	// A pack swap replaces the grid under the user; say so once, and put focus
 	// back on the pack heading when the choice they were operating vanished.
 	let packRegion = $state<HTMLElement | null>(null);
 	let packHeading = $state<HTMLElement | null>(null);
-	let packAnnouncement = $state('');
 
 	const packKey = $derived(
 		[
@@ -75,15 +112,6 @@
 		lastLayoutKey = layoutKey;
 		lastPackKey = key;
 
-		if (packChanged) {
-			if (draftStore.store.skippingPlayers.includes(playerIndex)) {
-				packAnnouncement = 'You took a bundle. You sit out this rotation.';
-			} else if (currentPack && currentPack.length > 0) {
-				packAnnouncement = `Round ${roundDisplay}: new pack, ${currentPack.length} cards.`;
-			} else if (!draftStore.store.allFinished) {
-				packAnnouncement = 'Waiting for the next pack.';
-			}
-		}
 		if (hadFocus || (packChanged && hadPack)) {
 			tick().then(() => {
 				const lost = !document.activeElement || document.activeElement === document.body;
@@ -92,6 +120,11 @@
 				else if (lost) packRegion?.focus();
 			});
 		}
+	});
+
+	$effect(() => {
+		setDraftStatus(statusOwner, viewStatus);
+		return () => clearDraftStatus(statusOwner);
 	});
 
 	// Select a card from the current pack
@@ -106,8 +139,6 @@
 </script>
 
 <RulesModal bind:isOpen={showRulesModal} draftMethod="rochester" />
-
-<p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{packAnnouncement}</p>
 
 {#if draftStore.store.playerFinished || draftStore.store.allFinished}
 	<div class="gap-gutter-lg flex flex-col">
@@ -153,23 +184,17 @@
 					</div>
 					<div class="gap-gutter-sm flex flex-wrap items-center">
 						<Badge variant="outline">Pack rotation: {direction}</Badge>
-						<Badge variant="outline">
-							Waiting for {draftStore.store.numberOfPlayers -
-								draftStore.store.selectedPlayers.length} players
-						</Badge>
+						{#if remainingPlayers > 0}
+							<Badge variant="outline">
+								Waiting for {remainingPlayers}
+								{remainingPlayers === 1 ? 'player' : 'players'}
+							</Badge>
+						{/if}
 					</div>
 				</div>
 
-				<div tabindex="-1" bind:this={packRegion}>
-					{#if draftStore.store.skippingPlayers.includes(playerIndex)}
-						<Alert variant="warning">
-							You took a bundle — you sit out this rotation. Waiting for the next pack…
-						</Alert>
-					{:else if draftStore.store.hasSelected}
-						<Alert variant="success">
-							You've made your selection for this round. Waiting for other players…
-						</Alert>
-					{:else if currentPack && currentPack.length > 0}
+				<div tabindex="-1" bind:this={packRegion} data-testid="rochester-pack-region">
+					{#if !isSkipping && !draftStore.store.hasSelected && currentPack && currentPack.length > 0}
 						<div class="gap-gutter-md flex flex-col">
 							<h3
 								class="font-display text-title-md text-on-surface"
@@ -187,8 +212,6 @@
 								preferredViewMode="tile"
 							/>
 						</div>
-					{:else if !draftStore.store.allFinished}
-						<Alert variant="info">Waiting for pack update…</Alert>
 					{/if}
 				</div>
 			</div>

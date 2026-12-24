@@ -19,6 +19,8 @@
 	import RulesModal from '#lib/components/RulesModal.svelte';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
+	import { draftStatus } from '#lib/stores/draftStatus.svelte.ts';
+	import type { DraftStatusTone } from '#lib/stores/draftStatusCore.ts';
 	import { store as authStore } from '#lib/stores/authStore.svelte.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import Alert from '#lib/ui/Alert.svelte';
@@ -95,12 +97,22 @@
 			(draftStore.store.draftMethod === 'rochester' && draftStore.store.playerFinished)
 	);
 	const draftStatusText = $derived(
-		isDraftFinished
-			? visibleResultDecks.length > 1
-				? 'Draft finished — pick a deck from the sidebar.'
-				: 'Draft finished.'
-			: ''
+		visibleResultDecks.length > 1
+			? 'Draft finished — pick a deck from the sidebar.'
+			: 'Draft finished.'
 	);
+	const STATUS_TONE: Record<DraftStatusTone, string> = {
+		neutral: 'text-on-surface-variant',
+		info: 'text-on-surface-variant',
+		success: 'text-[var(--tertiary)]',
+		warning: 'text-[var(--warning)]'
+	};
+	// Priority: connection > finished > whatever the mounted draft view reports.
+	const headerStatus = $derived.by(() => {
+		if (socketDown) return { text: 'Reconnecting…', tone: 'warning' as const };
+		if (isDraftFinished) return { text: draftStatusText, tone: 'success' as const };
+		return draftStatus.current;
+	});
 
 	// A signed-in non-participant watching an active draft read-only.
 	const isSpectator = $derived(
@@ -596,23 +608,23 @@
 				{#if draftStore.store.participants.length > 0}
 					<DraftPresenceStrip />
 				{/if}
-				{#if socketDown || draftStatusText}
-					<span
-						class="font-body text-label-sm text-on-surface-variant"
-						role="status"
-						aria-live="polite"
-						aria-atomic="true"
-						data-testid="draft-status"
-					>
+				<span
+					class="font-body text-label-sm {headerStatus
+						? STATUS_TONE[headerStatus.tone]
+						: 'text-on-surface-variant'}"
+					role="status"
+					aria-live="polite"
+					aria-atomic="true"
+					data-testid="draft-status"
+				>
+					{#if headerStatus}
 						{#if socketDown}
-							<span class="font-semibold text-[var(--warning)]" data-testid="reconnecting">
-								Reconnecting…
-							</span>
+							<span class="font-semibold" data-testid="reconnecting">{headerStatus.text}</span>
 						{:else}
-							{draftStatusText}
+							{headerStatus.text}
 						{/if}
-					</span>
-				{/if}
+					{/if}
+				</span>
 			</div>
 			<div class="gap-gutter-sm flex flex-wrap items-center">
 				{#if isSpectator}

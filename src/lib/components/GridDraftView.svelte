@@ -5,7 +5,6 @@
 	import { bundleSize } from '#lib/components/BundlePreview.svelte';
 	import CardList from '#lib/components/CardList.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import Alert from '#lib/ui/Alert.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
@@ -14,6 +13,11 @@
 	import type { DraftCard } from '#lib/types.ts';
 	import tippy from 'tippy.js';
 	import { ensureTippyCss } from '#lib/ui/tippy-css.ts';
+	import {
+		clearDraftStatus,
+		setDraftStatus,
+		type DraftStatusMessage
+	} from '#lib/stores/draftStatus.svelte.ts';
 
 	ensureTippyCss();
 
@@ -25,6 +29,18 @@
 	// Grid-specific derived values
 	let gridSize = $derived(draftStore.store.numberOfPiles); // Grid size is stored in numberOfPiles
 	let grid = $derived(draftStore.store.grid || []); // 2D array of cards
+
+	// The board itself shows the turn badge; the header only carries the wait.
+	const viewStatus: DraftStatusMessage | null = $derived.by(() => {
+		if (isMyTurn || grid.length === 0) return null;
+		return { text: 'Waiting for the other player to make their selection…', tone: 'info' };
+	});
+	const statusOwner = Symbol('grid-status');
+
+	$effect(() => {
+		setDraftStatus(statusOwner, viewStatus);
+		return () => clearDraftStatus(statusOwner);
+	});
 
 	// UI state for showing cards and hover effects
 	let selectedRow = $state(-1);
@@ -262,12 +278,6 @@
 						</div>
 					</div>
 				</div>
-
-				{#if !isMyTurn}
-					<Alert variant="info" icon="info">
-						Waiting for other player to make their selection…
-					</Alert>
-				{/if}
 			{:else}
 				<div class="flex h-64 items-center justify-center">
 					<Loading size="lg" label="Loading grid…" />

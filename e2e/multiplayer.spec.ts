@@ -128,6 +128,7 @@ async function playToCompletion(s: Session, method: Method) {
 	await finishDraft(s, method);
 	// Results screen: one deck at a time, switched from the sidebar.
 	await expect(s.A.getByTestId('results')).toBeVisible();
+	await expect(s.A.getByTestId('draft-status')).toContainText('Draft finished');
 	await expect(s.A.getByTestId('result-deck-0')).toBeVisible();
 	await expect(s.A.locator('[data-testid^="result-deck-"]')).toHaveCount(1);
 	await expect(s.A.getByTestId('result-sidebar')).toBeVisible();
