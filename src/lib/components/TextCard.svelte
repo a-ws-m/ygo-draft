@@ -72,8 +72,15 @@
 	]}
 	data-expanded={showDescription ? 'true' : undefined}
 >
-	<label class="relative col-start-1 row-start-1 block cursor-pointer">
-		<input type="checkbox" checked={showDescription} class="sr-only" />
+	<label
+		class="rounded-card relative col-start-1 row-start-1 block cursor-pointer has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-[var(--primary)] has-[input:focus-visible]:ring-inset"
+	>
+		<input
+			type="checkbox"
+			checked={showDescription}
+			class="sr-only"
+			aria-label={`Toggle details for ${card.name}`}
+		/>
 		<div class="gap-gutter-sm px-gutter-md py-gutter-sm flex items-center justify-between">
 			<div class="gap-gutter-sm flex items-center">
 				<p class="font-body text-body-md text-on-surface font-medium">{card.name}</p>
