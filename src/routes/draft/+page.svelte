@@ -712,43 +712,30 @@
 					{#if activeResultDeck}
 						{@const index = activeResultDeck.index}
 						{@const playerId = activeResultDeck.playerId}
-						<Card class="w-full min-w-0 flex-1" data-testid="result-deck-{index}">
-							<div class="gap-gutter-md flex flex-col">
-								<div class="flex items-center justify-between">
-									<span
-										class="gap-gutter-sm font-display text-title-lg text-on-surface flex items-center"
-									>
-										{draftStore.playerName(playerId)}
-										{#if playerId === draftStore.store.userId}
-											<Badge variant="primary" size="sm">You</Badge>
-										{/if}
-										{#if playerId === creatorId}
-											<Badge variant="neutral" size="sm">Host</Badge>
-										{/if}
-									</span>
-									<Badge variant="neutral">
-										{draftStore.store.draftedDecks[index]?.length ?? 0} cards
-									</Badge>
-								</div>
-								{#if playerId === draftStore.store.userId && myIndex !== -1}
-									<DeckPileBoard
-										bind:activePile
-										deck={draftStore.store.draftedDecks[index] ?? []}
-										storageKey={`draft-piles:${draftStore.store.draftId}:${draftStore.store.userId}`}
-										onCounts={(counts) => (pileCounts = counts)}
-									/>
-								{:else}
-									<CardList
-										cube={draftStore.store.draftedDecks[index] ?? []}
-										showYdkDownload={false}
-										showChart={true}
-									/>
-									<!-- The export panel owns the .ydk download, next to the deck code
-									     copy. Rendered only for decks the viewer may see (outer guard). -->
-									<DeckExportPanel deck={draftStore.store.draftedDecks[index] ?? []} />
-								{/if}
-							</div>
-						</Card>
+						<!-- No outer card/header: the sidebar already names the deck and counts
+						     its cards, and the pile/export panels bring their own surfaces. -->
+						<div
+							class="gap-gutter-md flex min-w-0 flex-1 flex-col"
+							data-testid="result-deck-{index}"
+						>
+							{#if playerId === draftStore.store.userId && myIndex !== -1}
+								<DeckPileBoard
+									bind:activePile
+									deck={draftStore.store.draftedDecks[index] ?? []}
+									storageKey={`draft-piles:${draftStore.store.draftId}:${draftStore.store.userId}`}
+									onCounts={(counts) => (pileCounts = counts)}
+								/>
+							{:else}
+								<CardList
+									cube={draftStore.store.draftedDecks[index] ?? []}
+									showYdkDownload={false}
+									showChart={true}
+								/>
+								<!-- The export panel owns the .ydk download, next to the deck code
+								     copy. Rendered only for decks the viewer may see (outer guard). -->
+								<DeckExportPanel deck={draftStore.store.draftedDecks[index] ?? []} />
+							{/if}
+						</div>
 					{/if}
 				</div>
 			</div>
