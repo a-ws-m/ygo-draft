@@ -6,6 +6,7 @@
 	import Badge from '#lib/ui/Badge.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import IconButton from '#lib/ui/IconButton.svelte';
+	import { tick } from 'svelte';
 	import { handleCardSelection } from '#lib/utils/draftManager.svelte.ts';
 
 	// Rules modal state
@@ -28,6 +29,42 @@
 		draftStore.store.currentRound % 2 === 0 ? 'Clockwise' : 'Counter-clockwise'
 	);
 
+	// A pack swap replaces the grid under the user; say so once, and put focus
+	// back on the pack heading when the choice they were operating vanished.
+	let packRegion = $state<HTMLElement | null>(null);
+	let packHeading = $state<HTMLElement | null>(null);
+	let packAnnouncement = $state('');
+
+	const packKey = $derived(
+		[
+			draftStore.store.currentRound,
+			draftStore.store.currentPackIndex[playerIndex] ?? -1,
+			draftStore.store.skippingPlayers.includes(playerIndex) ? 'skip' : 'play',
+			currentPack?.length ?? 0
+		].join(':')
+	);
+
+	let lastPackKey: string | null = null;
+	$effect.pre(() => {
+		const key = packKey;
+		if (lastPackKey === null) {
+			lastPackKey = key;
+			return;
+		}
+		if (key === lastPackKey) return;
+		lastPackKey = key;
+
+		const hadFocus = !!packRegion && packRegion.contains(document.activeElement);
+		if (draftStore.store.skippingPlayers.includes(playerIndex)) {
+			packAnnouncement = 'You took a bundle. You sit out this rotation.';
+		} else if (currentPack && currentPack.length > 0) {
+			packAnnouncement = `Round ${roundDisplay}: new pack, ${currentPack.length} cards.`;
+		} else if (!draftStore.store.allFinished) {
+			packAnnouncement = 'Waiting for the next pack.';
+		}
+		if (hadFocus) tick().then(() => packHeading?.focus());
+	});
+
 	// Select a card from the current pack
 	async function selectCard(cardIndex: number) {
 		if (draftStore.store.hasSelected) return;
@@ -40,6 +77,8 @@
 </script>
 
 <RulesModal bind:isOpen={showRulesModal} draftMethod="rochester" />
+
+<p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{packAnnouncement}</p>
 
 {#if draftStore.store.playerFinished || draftStore.store.allFinished}
 	<div class="gap-gutter-lg flex flex-col">
@@ -101,8 +140,12 @@
 						You've made your selection for this round. Waiting for other players…
 					</Alert>
 				{:else if currentPack && currentPack.length > 0}
-					<div class="gap-gutter-md flex flex-col">
-						<h3 class="font-display text-title-md text-on-surface">
+					<div class="gap-gutter-md flex flex-col" bind:this={packRegion}>
+						<h3
+							class="font-display text-title-md text-on-surface"
+							tabindex="-1"
+							bind:this={packHeading}
+						>
 							Your Pack ({currentPack.length} cards)
 						</h3>
 						<CardList

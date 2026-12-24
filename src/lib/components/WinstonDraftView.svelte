@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import CardList from './CardList.svelte';
 	import WinstonPileSelector from './WinstonPileSelector.svelte';
@@ -19,7 +20,41 @@
 
 	// Determine if player can decline the current pile
 	const canDecline = $derived(canPlayerDeclineCurrentOption());
+
+	// Announce the pile change once and keep focus on the pile when the option
+	// the user was operating was replaced.
+	let pileRegion = $state<HTMLElement | null>(null);
+	let pileHeading = $state<HTMLElement | null>(null);
+	let pileAnnouncement = $state('');
+
+	const activePile = $derived(draftStore.store.piles[draftStore.store.currentPileIndex] ?? null);
+	const pileKey = $derived(
+		[
+			draftStore.store.currentPileIndex,
+			activePile?.length ?? -1,
+			isActivePlayer ? 'active' : 'waiting'
+		].join(':')
+	);
+
+	let lastPileKey: string | null = null;
+	$effect.pre(() => {
+		const key = pileKey;
+		if (lastPileKey === null) {
+			lastPileKey = key;
+			return;
+		}
+		if (key === lastPileKey) return;
+		lastPileKey = key;
+
+		const hadFocus = !!pileRegion && pileRegion.contains(document.activeElement);
+		if (isActivePlayer && activePile && activePile.length > 0) {
+			pileAnnouncement = `Pile ${draftStore.store.currentPileIndex + 1}: ${activePile.length} cards.`;
+		}
+		if (hadFocus) tick().then(() => pileHeading?.focus());
+	});
 </script>
+
+<p class="sr-only" role="status" aria-live="polite" aria-atomic="true">{pileAnnouncement}</p>
 
 <div class="gap-gutter-lg p-gutter-lg flex flex-col lg:flex-row">
 	<div class="border-outline-variant lg:pr-gutter-lg flex-1 overflow-y-auto lg:border-r">
@@ -27,12 +62,17 @@
 			<WinstonPileSelector />
 
 			{#if draftStore.store.piles.length > draftStore.store.currentPileIndex}
-				<CardList
-					cube={draftStore.store.piles[draftStore.store.currentPileIndex]}
-					border={false}
-					showDescription={true}
-					preferredViewMode="tile"
-				/>
+				<div bind:this={pileRegion}>
+					<h2 class="sr-only" tabindex="-1" bind:this={pileHeading}>
+						Pile {draftStore.store.currentPileIndex + 1}
+					</h2>
+					<CardList
+						cube={draftStore.store.piles[draftStore.store.currentPileIndex]}
+						border={false}
+						showDescription={true}
+						preferredViewMode="tile"
+					/>
+				</div>
 				<div class="mt-gutter-md flex justify-between">
 					<Button
 						variant="success"
