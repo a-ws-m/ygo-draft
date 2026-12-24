@@ -318,25 +318,38 @@
 		showConfirmModal = false;
 	}
 
-	// F4-B: pointer-tracked 3D tilt for the grid tiles. Writes --rx/--ry on the
-	// tile wrapper (image *and* caption) so the two can never drift apart mid-scroll;
-	// the transform itself lives in CSS, only while hovered, and is motion-safe, so
-	// reduced-motion users get a flat card. Touch is skipped.
+	// F4-B: pointer-tracked 3D tilt. It is written straight onto the image box as
+	// an inline transform, so the caption never tilts and no tile carries a
+	// transform (or a composited 3D layer) unless the pointer is actually moving
+	// over it — scrolling can no longer separate the image from its text. Touch is
+	// skipped; reduced-motion users get a flat card because the CSS transition and
+	// perspective live behind `motion-safe`.
+	let tiltedBox: HTMLElement | null = null;
+
 	function trackTileTilt(e: PointerEvent) {
 		if (e.pointerType === 'touch') return;
 		const button = e.currentTarget as HTMLElement;
-		const el = button.parentElement;
-		if (!el) return;
+		const box = button.firstElementChild as HTMLElement | null;
+		if (!box) return;
 		const r = button.getBoundingClientRect();
-		el.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 12}deg`);
-		el.style.setProperty('--rx', `${-((e.clientY - r.top) / r.height - 0.5) * 12}deg`);
+		const ry = ((e.clientX - r.left) / r.width - 0.5) * 12;
+		const rx = -((e.clientY - r.top) / r.height - 0.5) * 12;
+		box.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+		tiltedBox = box;
 	}
 
 	function resetTileTilt(e: PointerEvent) {
-		const el = (e.currentTarget as HTMLElement).parentElement;
-		if (!el) return;
-		el.style.removeProperty('--rx');
-		el.style.removeProperty('--ry');
+		const box = (e.currentTarget as HTMLElement).firstElementChild as HTMLElement | null;
+		if (box) box.style.transform = '';
+		if (tiltedBox === box) tiltedBox = null;
+	}
+
+	// A wheel/trackpad scroll under a stationary pointer never fires pointermove,
+	// so a stale tilt would otherwise ride along with the tile. Flat while moving.
+	function clearTileTilt() {
+		if (!tiltedBox) return;
+		tiltedBox.style.transform = '';
+		tiltedBox = null;
 	}
 
 	// Confirm multiple selections
@@ -600,6 +613,7 @@
 		<!-- Card Previews -->
 		<div
 			class={`flex-1 ${viewMode === 'carousel' ? 'overflow-y-visible' : 'overflow-y-auto'} ${border ? 'rounded-card border-outline-variant border' : ''}`}
+			onscroll={clearTileTilt}
 		>
 			{#if filteredIndices.length === 0}
 				<div
@@ -639,22 +653,22 @@
 				{/await}
 			{:else if viewMode === 'tile'}
 				<div
-					class="grid auto-cols-max grid-cols-1 justify-items-center gap-4 p-2 [perspective:1000px] sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+					class="grid auto-cols-max grid-cols-1 justify-items-center gap-4 p-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
 					style="grid-template-columns: repeat(auto-fill, minmax(min(calc(100% / 3 - 16px), 271px), 1fr));"
 					{@attach cardTooltips}
 				>
 					{#each visibleIndices as index, i (index)}
 						{@const card = cube[index]}
 						{@const eager = i < eagerCount}
-						<!-- The lift/tilt lives on the wrapper so the image and its caption
-						     share one layer; transforming only the image made the two appear
-						     to scroll at different rates while passing under the cursor. -->
+						<!-- The card lifts as a whole (caption included) so nothing drifts
+						     during scroll; the 3D tilt is applied to the image box only,
+						     and only while the pointer moves over it. -->
 						<div
-							class="motion-safe:ease-surface-enter flex w-full max-w-[271px] flex-col items-center motion-safe:transition-transform motion-safe:duration-100 motion-safe:hover:[transform:translateY(-4px)_rotateX(var(--rx,0deg))_rotateY(var(--ry,0deg))] motion-safe:has-[:focus-visible]:[transform:translateY(-4px)]"
+							class="motion-safe:ease-surface-enter flex w-full max-w-[271px] flex-col items-center motion-safe:transition-transform motion-safe:duration-100 motion-safe:hover:[transform:translateY(-4px)] motion-safe:has-[:focus-visible]:[transform:translateY(-4px)]"
 						>
 							<button
 								class={[
-									'rounded-card shadow-ink-sm bg-surface-lowest ease-surface-enter hover:shadow-ink-lg relative w-full overflow-hidden border-2 transition-[box-shadow] duration-100',
+									'rounded-card shadow-ink-sm bg-surface-lowest ease-surface-enter hover:shadow-ink-lg relative w-full overflow-hidden border-2 transition-[box-shadow] duration-100 motion-safe:[perspective:1000px]',
 									isCardSelected(card)
 										? 'bg-surface-variant border-[var(--primary)]'
 										: 'border-ink',
@@ -674,7 +688,9 @@
 								onpointerleave={resetTileTilt}
 							>
 								<!-- Card Image -->
-								<div class="relative aspect-[813/1185] w-full max-w-[271px]">
+								<div
+									class="relative aspect-[813/1185] w-full max-w-[271px] motion-safe:transition-transform motion-safe:duration-100"
+								>
 									<!-- The tile caps at 271px incl. its 2px borders, so the image box is
 									     267px; at 268 the browser picks the 268w candidate instead of 813w.
 									     Below 960px the grid is 3 columns inside page/card padding. -->
