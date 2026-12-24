@@ -54,6 +54,8 @@
 
 		if (isActivePlayer && activePile && activePile.length > 0) {
 			pileAnnouncement = `Pile ${draftStore.store.currentPileIndex + 1}: ${activePile.length} cards.`;
+		} else if (!isActivePlayer) {
+			pileAnnouncement = 'Waiting for the other player.';
 		}
 		if (hadFocus || hadPile) {
 			tick().then(() => {
@@ -70,10 +72,10 @@
 
 <div class="gap-gutter-lg p-gutter-lg flex flex-col lg:flex-row">
 	<div class="border-outline-variant lg:pr-gutter-lg flex-1 overflow-y-auto lg:border-r">
-		{#if isActivePlayer}
-			<WinstonPileSelector />
+		<div tabindex="-1" bind:this={pileRegion}>
+			{#if isActivePlayer}
+				<WinstonPileSelector />
 
-			<div tabindex="-1" bind:this={pileRegion}>
 				{#if draftStore.store.piles.length > draftStore.store.currentPileIndex}
 					<div>
 						<h2 class="sr-only" tabindex="-1" bind:this={pileHeading}>
@@ -109,10 +111,10 @@
 				{:else}
 					<p class="font-body text-body-md text-on-surface-variant">Loading pile data…</p>
 				{/if}
-			</div>
-		{:else}
-			<Alert variant="info" icon="clock">Waiting for the current player…</Alert>
-		{/if}
+			{:else}
+				<Alert variant="info" icon="clock">Waiting for the current player…</Alert>
+			{/if}
+		</div>
 	</div>
 
 	<div class="mt-gutter-lg lg:pl-gutter-lg w-full lg:mt-0 lg:w-1/4">
