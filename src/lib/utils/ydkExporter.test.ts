@@ -5,6 +5,18 @@ import { convertToYdk, toYdke } from './ydkExporter.ts';
 const main = (id: number, quantity = 1) => ({ id, quantity, apiData: { type: 'Effect Monster' } });
 /** An Extra Deck card (`type` routes it to the extra section). */
 const extra = (id: number, quantity = 1) => ({ id, quantity, apiData: { type: 'Fusion Monster' } });
+/** A Pendulum monster: Main Deck unless its type is also Fusion/Synchro/Xyz/Link. */
+const pendulumMain = (id: number, quantity = 1) => ({
+	id,
+	quantity,
+	apiData: { type: 'Pendulum Effect Monster' }
+});
+/** A Pendulum-Fusion: still an Extra Deck card. */
+const pendulumExtra = (id: number, quantity = 1) => ({
+	id,
+	quantity,
+	apiData: { type: 'Pendulum Effect Fusion Monster' }
+});
 
 describe('toYdke', () => {
 	it('base64-encodes a passcode as uint32 little-endian', () => {
@@ -15,6 +27,10 @@ describe('toYdke', () => {
 	it('repeats by quantity and splits main/extra with `!`, side empty', () => {
 		// main 1,1 → "AQAAAAEAAAA="; extra 10 → "CgAAAA=="; no side → trailing "!"
 		expect(toYdke([main(1, 2), extra(10)])).toBe('ydke://AQAAAAEAAAA=!CgAAAA==!!');
+	});
+
+	it('keeps Pendulum monsters in main, but Pendulum-Fusions in extra', () => {
+		expect(toYdke([pendulumMain(1, 2), pendulumExtra(10)])).toBe('ydke://AQAAAAEAAAA=!CgAAAA==!!');
 	});
 
 	it('renders every empty section as an empty string', () => {
@@ -31,6 +47,12 @@ describe('convertToYdk', () => {
 	it('still repeats by quantity and splits main/extra', () => {
 		expect(convertToYdk([main(1, 2), extra(10)])).toBe(
 			'#created by YGO Draft\n#main\n1\n1\n#extra\n10\n'
+		);
+	});
+
+	it('keeps Pendulum monsters in #main and Pendulum-Fusions in #extra', () => {
+		expect(convertToYdk([pendulumMain(1), pendulumExtra(10)])).toBe(
+			'#created by YGO Draft\n#main\n1\n#extra\n10\n'
 		);
 	});
 

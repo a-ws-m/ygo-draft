@@ -81,13 +81,13 @@ function isExtraDeckCard(card: any): boolean {
 	// Get the card type from the apiData
 	const cardType = card.apiData.type.toLowerCase();
 
-	// These types go in the Extra Deck
+	// These types go in the Extra Deck. Pendulum monsters are Main Deck cards
+	// unless they are also Fusion/Synchro/Xyz/Link, which match above.
 	return (
 		cardType.includes('fusion') ||
 		cardType.includes('synchro') ||
 		cardType.includes('xyz') ||
-		cardType.includes('link') ||
-		cardType.includes('pendulum')
+		cardType.includes('link')
 	);
 }
 
