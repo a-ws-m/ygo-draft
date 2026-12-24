@@ -141,7 +141,7 @@
 	};
 	let archetypeStatus = $derived(
 		useArchetypeCollation && isCubeValid
-			? archetypeCollationStatus(cube, poolSize, archetypeLevel)
+			? archetypeCollationStatus(poolCards, poolSize, archetypeLevel)
 			: null
 	);
 
