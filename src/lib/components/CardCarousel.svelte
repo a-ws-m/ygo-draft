@@ -32,7 +32,10 @@
 		// Opt-in: a refresh that keeps the same card ids (e.g. a quantity edit)
 		// stays on the current slide instead of snapping back to the first. Off
 		// by default, so the identity-based reset stays the norm.
-		preserveActiveOnContentChange = false
+		preserveActiveOnContentChange = false,
+		// The caller may already render the attached list next to the swiper (the
+		// editor's action panel); hide the copy inside the detail pane then.
+		showBundle = true
 	}: {
 		filteredCube: any[];
 		clickable?: boolean;
@@ -40,6 +43,7 @@
 		selectedCardIndices?: number[];
 		onActiveCardChange?: (card: any | null) => void;
 		preserveActiveOnContentChange?: boolean;
+		showBundle?: boolean;
 	} = $props();
 
 	// Reactive state
@@ -264,7 +268,8 @@
 			<div class="mt-gutter-sm w-full overflow-visible">
 				{#if filteredCube[activeCardIndex]}
 					<div class="mx-auto w-full max-w-[800px]">
-						<CardDetails card={filteredCube[activeCardIndex]} useMaxWidth={false}></CardDetails>
+						<CardDetails card={filteredCube[activeCardIndex]} useMaxWidth={false} {showBundle}
+						></CardDetails>
 					</div>
 				{/if}
 			</div>

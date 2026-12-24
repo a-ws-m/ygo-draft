@@ -624,6 +624,7 @@
 						{selectedCardIndices}
 						onActiveCardChange={cardActions ? onCarouselActiveChange : undefined}
 						preserveActiveOnContentChange={!!cardActions}
+						showBundle={!cardActions}
 					/>
 					<!-- Swiper renders each slide as an HTML string, so the controls ride
 					     in a panel for the ACTIVE slide instead of inside it. -->
