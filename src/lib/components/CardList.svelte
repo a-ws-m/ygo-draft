@@ -319,19 +319,22 @@
 	}
 
 	// F4-B: pointer-tracked 3D tilt for the grid tiles. Writes --rx/--ry on the
-	// hovered tile only (no shared state); the transform itself lives in CSS and
-	// is motion-safe, so reduced-motion users get a flat card. Touch is skipped
-	// (coarse pointer → static hover lift only).
+	// tile wrapper (image *and* caption) so the two can never drift apart mid-scroll;
+	// the transform itself lives in CSS, only while hovered, and is motion-safe, so
+	// reduced-motion users get a flat card. Touch is skipped.
 	function trackTileTilt(e: PointerEvent) {
 		if (e.pointerType === 'touch') return;
-		const el = e.currentTarget as HTMLElement;
-		const r = el.getBoundingClientRect();
+		const button = e.currentTarget as HTMLElement;
+		const el = button.parentElement;
+		if (!el) return;
+		const r = button.getBoundingClientRect();
 		el.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 12}deg`);
 		el.style.setProperty('--rx', `${-((e.clientY - r.top) / r.height - 0.5) * 12}deg`);
 	}
 
 	function resetTileTilt(e: PointerEvent) {
-		const el = e.currentTarget as HTMLElement;
+		const el = (e.currentTarget as HTMLElement).parentElement;
+		if (!el) return;
 		el.style.removeProperty('--rx');
 		el.style.removeProperty('--ry');
 	}
@@ -636,17 +639,22 @@
 				{/await}
 			{:else if viewMode === 'tile'}
 				<div
-					class="grid auto-cols-max grid-cols-1 justify-items-center gap-4 p-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
+					class="grid auto-cols-max grid-cols-1 justify-items-center gap-4 p-2 [perspective:1000px] sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"
 					style="grid-template-columns: repeat(auto-fill, minmax(min(calc(100% / 3 - 16px), 271px), 1fr));"
 					{@attach cardTooltips}
 				>
 					{#each visibleIndices as index, i (index)}
 						{@const card = cube[index]}
 						{@const eager = i < eagerCount}
-						<div class="flex w-full max-w-[271px] flex-col items-center [perspective:1000px]">
+						<!-- The lift/tilt lives on the wrapper so the image and its caption
+						     share one layer; transforming only the image made the two appear
+						     to scroll at different rates while passing under the cursor. -->
+						<div
+							class="motion-safe:ease-surface-enter flex w-full max-w-[271px] flex-col items-center motion-safe:transition-transform motion-safe:duration-100 motion-safe:hover:[transform:translateY(-4px)_rotateX(var(--rx,0deg))_rotateY(var(--ry,0deg))] motion-safe:has-[:focus-visible]:[transform:translateY(-4px)]"
+						>
 							<button
 								class={[
-									'rounded-card shadow-ink-sm bg-surface-lowest ease-surface-enter hover:shadow-ink-lg relative w-full overflow-hidden border-2 transition-[transform,box-shadow] duration-100 motion-safe:[transform:translateY(var(--ty,0px))_rotateX(var(--rx,0deg))_rotateY(var(--ry,0deg))] motion-safe:hover:[--ty:-4px] motion-safe:focus-visible:[--ty:-4px]',
+									'rounded-card shadow-ink-sm bg-surface-lowest ease-surface-enter hover:shadow-ink-lg relative w-full overflow-hidden border-2 transition-[box-shadow] duration-100',
 									isCardSelected(card)
 										? 'bg-surface-variant border-[var(--primary)]'
 										: 'border-ink',
