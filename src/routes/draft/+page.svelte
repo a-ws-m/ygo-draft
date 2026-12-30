@@ -153,7 +153,13 @@
 			k === 'draftedDeck' ||
 			k === 'playerFinished' ||
 			k === 'hasSelected' ||
+			// Presence/roster are display-only and depend on when a tab connected:
+			// a page opened after start never receives the waiting-room roster.
+			k === 'rosterUsers' ||
 			k === 'presenceUsers' ||
+			k === 'watchersCount' ||
+			k === 'draftReady' ||
+			k === 'participantNames' ||
 			k === 'participantUsers'
 				? undefined
 				: v

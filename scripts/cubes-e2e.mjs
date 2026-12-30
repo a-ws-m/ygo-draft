@@ -172,21 +172,32 @@ async function createDraft(creator, players, sourceCubeId, joiner) {
 	return body.id;
 }
 
+async function pickAt(id, index, cookie) {
+	return http(`/api/drafts/${id}/pick`, {
+		method: 'POST',
+		cookie,
+		body: pretty({ index })
+	});
+}
+
 async function pickSlice(id, cookie, from) {
 	for (let i = from; i < from + DECK; i++) {
-		const { res, body } = await http(`/api/drafts/${id}/pick`, {
-			method: 'POST',
-			cookie,
-			body: pretty({ index: i })
-		});
+		const { res, body } = await pickAt(id, i, cookie);
 		assert.equal(res.status, 200, `pick ${i} -> 200 (got ${res.status} ${pretty(body)})`);
 	}
+}
+
+async function assertDraftFinished(id, cookie) {
+	const { res, body } = await http(`/api/drafts/${id}`, { cookie });
+	assert.equal(res.status, 200, `read finished draft -> 200 (got ${res.status})`);
+	assert.equal(body.draft.status, 'finished', `draft ${id} persisted as finished`);
 }
 
 /** Drive a 2-player draft to completion: creator 0..7, partner 8..15. */
 async function finishDraft(id, creator, partner) {
 	await pickSlice(id, creator.cookie, 0);
 	await pickSlice(id, partner.cookie, DECK);
+	await assertDraftFinished(id, creator.cookie);
 }
 
 async function main() {
@@ -228,6 +239,10 @@ async function main() {
 		}
 		if (!ready) throw new Error('wrangler dev did not become ready');
 	} else {
+		if (process.env.LOCAL_D1 === '1') {
+			console.log(`Seeding local D1 for ${BASE} ...`);
+			seedLocalDb();
+		}
 		console.log(`Using existing server at ${BASE}`);
 	}
 
@@ -567,12 +582,11 @@ async function main() {
 	assert.equal(launchRows(launchCubeId, author2.id), 1, 'positive draft recorded one launch');
 	console.log('PASS  launch guard: 2 permanent participants -> one cube_launches row');
 
-	// Single account: a solo async draft. The API never flips a 1-player draft to
-	// active (only a full join or a DO start does), so force it active in local D1
-	// then drive the picks over HTTP; completion runs the same recordCubeLaunch path.
+	// Single account: a solo async draft. Creation flips a full (1-player) roster
+	// active, so the picks run over HTTP; completion runs the same recordCubeLaunch path.
 	const soloId = await createDraft(authorMain, 1, launchCubeId, null);
-	d1Exec(`update drafts set status = 'active' where id = '${soloId}'`);
 	await pickSlice(soloId, authorMain.cookie, 0);
+	await assertDraftFinished(soloId, authorMain.cookie);
 	assert.equal(launchRows(launchCubeId, authorMain.id), 0, 'solo draft records no launch');
 	assert.equal(launchRows(launchCubeId, author2.id), 1, 'solo draft left the count untouched');
 	console.log('PASS  launch guard: single-account finished draft -> no row');
@@ -605,6 +619,37 @@ async function main() {
 		'3/user/cube/day cap holds (4th not counted)'
 	);
 	console.log('PASS  launch guard: 3 counted launches per user per cube per day cap holds');
+
+	// Completion is the launch-once guard: race both final picks, then retry one.
+	const raceId = await createDraft(authorMain, 2, launchCubeId, author2);
+	for (let i = 0; i < DECK - 1; i++) {
+		const { res } = await pickAt(raceId, i, authorMain.cookie);
+		assert.equal(res.status, 200, `race creator pick ${i} -> 200 (got ${res.status})`);
+	}
+	for (let i = DECK; i < DECK + DECK - 1; i++) {
+		const { res } = await pickAt(raceId, i, author2.cookie);
+		assert.equal(res.status, 200, `race partner pick ${i} -> 200 (got ${res.status})`);
+	}
+	const finalPicks = await Promise.all([
+		pickAt(raceId, DECK - 1, authorMain.cookie),
+		pickAt(raceId, DECK + DECK - 1, author2.cookie)
+	]);
+	for (const pick of finalPicks)
+		assert.equal(pick.res.status, 200, `final pick -> 200 (got ${pick.res.status})`);
+	await assertDraftFinished(raceId, authorMain.cookie);
+	assert.equal(
+		launchRows(launchCubeId, authorMain.id),
+		1,
+		'race draft recorded exactly one launch'
+	);
+	const retry = await pickAt(raceId, DECK - 1, authorMain.cookie);
+	assert.equal(retry.res.status, 400, `post-finish pick -> 400 (got ${retry.res.status})`);
+	assert.equal(
+		launchRows(launchCubeId, authorMain.id),
+		1,
+		'post-finish retry left the launch count unchanged'
+	);
+	console.log('PASS  launch guard: concurrent final picks finish once and launch once');
 
 	// ── 8. Soft delete ──────────────────────────────────────────────────────
 	const del = await http(`/api/cubes/${cubeB.body.id}`, {

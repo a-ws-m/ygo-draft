@@ -143,15 +143,17 @@ The landing, `/guides`, `/guides/*`, `/draft` and `/async-draft` are prerendered
 ```bash
 pnpm check              # wrangler types + svelte-kit sync + svelte-check (expect 0 errors / 0 warnings)
 pnpm lint               # Prettier check (covers .md) + ESLint
+pnpm test               # Unit + one-build integration gate (async/realtime/Playwright/cubes)
 pnpm test:unit          # Vitest — draft-engine rules, card classification, profanity, avatar crop math
-pnpm test:e2e           # Playwright (builds with VITE_E2E=1, serves on port 4173)
+pnpm test:integration   # One build, one Worker on 4173, all functional suites
+pnpm test:e2e           # Playwright alone (builds with VITE_E2E=1, serves on port 4173)
 pnpm test:screens       # Playwright visual/screenshot harness (playwright.screens.config.ts, port 4173)
 pnpm test:realtime      # Node WebSocket e2e + engine rule checks (needs `pnpm build`; port 4175)
+pnpm test:async         # Async-draft HTTP flow: solo, bundles/free, join races (needs `pnpm build`; port 4175)
 pnpm test:cubes         # Node e2e for the public cube library (needs `pnpm build`; port 4177)
-node scripts/async-draft-e2e.mjs   # async-draft HTTP flow (needs `pnpm build`; port 4175)
 ```
 
-`pnpm test:e2e` runs `playwright test`; its config builds with `VITE_E2E=1` and starts `pnpm preview` on port 4173. The realtime and async-draft scripts spawn their own `wrangler dev` on port 4175 and the cube-library script on port 4177; each clears its own port at startup, so they never collide with the Playwright server.
+`pnpm test:e2e` runs `playwright test`; its config builds with `VITE_E2E=1` and starts `pnpm preview` on port 4173. The standalone realtime and async-draft scripts spawn their own `wrangler dev` on port 4175 and the cube-library script on port 4177; each clears its own port at startup, so they never collide with the Playwright server. `pnpm test:integration` builds once, starts one Worker on 4173, and runs all four suites against it (`LOCAL_D1=1`, `E2E_EXTERNAL_SERVER=1`).
 
 **Tests never scrape YGOProDeck.** Every regularly-run test seeds its own `cards` rows locally (see `seedLocalDb` in `scripts/draft-realtime-e2e.mjs`) and uses only those ids — `/api/cards` reaches upstream only for ids that are _not_ already in the table, so an unseeded id in a test is a bug. Image fetches (`CARD_IMAGES`) are enqueued only by the daily cron, never by a test path.
 

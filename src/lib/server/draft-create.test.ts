@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rochesterPlan } from '#lib/utils/rochester.ts';
 import type { Db } from './db/index.ts';
+import { drafts } from './db/schema.ts';
 import { createDraft, type CreateDraftResult } from './draft-create.ts';
 
 /**
@@ -112,5 +113,55 @@ describe('createDraft rochester validation', () => {
 	it('lets a valid rochester shape through to the DB query', async () => {
 		// Everything checks out, so the unmocked `db` throws at the first query.
 		await expect(createDraft(db, rochesterBody(), 'user-1')).rejects.toThrow();
+	});
+});
+
+/**
+ * A solo async draft is full at creation (`participants = [creator]`, cap 1), so
+ * no later join can flip it active. Creation must persist `active` itself, or
+ * every pick is rejected with "Draft is not active".
+ */
+describe('createDraft async initial status', () => {
+	const asyncBody = (number_of_players: number) =>
+		({
+			draft: {
+				draft_method: 'asynchronous',
+				pool_size: 24,
+				number_of_players,
+				pack_size: 1,
+				drafted_deck_size: 8,
+				picks_per_pack: 1
+			},
+			cubes: contig(24).map((index) => ({ card_id: 1, index }))
+		}) as never;
+
+	/** Captures the inserted draft row; `batch` fakes card existence then cube inserts. */
+	function captureDb(inserted: { status?: string }[]): Db {
+		return {
+			select: () => ({
+				from: () => ({ where: () => Promise.resolve([{ n: 0 }]) })
+			}),
+			insert: (table: unknown) => ({
+				values: (row: { status?: string }) => {
+					if (table === drafts) inserted.push(row);
+					return Promise.resolve([]);
+				}
+			}),
+			batch: async (items: unknown[]) => items.map(() => [{ id: 1 }])
+		} as unknown as Db;
+	}
+
+	it('starts a solo (already full) async draft active', async () => {
+		const inserted: { status?: string }[] = [];
+		const r = await createDraft(captureDb(inserted), asyncBody(1), 'user-1');
+		expect(r.ok).toBe(true);
+		expect(inserted[0]?.status).toBe('active');
+	});
+
+	it('keeps a multi-player async draft waiting for its last seat', async () => {
+		const inserted: { status?: string }[] = [];
+		const r = await createDraft(captureDb(inserted), asyncBody(2), 'user-1');
+		expect(r.ok).toBe(true);
+		expect(inserted[0]?.status).toBe('waiting');
 	});
 });

@@ -658,7 +658,9 @@
 										: ''
 								]}
 								type="button"
-								data-testid={clickable ? `card-${card.index ?? index}` : undefined}
+								data-testid={clickable || selectMultiple > 0
+									? `card-${card.card_index ?? card.index ?? index}`
+									: undefined}
 								data-card-tip
 								onclick={() => handleCardClick(card)}
 								onkeydown={(e) => e.key === 'Enter' && handleCardClick(card)}

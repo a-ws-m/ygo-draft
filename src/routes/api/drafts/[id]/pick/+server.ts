@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { env } from 'cloudflare:workers';
 import { getDb } from '#lib/server/db/index.ts';
 import { cubes, drafts } from '#lib/server/db/schema.ts';
@@ -22,7 +22,10 @@ export const POST = async ({ params, request, locals }) => {
 	const participants = draft.participants ?? [];
 	const participantIndex = participants.indexOf(locals.user.id);
 	if (participantIndex === -1) return fail(403, 'You are not a participant in this draft');
-	if (draft.status !== 'active') return fail(400, 'Draft is not active');
+	// Async drafting means picking at your own pace, so a participant may pick
+	// before every seat is taken; late joiners keep their own untouched slice.
+	if (draft.status !== 'waiting' && draft.status !== 'active')
+		return fail(400, 'Draft is not active');
 
 	// Every participant owns a disjoint contiguous slice of the pool (same formula
 	// enforced at creation); reject a pick outside the caller's slice.
@@ -93,13 +96,18 @@ export const POST = async ({ params, request, locals }) => {
 		)
 		.groupBy(cubes.owner);
 	const picked = new Map(counts.map((r) => [r.owner, r.n]));
+	// Completing a deck is not enough while seats are open: finishing now would
+	// close the draft before the remaining participants could join.
+	const rosterFull = participants.length >= (draft.numberOfPlayers ?? 0);
 	const allDone =
-		participants.length > 0 && participants.every((p) => (picked.get(p) ?? 0) >= target);
+		participants.length > 0 &&
+		rosterFull &&
+		participants.every((p) => (picked.get(p) ?? 0) >= target);
 	if (allDone) {
 		const finished = await db
 			.update(drafts)
 			.set({ status: 'finished' })
-			.where(and(eq(drafts.id, params.id), eq(drafts.status, 'active')))
+			.where(and(eq(drafts.id, params.id), inArray(drafts.status, ['waiting', 'active'])))
 			.returning({ id: drafts.id });
 		if (finished.length > 0) await recordCubeLaunch(env.DB, params.id);
 	}

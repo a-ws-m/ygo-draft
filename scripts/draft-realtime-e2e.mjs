@@ -472,9 +472,56 @@ async function signIn() {
 	return { id: body.user.id, cookie: cookies.map((c) => c.split(';')[0]).join('; ') };
 }
 
-async function seedCard() {
-	await http(`/api/cards?ids=${CARD_ID}`);
+function d1Json(sql) {
+	const r = spawnSync(
+		'pnpm',
+		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--json', '--command', sql],
+		{ encoding: 'utf8' }
+	);
+	if (r.status !== 0) throw new Error(`d1 query failed: ${r.stderr || r.stdout}`);
+	return JSON.parse(r.stdout.slice(r.stdout.indexOf('[')))[0].results;
 }
+
+function d1Exec(sql) {
+	const r = spawnSync(
+		'pnpm',
+		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--command', sql],
+		{ stdio: 'inherit' }
+	);
+	if (r.status !== 0) throw new Error(`d1 exec failed: ${sql}`);
+}
+
+/** Permanent (non-anonymous) account, locally marked verified so it can publish. */
+async function signUpPermanent(email) {
+	const res = await fetch(`${BASE}/api/auth/sign-up/email`, {
+		method: 'POST',
+		headers: {
+			'content-type': 'application/json',
+			origin: BASE,
+			'x-captcha-response': CAPTCHA
+		},
+		body: JSON.stringify({ email, password: 'password123', name: '' })
+	});
+	const body = await res.json();
+	assert.equal(res.status, 200, `permanent sign-up -> 200 (got ${res.status})`);
+	assert(body?.user?.id, 'permanent sign-up returned a user id');
+	const cookies = res.headers.getSetCookie?.() ?? [];
+	assert(cookies.length > 0, 'permanent sign-up set a session cookie');
+	d1Exec(`update user set email_verified = 1 where email = '${email}'`);
+	return { id: body.user.id, cookie: cookies.map((c) => c.split(';')[0]).join('; ') };
+}
+
+async function createRawDraft(draft, cubes, cookie) {
+	const { res, body } = await http('/api/drafts', {
+		method: 'POST',
+		cookie,
+		body: pretty({ draft, cubes })
+	});
+	assert.equal(res.status, 201, `create draft -> 201 (got ${res.status} ${pretty(body)})`);
+	return body.id;
+}
+
+const cubes24 = () => Array.from({ length: 24 }, (_, index) => ({ card_id: CARD_ID, index }));
 
 async function createDraft(method, cookie, participants) {
 	const isRoch = method === 'rochester';
@@ -751,6 +798,39 @@ async function runDraft(method) {
 		B.events.filter((e) => e.event === 'draft-finished').length,
 		`${method}: both saw draft-finished`
 	);
+
+	const { res: persistedRes, body: persisted } = await http(`/api/drafts/${id}`, {
+		cookie: c1
+	});
+	assert.equal(persistedRes.status, 200, `${method}: persisted draft read -> 200`);
+	assert.equal(persisted.draft.status, 'finished', `${method}: D1 status is finished`);
+	assert.deepEqual(
+		[...(persisted.draft.participants ?? [])].sort(),
+		[...A.state.participants].sort(),
+		`${method}: D1 participants match the engine`
+	);
+	// Winston consumes the whole 24-card pool (12 each), Rochester stops at its
+	// 10-card target, and 3×3 Grid overshoots the 8-card target to 9.
+	const deckLength = method === 'rochester' ? 10 : method === 'winston' ? 12 : 9;
+	assert.deepEqual(
+		A.state.draftedDecks.map((deck) => deck.length),
+		[deckLength, deckLength],
+		`${method}: final decks are ${deckLength} cards each`
+	);
+
+	const errorsBefore = A.errors.length;
+	const statesBeforeA = A.states;
+	const statesBeforeB = B.states;
+	const stateBefore = pretty(A.state);
+	A.action({ action: 'pick' });
+	await A.waitFor((r) => r.errors.length > errorsBefore, `${method} post-finish action rejected`);
+	assert.equal(
+		pretty(A.state),
+		stateBefore,
+		`${method}: post-finish action leaves state unchanged`
+	);
+	assert.equal(A.states, statesBeforeA, `${method}: post-finish action broadcasts no state A`);
+	assert.equal(B.states, statesBeforeB, `${method}: post-finish action broadcasts no state B`);
 
 	A.close();
 	B.close();
@@ -1055,6 +1135,194 @@ async function runAdmission() {
 	);
 }
 
+/** Drive a two-client draft to `finished`; returns the action count. */
+async function playOut(A, B, leftId, label, maxActions = 100) {
+	let actions = 0;
+	while (!A.state.finished && actions < maxActions) {
+		assertConverged(A, B, `${label} before action ${actions}`);
+		const step = nextAction(A.state);
+		assert(step, `${label}: an action is always available`);
+		const actor = step.userId === leftId ? A : B;
+		const vA = A.states;
+		const vB = B.states;
+		actor.action(step.action);
+		await Promise.all([
+			A.waitFor((r) => r.states > vA, `${label} action ${actions} A`),
+			B.waitFor((r) => r.states > vB, `${label} action ${actions} B`)
+		]);
+		assertConverged(A, B, `${label} after action ${actions}`);
+		actions += 1;
+	}
+	assert(A.state.finished, `${label}: finished after ${actions} actions`);
+	return actions;
+}
+
+/** Start auth/repeat guards, then start a capacity-3 room with only two seats live. */
+async function runStartGuards() {
+	const u1 = await signIn();
+	const u2 = await signIn();
+	const id = await createRawDraft(
+		{
+			draft_method: 'winston',
+			pool_size: 24,
+			number_of_players: 2,
+			number_of_piles: 3,
+			pack_size: 3
+		},
+		cubes24(),
+		u1.cookie
+	);
+
+	const noncreator = await http(`/api/drafts/${id}/start`, {
+		method: 'POST',
+		cookie: u2.cookie,
+		body: '{}'
+	});
+	assert.equal(
+		noncreator.res.status,
+		403,
+		`noncreator start -> 403 (got ${noncreator.res.status})`
+	);
+	assert.equal(
+		(await http(`/api/drafts/${id}`, { cookie: u1.cookie })).body.draft.status,
+		'waiting',
+		'refused start leaves the draft waiting'
+	);
+
+	const A = new Room('A:start-guards');
+	const B = new Room('B:start-guards');
+	await A.open(id, await getTicket(id, u1.cookie));
+	await B.open(id, await getTicket(id, u2.cookie));
+	await Promise.all([
+		A.waitFor((r) => r.roster.length === 2, 'start-guards roster=2 A'),
+		B.waitFor((r) => r.roster.length === 2, 'start-guards roster=2 B')
+	]);
+	await startDraft(id, u1.cookie);
+	await Promise.all([
+		A.waitFor((r) => r.state?.started, 'start-guards started A'),
+		B.waitFor((r) => r.state?.started, 'start-guards started B')
+	]);
+	const statesBefore = A.states;
+	const stateBefore = pretty(A.state);
+	const repeat = await http(`/api/drafts/${id}/start`, {
+		method: 'POST',
+		cookie: u1.cookie,
+		body: '{}'
+	});
+	assert.equal(repeat.res.status, 409, `repeated start -> 409 (got ${repeat.res.status})`);
+	assert.equal(A.states, statesBefore, 'repeated start broadcasts no state');
+	assert.equal(pretty(A.state), stateBefore, 'repeated start leaves the engine unchanged');
+	A.close();
+	B.close();
+
+	// Capacity 3, but only two seats connected: start persists the union of the
+	// stored creator and live presence, so the engine runs with exactly two.
+	const earlyId = await createRawDraft(
+		{
+			draft_method: 'winston',
+			pool_size: 24,
+			number_of_players: 3,
+			number_of_piles: 3,
+			pack_size: 3
+		},
+		cubes24(),
+		u1.cookie
+	);
+	const E1 = new Room('E1:early-start');
+	const E2 = new Room('E2:early-start');
+	await E1.open(earlyId, await getTicket(earlyId, u1.cookie));
+	await E2.open(earlyId, await getTicket(earlyId, u2.cookie));
+	await Promise.all([
+		E1.waitFor((r) => r.roster.length === 2, 'early-start roster=2 E1'),
+		E2.waitFor((r) => r.roster.length === 2, 'early-start roster=2 E2')
+	]);
+	await startDraft(earlyId, u1.cookie);
+	await Promise.all([
+		E1.waitFor((r) => r.state?.started, 'early-start started E1'),
+		E2.waitFor((r) => r.state?.started, 'early-start started E2')
+	]);
+	const actions = await playOut(E1, E2, u1.id, 'early-start');
+	assert.equal(E1.state.participants.length, 2, 'early start keeps exactly the live seats');
+	const earlyGot = await http(`/api/drafts/${earlyId}`, { cookie: u1.cookie });
+	assert.equal(earlyGot.body.draft.status, 'finished', 'early-started draft finishes');
+	E1.close();
+	E2.close();
+	console.log(
+		`PASS  start guards: noncreator 403, repeat 409, capacity-3 started with 2 seats (${actions} actions)`
+	);
+}
+
+/** One sourced winston draft with two permanent accounts records exactly one launch. */
+async function runLaunchDraft() {
+	const stamp = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+	const u1 = await signUpPermanent(`launch-${stamp}@e2e.test`);
+	const u2 = await signUpPermanent(`launch2-${stamp}@e2e.test`);
+	const published = await http('/api/cubes', {
+		method: 'POST',
+		cookie: u1.cookie,
+		body: pretty({
+			name: `Live Launch ${stamp}`,
+			visibility: 'public',
+			allowDuplicate: true,
+			cards: [{ card_id: CARD_ID, index: 0 }]
+		})
+	});
+	assert.equal(
+		published.res.status,
+		201,
+		`publish launch cube -> 201 (got ${published.res.status})`
+	);
+	const cubeId = published.body.id;
+	const id = await createRawDraft(
+		{
+			draft_method: 'winston',
+			pool_size: 24,
+			number_of_players: 2,
+			number_of_piles: 3,
+			pack_size: 3,
+			source_cube_id: cubeId
+		},
+		cubes24(),
+		u1.cookie
+	);
+
+	const A = new Room('A:launch');
+	const B = new Room('B:launch');
+	await A.open(id, await getTicket(id, u1.cookie));
+	await B.open(id, await getTicket(id, u2.cookie));
+	await Promise.all([
+		A.waitFor((r) => r.roster.length === 2, 'launch roster=2 A'),
+		B.waitFor((r) => r.roster.length === 2, 'launch roster=2 B')
+	]);
+	await startDraft(id, u1.cookie);
+	await Promise.all([
+		A.waitFor((r) => r.state?.started, 'launch started A'),
+		B.waitFor((r) => r.state?.started, 'launch started B')
+	]);
+	const actions = await playOut(A, B, u1.id, 'launch');
+	assert.equal(
+		(await http(`/api/drafts/${id}`, { cookie: u1.cookie })).body.draft.status,
+		'finished',
+		'launch draft persisted as finished'
+	);
+	const launchCount = () =>
+		d1Json(
+			`select count(*) as n from cube_launches where cube_id = '${cubeId}' and user_id = '${u1.id}'`
+		)[0].n;
+	assert.equal(launchCount(), 1, 'finished sourced draft recorded exactly one launch');
+
+	const C = new Room('C:launch-reconnect');
+	await C.open(id, await getTicket(id, u1.cookie));
+	await C.waitFor((r) => r.state?.finished, 'launch reconnect sees finished');
+	C.close();
+	assert.equal(launchCount(), 1, 'reconnect did not record a second launch');
+	A.close();
+	B.close();
+	console.log(
+		`PASS  launch-on-finish: sourced winston (${actions} actions) -> one launch, reconnect no-op`
+	);
+}
+
 // >500-card create smoke: exercises the chunked client card fetch path's server
 // side and the batched D1 writes. 600 cubes span 30 inserts (CUBE_BATCH 20)
 // grouped into `db.batch` round-trips, well past the single-statement limits.
@@ -1136,6 +1404,10 @@ function killPort(port) {
 
 async function startServer() {
 	if (process.env.BASE_URL) {
+		if (process.env.LOCAL_D1 === '1') {
+			console.log(`Seeding local D1 for ${BASE} ...`);
+			seedLocalDb();
+		}
 		console.log(`Using existing server at ${BASE}`);
 		return;
 	}
@@ -1179,12 +1451,11 @@ async function startServer() {
 }
 
 function stopServer() {
-	if (server) {
-		try {
-			process.kill(-server.pid, 'SIGTERM'); // kill the detached process group
-		} catch {
-			/* already gone */
-		}
+	if (!server) return;
+	try {
+		process.kill(-server.pid, 'SIGTERM'); // kill the detached process group
+	} catch {
+		/* already gone */
 	}
 	// Belt and braces: the group kill can miss if the group was re-parented.
 	killPort(PORT);
@@ -1208,7 +1479,6 @@ async function main() {
 	await step('engine rules', () => testEngine());
 	await step('payload probe', () => measurePayload());
 	await step('start server', () => startServer());
-	await step('seed card', () => seedCard());
 	await step('large-cube smoke', () => runLargeCubeSmoke());
 	for (const method of ['winston', 'rochester', 'grid']) {
 		await step(`draft: ${method}`, () => runDraft(method));
@@ -1216,6 +1486,8 @@ async function main() {
 	await step('grid indivisible', () => runGridIndivisible());
 	await step('reconnect', () => runReconnect());
 	await step('admission', () => runAdmission());
+	await step('start guards', () => runStartGuards());
+	await step('launch on finish', () => runLaunchDraft());
 	console.log('\nALL PASS');
 }
 

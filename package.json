@@ -21,11 +21,13 @@
 		"test:e2e": "playwright test",
 		"test:screens": "playwright test --config playwright.screens.config.ts",
 		"test:realtime": "node scripts/draft-realtime-e2e.mjs",
+		"test:async": "node scripts/async-draft-e2e.mjs",
 		"test:lighthouse": "node scripts/lighthouse-profiles.mjs",
 		"test:cubes": "node scripts/cubes-e2e.mjs",
 		"test:account-link": "node scripts/account-link-e2e.mjs",
+		"test:integration": "node scripts/integration-gate.mjs",
 		"test:unit": "vitest run",
-		"test": "npm run test:e2e"
+		"test": "pnpm test:unit && pnpm test:integration"
 	},
 	"devDependencies": {
 		"@eslint/compat": "^2.1.1",

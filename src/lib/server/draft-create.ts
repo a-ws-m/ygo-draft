@@ -318,11 +318,16 @@ export async function createDraft(
 	// D1 has no interactive transactions. Insert the draft first (so the cubes' FK resolves),
 	// then bulk-insert cubes in batches. On failure, drop the draft — its cascade clears any cubes.
 	const id = crypto.randomUUID();
+	// A roster is filled by joining, and the last join flips an async draft active.
+	// A solo async draft is already full at creation, so it has no join to wait for:
+	// leaving it `waiting` would reject every pick with "Draft is not active".
+	const status =
+		d.draft_method === 'asynchronous' && d.number_of_players === 1 ? 'active' : 'waiting';
 	await db.insert(drafts).values({
 		id,
 		createdBy: userId, // never trust a client-supplied owner
 		participants: [userId], // server-derived; the start route fills the roster
-		status: 'waiting',
+		status,
 		draftMethod: d.draft_method,
 		poolSize: d.pool_size,
 		numberOfPlayers: d.number_of_players,
