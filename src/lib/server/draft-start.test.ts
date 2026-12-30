@@ -77,6 +77,14 @@ describe('startDraft', () => {
 		expect(h.updates).toHaveLength(0);
 	});
 
+	it('rejects async drafts, which start automatically', async () => {
+		const { h, db, room } = harness({ draftMethod: 'asynchronous' });
+		const r = await startDraft(db, room, 'draft-1', 'u1');
+		expect(r).toMatchObject({ ok: false, status: 409 });
+		expect(h.getByNameCalls).toBe(0);
+		expect(h.updates).toHaveLength(0);
+	});
+
 	it('refuses to restart an active or finished draft', async () => {
 		for (const status of ['active', 'finished']) {
 			const { h, db, room } = harness({ status });
@@ -105,6 +113,15 @@ describe('startDraft', () => {
 		const { h, db, room } = harness({ participants: [] });
 		const r = await startDraft(db, room, 'draft-1', 'u1');
 		expect(r).toMatchObject({ ok: false, status: 409 });
+		expect(h.updates).toHaveLength(0);
+	});
+
+	it('rejects a roster larger than the declared capacity', async () => {
+		const { h, db, room } = harness({ participants: ['u1', 'u2'] });
+		h.connected = ['u3'];
+		const r = await startDraft(db, room, 'draft-1', 'u1');
+		expect(r).toMatchObject({ ok: false, status: 409 });
+		expect(h.startCalls).toBe(0);
 		expect(h.updates).toHaveLength(0);
 	});
 

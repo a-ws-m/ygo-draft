@@ -1,14 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * Route-level regression for the async pick guard: async drafts are picked at
- * each player's own pace, so a `waiting` draft must still accept picks, while
- * completion must wait until every seat is filled.
+ * Route-level wiring for the async pick guard. The real pack/deck predicates and
+ * the completion aggregate run in the HTTP integration test; this fake only proves
+ * the route's status checks and launch hook.
  */
 const h = vi.hoisted(() => ({
 	draft: null as Record<string, unknown> | null,
-	counts: [] as { owner: string; n: number }[],
-	finishes: 0,
+	completed: [] as { id: string }[],
 	launches: 0
 }));
 
@@ -20,21 +19,14 @@ vi.mock('#lib/server/cube-launches.ts', () => ({
 }));
 vi.mock('#lib/server/db/index.ts', () => {
 	const db = {
-		// Draft lookups use `select()` with no projection; the completion check
-		// projects `{ owner, n }` and groups.
-		select: (fields?: unknown) => ({
-			from: () =>
-				fields === undefined
-					? { where: async () => (h.draft ? [h.draft] : []) }
-					: { where: () => ({ groupBy: async () => h.counts }) }
+		// Draft lookups use `select()` with no projection.
+		select: () => ({
+			from: () => ({ where: async () => (h.draft ? [h.draft] : []) })
 		}),
-		// First statement is the parent cube claim; later statements are cube inserts.
-		batch: async (items: unknown[]) => items.map((_, i) => (i === 0 ? [{ id: 'cube-1' }] : [])),
+		// Statements: parent claim, attached rows, completion reconcile.
+		batch: async () => [[{ id: 'cube-1' }], [], h.completed],
 		update: () => ({
-			set: (values: { status?: string }) => {
-				if (values.status === 'finished') h.finishes++;
-				return { where: () => ({ returning: async () => [{ id: 'draft-1' }] }) };
-			}
+			set: () => ({ where: () => ({ returning: async () => h.completed }) })
 		})
 	};
 	return { getDb: () => db };
@@ -69,19 +61,17 @@ async function pick(index: number): Promise<Response> {
 describe('async pick status guard', () => {
 	beforeEach(() => {
 		h.draft = draft();
-		h.counts = [];
-		h.finishes = 0;
+		h.completed = [];
 		h.launches = 0;
 	});
 
 	it('accepts a pick while the roster is still open', async () => {
 		h.draft = draft({ participants: ['u1'] });
-		h.counts = [{ owner: 'u1', n: 1 }];
 
 		const res = await pick(0);
 
 		expect(res.status).toBe(200);
-		expect(h.finishes).toBe(0);
+		expect(h.launches).toBe(0);
 	});
 
 	it('rejects a pick on a finished draft', async () => {
@@ -92,30 +82,22 @@ describe('async pick status guard', () => {
 		expect(res.status).toBe(400);
 	});
 
-	it('does not finish a full roster draft until every participant has their deck', async () => {
+	it('does not record a launch when the reconcile query completes nothing', async () => {
 		h.draft = draft({ status: 'active' });
-		h.counts = [
-			{ owner: 'u1', n: 1 },
-			{ owner: 'u2', n: 1 }
-		];
 
 		const res = await pick(0);
 
 		expect(res.status).toBe(200);
-		expect(h.finishes).toBe(0);
+		expect(h.launches).toBe(0);
 	});
 
-	it('finishes an active, full-roster draft once everyone is done', async () => {
+	it('records the launch when the batch reconciles completion', async () => {
 		h.draft = draft({ status: 'active' });
-		h.counts = [
-			{ owner: 'u1', n: 8 },
-			{ owner: 'u2', n: 8 }
-		];
+		h.completed = [{ id: 'draft-1' }];
 
 		const res = await pick(0);
 
 		expect(res.status).toBe(200);
-		expect(h.finishes).toBe(1);
 		expect(h.launches).toBe(1);
 	});
 });

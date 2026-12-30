@@ -198,14 +198,32 @@
 		await loadDraftData();
 	}
 
-	// Children render before auth resolves now (the layout no longer gates on
-	// auth), so wire the draft up once the session is known.
-	let initialized = false;
+	function handleLogin() {
+		isLoading = true;
+	}
+
+	// The landing page is prerendered and auth resolves client-side. Re-run setup
+	// whenever the signed-in identity changes: an invitation opened signed-out must
+	// start fetching the draft as soon as the login prompt succeeds.
+	let activeUserId = '';
 	$effect(() => {
-		if (authStore.loading || initialized) return;
-		initialized = true;
-		if (authStore.session) setupDraft();
-		else isLoading = false;
+		if (authStore.loading) return;
+		if (!draftId) {
+			const id = new URLSearchParams(window.location.search).get('id') || '';
+			if (id) {
+				draftId = id;
+				shareableUrl = `${window.location.origin}${window.location.pathname}?id=${id}`;
+			}
+		}
+		const userId = authStore.session?.user?.id ?? '';
+		if (!userId) {
+			activeUserId = '';
+			isLoading = false;
+			return;
+		}
+		if (activeUserId === userId) return;
+		activeUserId = userId;
+		setupDraft();
 	});
 
 	onDestroy(() => {
@@ -245,7 +263,7 @@
 				<p class="font-body text-body-lg text-on-surface-variant">
 					Please login to join this draft
 				</p>
-				<LoginPrompt />
+				<LoginPrompt onLogin={handleLogin} />
 			</div>
 		</Card>
 	{:else if !isParticipant}

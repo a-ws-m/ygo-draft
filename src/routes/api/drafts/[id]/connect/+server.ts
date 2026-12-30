@@ -29,6 +29,8 @@ export const GET = async ({ params, locals }) => {
 	const db = getDb();
 	const [draft] = await db.select().from(drafts).where(eq(drafts.id, params.id));
 	if (!draft) return fail(404, 'Draft not found');
+	if (draft.draftMethod === 'asynchronous')
+		return fail(400, 'Async drafts do not use the live room');
 
 	if (draft.status === 'waiting') {
 		const room = env.DRAFT_ROOM;

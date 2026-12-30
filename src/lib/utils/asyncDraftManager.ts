@@ -83,8 +83,14 @@ export async function loadAsyncDraft(draftId: string, userId: string): Promise<A
 	const freeRows = cubes.filter((c) => c.is_free);
 
 	const participantIndex = participants.indexOf(userId);
-	const currentPackNumber = Math.floor(pickedPool.length / picksPerPack) + 1;
-	const picksRemainingInPack = picksPerPack - (pickedPool.length % picksPerPack);
+	const poolPickCount = pickedPool.length;
+	const completed = poolPickCount >= targetDeckSize;
+	const currentPackNumber = Math.floor(poolPickCount / picksPerPack) + 1;
+	// The final pack can be short of a full picks-per-pack allowance; never ask
+	// the UI for more cards than the target deck still needs.
+	const picksRemainingInPack = completed
+		? 0
+		: Math.min(picksPerPack - (poolPickCount % picksPerPack), targetDeckSize - poolPickCount);
 	const pack =
 		participantIndex === -1
 			? []
@@ -124,8 +130,8 @@ export async function loadAsyncDraft(draftId: string, userId: string): Promise<A
 		participants,
 		currentPack: joinCubeWithCards(pack, formatted).map(withBundle),
 		pickedCards: joinCubeWithCards([...picked, ...freeRows], formatted).map(withBundle),
-		poolPickCount: pickedPool.length,
-		completed: pickedPool.length >= targetDeckSize
+		poolPickCount,
+		completed
 	};
 }
 

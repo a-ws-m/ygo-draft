@@ -49,6 +49,9 @@ const ASYNC_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
 // outlive the `state` key; the single alarm slot serves whichever comes first.
 const CHANNEL_DELETE_AT_KEY = 'channelDeleteAt';
 const STATE_DELETE_AT_KEY = 'stateDeleteAt';
+// Set once D1 has been reconciled to the finished state, so a reconnect retries a
+// failed finalize without re-recording the launch.
+const FINALIZED_KEY = 'finalized';
 // User ids already announced in the room ("X joined the draft"), so a socket
 // reconnect never re-announces. Seeded with the creator on first write.
 const WAITING_JOINERS_KEY = 'waitingJoiners';
@@ -647,11 +650,41 @@ export class DraftRoom extends DurableObject {
 
 	/** Current authoritative state, reloading from storage after hibernation. */
 	private async currentState(): Promise<DraftState | null> {
-		if (this.state) return this.state;
+		if (this.state) {
+			if (this.state.finished) this.ctx.waitUntil(this.finalizeDraft(this.state.draftId));
+			return this.state;
+		}
 		const wire = await this.ctx.storage.get<WireState>(STATE_KEY);
 		if (!wire) return null;
 		this.state = hydrateState(wire);
+		if (this.state.finished) this.ctx.waitUntil(this.finalizeDraft(this.state.draftId));
 		return this.state;
+	}
+
+	/**
+	 * Reconcile a finished engine state into D1. Idempotent: the status update is
+	 * conditional, the launch is recorded only by the attempt that flipped the row,
+	 * and a successful pass sets a storage marker. A failure leaves the marker unset
+	 * so `currentState` retries on the next read/connect.
+	 */
+	private async finalizeDraft(draftId: string): Promise<boolean> {
+		if (await this.ctx.storage.get<boolean>(FINALIZED_KEY)) return true;
+		try {
+			const result = await this.env.DB.prepare(
+				`UPDATE drafts SET status = 'finished',
+				        finished_at = coalesce(finished_at, unixepoch())
+				  WHERE id = ? AND status <> 'finished'`
+			)
+				.bind(draftId)
+				.run();
+			// Analytics: one launch row per finished draft (guarded + never throws).
+			if ((result.meta.changes ?? 0) > 0) await recordCubeLaunch(this.env.DB, draftId);
+			await this.ctx.storage.put(FINALIZED_KEY, true);
+			return true;
+		} catch (e) {
+			console.error('Failed to finalize draft', e);
+			return false;
+		}
 	}
 
 	// ── RPC (called by the SvelteKit start route) ──────────────────────────────
@@ -718,7 +751,14 @@ export class DraftRoom extends DurableObject {
 				name: string | null;
 				cube_name: string | null;
 			}>();
-		if (!draft) return;
+		if (!draft) throw new Error('Draft not found');
+		if (draft.draft_method === 'asynchronous')
+			throw new Error('Async drafts do not use the live engine');
+		if ((draft.draft_method ?? '') === 'grid') {
+			const gridSize = draft.number_of_piles ?? 3;
+			if (!Number.isInteger(gridSize) || gridSize < 2 || gridSize > 5)
+				throw new Error('Invalid grid size');
+		}
 
 		// The message summary for the started-announcement patch (reuses this read).
 		this.draftSummary = {
@@ -735,7 +775,7 @@ export class DraftRoom extends DurableObject {
 
 		const participants = parseParticipants(draft.participants);
 		const numberOfPlayers = participants.length;
-		if (numberOfPlayers === 0) return;
+		if (numberOfPlayers === 0) throw new Error('No players connected');
 
 		const cards = await this.loadCards(draftId);
 
@@ -761,7 +801,7 @@ export class DraftRoom extends DurableObject {
 						available: unowned
 					})
 				);
-				return;
+				throw new Error('Rochester supply is short');
 			}
 		}
 
@@ -850,15 +890,11 @@ export class DraftRoom extends DurableObject {
 		if (!result.ok) return { ok: false, error: result.error };
 
 		await this.ctx.storage.put(STATE_KEY, toWireState(state));
-		// A finished draft must not stay `active` in D1: cleanup and reconnect
-		// honesty both read the status. `applyAction` rejects once finished, so
-		// this write happens exactly once per draft.
+		// A finished draft must not stay `active` in D1. The first attempt runs here;
+		// if it fails, the state is still finished and `currentState` retries on the
+		// next connect/read instead of leaving the draft stuck active.
 		if (state.finished) {
-			await this.env.DB.prepare(`UPDATE drafts SET status = 'finished' WHERE id = ?`)
-				.bind(state.draftId)
-				.run();
-			// Analytics: one launch row per finished draft (guarded + never throws).
-			await recordCubeLaunch(this.env.DB, state.draftId);
+			await this.finalizeDraft(state.draftId);
 			// Reclaim this DO's storage ~7 days after the draft ends. Reconnect
 			// (see your deck) keeps working inside the window.
 			await this.ctx.storage.put(STATE_DELETE_AT_KEY, Date.now() + STATE_TTL_MS);
@@ -905,12 +941,14 @@ export class DraftRoom extends DurableObject {
 			const draftId = this.ctx.id.name;
 			const draft = draftId
 				? await this.env.DB.prepare(
-						`SELECT status, number_of_players, participants FROM drafts WHERE id = ?`
+						`SELECT status, number_of_players, participants, draft_method FROM drafts WHERE id = ?`
 					)
 						.bind(draftId)
 						.first<AdmissionRow>()
 				: null;
 			if (!draft) return new Response('Draft not found', { status: 404 });
+			if (draft.draft_method === 'asynchronous')
+				return new Response('Async drafts are web-only', { status: 400 });
 
 			// Waiting room: capacity-capped by the distinct set of connected sockets ∪
 			// stored participants — a seat claimed on the web (or via the bot's Join) is
@@ -1057,6 +1095,7 @@ interface AdmissionRow {
 	status: string | null;
 	number_of_players: number | null;
 	participants: string | null;
+	draft_method: string | null;
 }
 
 /**

@@ -485,6 +485,8 @@ function rotatePacksAndAdvanceRound(s: DraftState): DraftEvent[] {
 
 function initGrid(s: DraftState): void {
 	const gridSize = s.numberOfPiles || 3;
+	if (!Number.isInteger(gridSize) || gridSize < 2 || gridSize > 5)
+		throw new Error('Invalid grid size');
 	const grid: (EngineCard | null)[][] = Array.from({ length: gridSize }, () =>
 		Array.from({ length: gridSize }, () => null)
 	);
@@ -505,7 +507,11 @@ function applyGrid(s: DraftState, action: DraftAction, playerIndex: number): App
 
 	const { selectionType, index } = action;
 	const gridSize = s.numberOfPiles || 3;
-	if ((selectionType !== 'row' && selectionType !== 'column') || typeof index !== 'number')
+	if (
+		(selectionType !== 'row' && selectionType !== 'column') ||
+		typeof index !== 'number' ||
+		!Number.isInteger(index)
+	)
 		return { ok: false, error: 'Invalid grid selection' };
 	if (index < 0 || index >= gridSize) return { ok: false, error: 'Selection out of range' };
 
@@ -514,16 +520,16 @@ function applyGrid(s: DraftState, action: DraftAction, playerIndex: number): App
 		for (let col = 0; col < gridSize; col++) {
 			const card = s.grid[index]?.[col];
 			if (card) selectedCards.push(card);
-			if (s.grid[index]) s.grid[index][col] = null;
 		}
+		if (selectedCards.length === 0) return { ok: false, error: 'Empty grid selection' };
+		for (let col = 0; col < gridSize; col++) if (s.grid[index]) s.grid[index][col] = null;
 	} else {
 		for (let row = 0; row < gridSize; row++) {
 			const card = s.grid[row]?.[index];
-			if (card) {
-				selectedCards.push(card);
-				s.grid[row][index] = null;
-			}
+			if (card) selectedCards.push(card);
 		}
+		if (selectedCards.length === 0) return { ok: false, error: 'Empty grid selection' };
+		for (let row = 0; row < gridSize; row++) if (s.grid[row]) s.grid[row][index] = null;
 	}
 
 	awardCards(s, playerIndex, selectedCards);

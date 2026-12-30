@@ -223,3 +223,31 @@ for (const shape of SHAPES) {
 		});
 	});
 }
+
+describe('short final pack', () => {
+	it('asks for only the remaining deck slots instead of a full picks-per-pack', async () => {
+		h.draft = draft({
+			participants: ['u1'],
+			pool_size: 24,
+			number_of_players: 1,
+			pack_size: 3,
+			picks_per_pack: 3,
+			drafted_deck_size: 8
+		});
+		h.cubes = table();
+		for (let index = 0; index < 6; index++)
+			h.cubes[index] = cube(index, { picked: true, owner: 'u1' });
+
+		let state = await loadAsyncDraft('draft-1', 'u1');
+		expect(state.currentPackNumber).toBe(3);
+		expect(indexes(state.currentPack)).toEqual([6, 7, 8]);
+		expect(state.picksRemainingInPack).toBe(2);
+		expect(state.completed).toBe(false);
+
+		for (let index = 6; index < 8; index++)
+			h.cubes[index] = cube(index, { picked: true, owner: 'u1' });
+		state = await loadAsyncDraft('draft-1', 'u1');
+		expect(state.completed).toBe(true);
+		expect(state.picksRemainingInPack).toBe(0);
+	});
+});

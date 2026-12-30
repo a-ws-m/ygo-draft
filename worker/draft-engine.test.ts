@@ -337,6 +337,12 @@ describe('grid', () => {
 			ok: false,
 			error: 'Invalid grid selection'
 		});
+		expect(
+			applyAction(s, { action: 'grid-select', selectionType: 'row', index: 0.5 }, 'a')
+		).toEqual({
+			ok: false,
+			error: 'Invalid grid selection'
+		});
 		expect(snapshot(s)).toBe(before);
 
 		const res = applyAction(s, { action: 'grid-select', selectionType: 'row', index: 0 }, 'a');
@@ -349,6 +355,21 @@ describe('grid', () => {
 		expect(last.ok).toBe(true);
 		expect(s.finished).toBe(true);
 		expect(s.draftedDecks[0]).toHaveLength(6);
+	});
+
+	it('rejects an empty row without advancing or mutating', () => {
+		const s = init(
+			{ ...base, draftMethod: 'grid', numberOfPiles: 2, draftedDeckSize: 8 },
+			cards(2)
+		);
+		expect(s.grid.flat().filter(Boolean)).toHaveLength(2);
+		const before = snapshot(s);
+		expect(applyAction(s, { action: 'grid-select', selectionType: 'row', index: 1 }, 'a')).toEqual({
+			ok: false,
+			error: 'Empty grid selection'
+		});
+		expect(snapshot(s)).toBe(before);
+		expect(s.currentPlayer).toBe(0);
 	});
 });
 

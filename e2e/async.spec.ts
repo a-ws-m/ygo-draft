@@ -156,33 +156,34 @@ test('async draft: a second player joins mid-draft and both finish independently
 	await ctxB.close();
 });
 
-test('async draft: multi-pick packs advance in two-card steps', async ({ browser }) => {
+test('async draft: multi-pick packs cap the final pack at the deck target', async ({ browser }) => {
 	const ctxA = await browser.newContext();
 	const creator = await signIn(ctxA);
 	const id = await createAsyncDraft(ctxA, {
 		players: 2,
 		packSize: 3,
-		picksPerPack: 2,
+		picksPerPack: 3,
 		deckSize: 8,
 		poolSize: 24
 	});
 	const pageA = await openAsyncDraft(ctxA, id);
 
-	await pickCards(pageA, [0, 1]);
+	await pickCards(pageA, [0, 1, 2]);
 	await expect(pageA.getByTestId('card-3')).toBeVisible();
 	await pageA.reload();
 	await expect(pageA.getByTestId('card-3')).toBeVisible();
 
-	// One card is not enough for a two-pick pack; the confirm stays disabled.
+	// One card is not enough for a three-pick pack; the confirm stays disabled.
 	await pageA.getByTestId('card-3').click();
 	const confirm = pageA.getByRole('button', { name: /Confirm Selection/ });
 	await expect(confirm).toBeDisabled();
 	await pageA.getByTestId('card-4').click();
+	await pageA.getByTestId('card-5').click();
 	await expect(confirm).toBeEnabled();
-	await confirmPicks(pageA, 2);
+	await confirmPicks(pageA, 3);
 
+	// Only two deck slots remain, even though the pack still holds three cards.
 	await pickCards(pageA, [6, 7]);
-	await pickCards(pageA, [9, 10]);
 	await expect(pageA.getByText('Draft Completed!')).toBeVisible();
 
 	const ctxB = await browser.newContext();
@@ -192,11 +193,10 @@ test('async draft: multi-pick packs advance in two-card steps', async ({ browser
 	await expect(pageB.getByText('You are not a participant in this draft')).toBeVisible();
 	await pageB.getByRole('button', { name: 'Join Draft' }).click();
 	await expect(pageB.getByText('Current Pack')).toBeVisible();
-	await expect(pageB.getByTestId('card-12')).toBeVisible();
-	await pickCards(pageB, [12, 13]);
+	await expect(pageB.getByTestId('card-9')).toBeVisible();
+	await pickCards(pageB, [9, 10, 11]);
+	await pickCards(pageB, [12, 13, 14]);
 	await pickCards(pageB, [15, 16]);
-	await pickCards(pageB, [18, 19]);
-	await pickCards(pageB, [21, 22]);
 	await expect(pageB.getByText('Draft Completed!')).toBeVisible();
 
 	const { draft, cubes } = await readDraft(ctxA, id);
@@ -211,8 +211,8 @@ test('async draft: multi-pick packs advance in two-card steps', async ({ browser
 			.filter((cube) => cube.owner === owner)
 			.map((cube) => cube.index)
 			.sort((a, b) => a - b);
-	expect(byOwner(creator)).toEqual([0, 1, 3, 4, 6, 7, 9, 10]);
-	expect(byOwner(joiner)).toEqual([12, 13, 15, 16, 18, 19, 21, 22]);
+	expect(byOwner(creator)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+	expect(byOwner(joiner)).toEqual([9, 10, 11, 12, 13, 14, 15, 16]);
 	expect(
 		cubes.filter(
 			(cube) => cube.picked === false && cube.bundle_parent_index == null && !cube.is_free

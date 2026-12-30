@@ -26,6 +26,10 @@ export async function startDraft(
 	if (!draft) return { ok: false, status: 404, error: 'Draft not found' };
 	if (draft.createdBy !== userId)
 		return { ok: false, status: 403, error: 'Only the creator can start this draft' };
+	// Async drafts have no live engine: they start automatically at creation and
+	// their participants draft independently against D1.
+	if (draft.draftMethod === 'asynchronous')
+		return { ok: false, status: 409, error: 'Async drafts start automatically' };
 	// Start is a one-way transition out of `waiting`: re-running it on a live or
 	// finished draft would desync D1 from the DO (rewrite participants from current
 	// presence, or flip a finished room back to `active`).
@@ -44,6 +48,9 @@ export async function startDraft(
 	// D1; live presence adds whoever is currently in the waiting room.
 	const participants = [...new Set([...(draft.participants ?? []), ...presence])];
 	if (participants.length === 0) return { ok: false, status: 409, error: 'No players connected' };
+	const capacity = draft.numberOfPlayers ?? 0;
+	if (participants.length > capacity)
+		return { ok: false, status: 409, error: 'Draft roster exceeds its player capacity' };
 
 	await db.update(drafts).set({ status: 'active', participants }).where(eq(drafts.id, draftId));
 

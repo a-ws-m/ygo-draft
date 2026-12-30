@@ -698,7 +698,62 @@ async function main() {
 	}
 	console.log('PASS  capacity-3 stagger: early finishers leave seats open; later slices untouched');
 
+	// 12. Server-enforced pack order and target cap. Three picks per pack with a
+	// two-card final pack must be capped, and a future pack is never claimable.
+	const strictDraft = {
+		draft_method: 'asynchronous',
+		pool_size: 24,
+		number_of_players: 1,
+		pack_size: 3,
+		picks_per_pack: 3,
+		drafted_deck_size: 8
+	};
+	const strictId = (await createDraft(strictDraft, CUBES, u1.cookie)).body.id;
+	const asyncStart = await http(`/api/drafts/${strictId}/start`, {
+		method: 'POST',
+		cookie: u1.cookie,
+		body: '{}'
+	});
+	assert.equal(asyncStart.res.status, 409, 'async start route -> 409');
+	const asyncConnect = await http(`/api/drafts/${strictId}/connect`, { cookie: u1.cookie });
+	assert.equal(asyncConnect.res.status, 400, 'async live ticket -> 400');
+	assert.equal(
+		(await pickAt(strictId, 3, u1.cookie)).res.status,
+		409,
+		'future pack pick is rejected'
+	);
+	for (const index of [0, 1, 2, 3, 4, 5, 6, 7]) {
+		const { res } = await pickAt(strictId, index, u1.cookie);
+		assert.equal(res.status, 200, `strict pick ${index} -> 200 (got ${res.status})`);
+	}
+	const strictGot = await getDraft(strictId, u1.cookie);
+	assert.equal(strictGot.body.draft.status, 'finished', 'strict async draft finished');
+	assert(
+		d1Json(`select finished_at from drafts where id = '${strictId}'`)[0]?.finished_at > 0,
+		'async finish writes finished_at'
+	);
+	assert.equal(
+		strictGot.body.cubes.filter((c) => c.picked === true).length,
+		8,
+		'cap stopped the draft at eight picks'
+	);
+	const eighth = await pickAt(strictId, 8, u1.cookie);
+	assert([400, 409].includes(eighth.res.status), 'pick beyond the deck target is rejected');
+	console.log(
+		'PASS  async rules: future pack rejected, final pack capped, start/connect separated'
+	);
+
 	console.log('\nALL PASS');
+}
+
+function d1Json(sql) {
+	const r = spawnSync(
+		'pnpm',
+		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--json', '--command', sql],
+		{ encoding: 'utf8' }
+	);
+	if (r.status !== 0) throw new Error(`d1 query failed: ${r.stderr || r.stdout}`);
+	return JSON.parse(r.stdout.slice(r.stdout.indexOf('[')))[0].results;
 }
 
 function seedLocalDb() {

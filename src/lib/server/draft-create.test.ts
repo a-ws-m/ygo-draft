@@ -165,3 +165,25 @@ describe('createDraft async initial status', () => {
 		expect(inserted[0]?.status).toBe('waiting');
 	});
 });
+
+describe('createDraft grid bounds', () => {
+	const gridBody = (number_of_piles: number) =>
+		({
+			draft: {
+				draft_method: 'grid',
+				pool_size: 24,
+				number_of_players: 2,
+				number_of_piles,
+				pack_size: 3,
+				drafted_deck_size: 8
+			},
+			cubes: contig(24).map((index) => ({ card_id: index + 1, index }))
+		}) as never;
+
+	it.each([1, 6, 15_000])('rejects grid size %i before touching D1', async (size) => {
+		const r = await createDraft(db, gridBody(size), 'user-1');
+		expect(r.ok).toBe(false);
+		expect((r as { status: number }).status).toBe(400);
+		expect(errorOf(r)).toContain('number_of_piles must be 2..5');
+	});
+});

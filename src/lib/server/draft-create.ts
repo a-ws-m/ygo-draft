@@ -12,6 +12,8 @@ export type CreateDraftResult =
 const MAX_DRAFTS_PER_DAY = 100; // was `check_user_draft_limit`
 const MAX_POOL_SIZE = 15000; // the whole `cards` table; was `max_pool_size` CHECK + `enforce_max_cards_per_draft`
 const MAX_PLAYERS = 10; // was `max_players_limit` CHECK
+const MIN_GRID_SIZE = 2;
+const MAX_GRID_SIZE = 5;
 // App-wide minimums (owner decision): an undersized cube isn't a real draft.
 const MIN_POOL_SIZE = 24;
 export const MIN_DRAFTED_DECK_SIZE = 8;
@@ -272,6 +274,17 @@ export async function createDraft(
 			status: 400,
 			error: `cubes must contain 1..${d.pool_size} pool cards`
 		};
+	// Grid allocates `size × size` cells in the engine; bound it here rather than
+	// trusting the form. A missing size keeps the engine's 3×3 default.
+	if (d.draft_method === 'grid') {
+		const gridSize = d.number_of_piles ?? 3;
+		if (!Number.isInteger(gridSize) || gridSize < MIN_GRID_SIZE || gridSize > MAX_GRID_SIZE)
+			return {
+				ok: false,
+				status: 400,
+				error: `number_of_piles must be ${MIN_GRID_SIZE}..${MAX_GRID_SIZE} for grid drafts`
+			};
+	}
 
 	// Rochester deals exactly the planned pool. Keep each retained parent's attached
 	// rows and every free row; slicing the combined sorted list would orphan/cut them.

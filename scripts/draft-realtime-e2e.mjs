@@ -804,6 +804,10 @@ async function runDraft(method) {
 	});
 	assert.equal(persistedRes.status, 200, `${method}: persisted draft read -> 200`);
 	assert.equal(persisted.draft.status, 'finished', `${method}: D1 status is finished`);
+	assert(
+		d1Json(`select finished_at from drafts where id = '${id}'`)[0]?.finished_at > 0,
+		`${method}: finished_at persisted`
+	);
 	assert.deepEqual(
 		[...(persisted.draft.participants ?? [])].sort(),
 		[...A.state.participants].sort(),

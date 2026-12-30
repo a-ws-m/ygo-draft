@@ -33,11 +33,34 @@ export const POST = async ({ params, request, locals }) => {
 	const picksPerPack = draft.picksPerPack ?? 1;
 	const targetDeckSize =
 		draft.draftedDeckSize ?? Math.floor((draft.poolSize ?? 0) / (draft.numberOfPlayers ?? 1));
+	if (packSize < 1 || picksPerPack < 1 || targetDeckSize < 1)
+		return fail(400, 'Draft has an invalid asynchronous shape');
 	const totalPacks = Math.ceil(targetDeckSize / picksPerPack);
 	const rangeStart = participantIndex * packSize * totalPacks;
 	const rangeEnd = rangeStart + packSize * totalPacks - 1;
 	if (index < rangeStart || index > rangeEnd)
 		return fail(403, `Pick index ${index} is outside your range ${rangeStart}..${rangeEnd}`);
+
+	// A pick is valid only while the caller is below their target deck and inside
+	// the pack their current pick count has reached. Both predicates are evaluated
+	// inside the write, against the live row, so a stale client or a concurrent
+	// request cannot jump ahead to a future pack or bank extra cards.
+	const pickedBefore = sql<number>`(
+		select count(*) from cubes c
+		where c.draft_id = ${params.id}
+		  and c.owner = ${locals.user.id}
+		  and c.picked = 1
+		  and c.bundle_parent_index is null
+		  and c.is_free = 0
+	)`;
+	const currentPackStart = sql<number>`(
+		${participantIndex} * ${packSize} * ${totalPacks}
+		+ floor(${pickedBefore} / ${picksPerPack}) * ${packSize}
+	)`;
+	const draftOpen = sql`exists (
+		select 1 from drafts d
+		where d.id = ${params.id} and d.status in ('waiting', 'active')
+	)`;
 
 	// Claim the pool parent and its attached rows together. The child update only
 	// runs when the parent update in the same batch actually claimed the row, so a
@@ -49,7 +72,35 @@ export const POST = async ({ params, request, locals }) => {
 		  and p.owner = ${locals.user.id}
 		  and p.picked = 1
 	)`;
-	const [claimed] = await db.batch([
+	// The final statement reconciles completion in the same D1 batch: a crash after
+	// the claim cannot leave a completed draft stuck active. Only a full roster
+	// whose participants have all reached the target flips finished.
+	const finished = db
+		.update(drafts)
+		.set({
+			status: 'finished',
+			finishedAt: sql`coalesce(${drafts.finishedAt}, unixepoch())`
+		})
+		.where(
+			and(
+				eq(drafts.id, params.id),
+				inArray(drafts.status, ['waiting', 'active']),
+				sql`json_array_length(${drafts.participants}) >= ${draft.numberOfPlayers ?? 0}`,
+				sql`not exists (
+					select 1 from json_each(${drafts.participants}) p
+					where (
+						select count(*) from cubes c
+						where c.draft_id = ${drafts.id}
+						  and c.owner = p.value
+						  and c.picked = 1
+						  and c.bundle_parent_index is null
+						  and c.is_free = 0
+					) < ${targetDeckSize}
+				)`
+			)
+		)
+		.returning({ id: drafts.id });
+	const [claimed, , completed] = await db.batch([
 		db
 			.update(cubes)
 			.set({ picked: true, owner: locals.user.id })
@@ -59,7 +110,11 @@ export const POST = async ({ params, request, locals }) => {
 					eq(cubes.index, index),
 					eq(cubes.picked, false),
 					isNull(cubes.bundleParentIndex),
-					eq(cubes.isFree, false)
+					eq(cubes.isFree, false),
+					sql`${pickedBefore} < ${targetDeckSize}`,
+					sql`${index} >= ${currentPackStart}`,
+					sql`${index} < ${currentPackStart} + ${packSize}`,
+					draftOpen
 				)
 			)
 			.returning({ id: cubes.id }),
@@ -74,43 +129,11 @@ export const POST = async ({ params, request, locals }) => {
 					parentOwned
 				)
 			)
-			.returning({ id: cubes.id })
+			.returning({ id: cubes.id }),
+		finished
 	]);
-	if (claimed.length === 0) return fail(409, 'Card already picked');
-
-	// Async drafts have no DO, so whole-draft completion is detected here: every
-	// participant must have filled their target deck. The status flip is the race
-	// guard — only the winner of `active → finished` records the launch.
-	const target =
-		draft.draftedDeckSize ?? Math.floor((draft.poolSize ?? 0) / (draft.numberOfPlayers ?? 1));
-	const counts = await db
-		.select({ owner: cubes.owner, n: sql<number>`count(*)` })
-		.from(cubes)
-		.where(
-			and(
-				eq(cubes.draftId, params.id),
-				eq(cubes.picked, true),
-				isNull(cubes.bundleParentIndex),
-				eq(cubes.isFree, false)
-			)
-		)
-		.groupBy(cubes.owner);
-	const picked = new Map(counts.map((r) => [r.owner, r.n]));
-	// Completing a deck is not enough while seats are open: finishing now would
-	// close the draft before the remaining participants could join.
-	const rosterFull = participants.length >= (draft.numberOfPlayers ?? 0);
-	const allDone =
-		participants.length > 0 &&
-		rosterFull &&
-		participants.every((p) => (picked.get(p) ?? 0) >= target);
-	if (allDone) {
-		const finished = await db
-			.update(drafts)
-			.set({ status: 'finished' })
-			.where(and(eq(drafts.id, params.id), inArray(drafts.status, ['waiting', 'active'])))
-			.returning({ id: drafts.id });
-		if (finished.length > 0) await recordCubeLaunch(env.DB, params.id);
-	}
+	if (claimed.length === 0) return fail(409, 'Pick is not available in your current pack or deck');
+	if (completed.length > 0) await recordCubeLaunch(env.DB, params.id);
 
 	return Response.json({ ok: true });
 };
