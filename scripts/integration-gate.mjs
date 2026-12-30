@@ -14,10 +14,12 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, openSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const PORT = 4173;
 const BASE = `http://localhost:${PORT}`;
-const LOG = '/tmp/opencode/ygo-integration-gate.log';
+const LOG = join(tmpdir(), 'ygo-integration-gate.log');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let server;

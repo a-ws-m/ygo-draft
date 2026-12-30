@@ -178,8 +178,8 @@ pnpm exec wrangler secret put DISCORD_CLIENT_SECRET
 pnpm exec wrangler secret put GOOGLE_CLIENT_ID      # unused until provided
 pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET  # unused until provided
 
-# 3. Deploy the Worker.
-pnpm exec wrangler deploy
+# 3. Deploy the Worker. `pnpm deploy` runs unit + the one-build integration gate first.
+pnpm deploy
 ```
 
 - **Turnstile sitekey.** Replace the committed test value in `wrangler.jsonc` → `vars.TURNSTILE_SITEKEY` with the real sitekey registered for the production origin.

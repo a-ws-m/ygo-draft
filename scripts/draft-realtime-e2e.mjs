@@ -20,6 +20,8 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { init, applyAction, toWireState } from '../worker/draft-engine.ts';
 import { rochesterPlan } from '../src/lib/utils/rochester.ts';
 
@@ -1377,7 +1379,7 @@ function seedLocalDb() {
 		misc_info: [{ md_rarity: 'Common' }]
 	});
 	const sql = `INSERT OR IGNORE INTO cards (id, name, type, api_data) VALUES (${CARD_ID}, 'Blue-Eyes White Dragon', 'Normal Monster', '${apiData}');`;
-	const file = '/tmp/opencode/ygo-seed.sql';
+	const file = join(tmpdir(), `ygo-seed-${process.pid}.sql`);
 	writeFileSync(file, sql);
 	const seed = spawnSync(
 		'pnpm',

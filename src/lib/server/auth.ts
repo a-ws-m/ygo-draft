@@ -8,7 +8,7 @@ import {
 	DISCORD_CLIENT_SECRET
 } from '$app/env/private';
 import { building } from '$app/env';
-import { waitUntil } from 'cloudflare:workers';
+import { env, waitUntil } from 'cloudflare:workers';
 import { betterAuth } from 'better-auth/minimal';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { anonymous, captcha } from 'better-auth/plugins';
@@ -19,6 +19,7 @@ import { db } from '#lib/server/db/index.ts';
 import * as schema from '#lib/server/db/schema.ts';
 import { sendEmail } from '#lib/server/email.ts';
 import { generateUniqueDisplayName } from '#lib/server/display-name.ts';
+import { relinkParticipants } from '#lib/server/participant-link.ts';
 
 /**
  * Cloudflare's always-passing Turnstile *test* secret. Used only when no real
@@ -175,6 +176,25 @@ export const auth = betterAuth({
 			onLinkAccount: async ({ anonymousUser, newUser }) => {
 				const from = anonymousUser.user.id;
 				const to = newUser.user.id;
+				// Migrate D1 rosters and the live DO state together. If both accounts
+				// already hold a seat in the same draft, abort the link rather than
+				// creating two seats for one person.
+				const linkedDrafts = await db
+					.select({ id: schema.drafts.id, participants: schema.drafts.participants })
+					.from(schema.drafts)
+					.where(sql`${schema.drafts.participants} LIKE ${'%' + from + '%'}`);
+				for (const draft of linkedDrafts) {
+					const next = relinkParticipants(draft.participants ?? [], from, to);
+					if (!next) throw new Error('Cannot link accounts: both hold a seat in the same draft');
+					const room = env.DRAFT_ROOM;
+					if (room) {
+						const relinked = await room.getByName(draft.id).relinkParticipant(from, to);
+						if (!relinked) throw new Error('Cannot link accounts: draft seat collision');
+					}
+					await db.run(
+						sql`UPDATE drafts SET participants = ${JSON.stringify(next)} WHERE id = ${draft.id}`
+					);
+				}
 				await db.run(sql`UPDATE drafts SET created_by = ${to} WHERE created_by = ${from}`);
 				await db.run(sql`UPDATE cubes SET owner = ${to} WHERE owner = ${from}`);
 				// A finished draft's launch row is attributed to its creator, who may
@@ -189,12 +209,6 @@ export const auth = betterAuth({
 				// link on a PK clash.
 				await db.run(
 					sql`UPDATE OR REPLACE cube_favourites SET user_id = ${to} WHERE user_id = ${from}`
-				);
-				// `participants` is a JSON text array; uuids are unambiguous
-				// substrings, so a plain `replace()` is safe. `LIKE` keeps the scan
-				// to rows that actually mention the id.
-				await db.run(
-					sql`UPDATE drafts SET participants = replace(participants, ${from}, ${to}) WHERE participants LIKE ${'%' + from + '%'}`
 				);
 				// The anon row is deleted right after this callback returns, so the
 				// guest's `name` and `pfp_*` are lost unless copied onto the new user.

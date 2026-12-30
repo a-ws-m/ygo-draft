@@ -20,6 +20,8 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -736,7 +738,7 @@ function seedLocalDb() {
 		});
 		return `INSERT OR IGNORE INTO cards (id, name, type, api_data) VALUES (${c.id}, '${c.name}', 'Normal Monster', '${apiData}');`;
 	}).join('\n');
-	const file = '/tmp/opencode/ygo-cubes-seed.sql';
+	const file = join(tmpdir(), `ygo-cubes-seed-${process.pid}.sql`);
 	writeFileSync(file, sql);
 	run(['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file]);
 }

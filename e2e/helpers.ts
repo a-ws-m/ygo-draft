@@ -9,6 +9,8 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { rochesterPlan } from '../src/lib/utils/rochester.ts';
 
 export const BASE = process.env.BASE_URL ?? 'http://localhost:4173';
@@ -45,7 +47,7 @@ export function seedLocalD1() {
 		(c) =>
 			`INSERT OR IGNORE INTO cards (id,name,type,api_data) VALUES (${c.id}, '${c.name}', 'Normal Monster', '${apiData}');`
 	).join('\n');
-	const file = '/tmp/opencode/ygo-e2e-seed.sql';
+	const file = join(tmpdir(), `ygo-e2e-seed-${process.pid}.sql`);
 	writeFileSync(file, sql);
 	run(['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file]);
 }

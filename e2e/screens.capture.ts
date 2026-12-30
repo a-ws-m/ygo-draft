@@ -16,6 +16,7 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { BASE, CARDS, createDraft, openDraft, signIn, signUpPermanent } from './helpers';
 
@@ -46,7 +47,7 @@ function deleteScreensCube(name: string, email: string) {
 		`delete from session where user_id in (select id from user where email = '${email}')`,
 		`delete from user where email = '${email}'`
 	].join(';\n');
-	const file = '/tmp/opencode/ygo-screens-cleanup.sql';
+	const file = path.join(tmpdir(), `ygo-screens-cleanup-${process.pid}.sql`);
 	writeFileSync(file, sql);
 	const r = spawnSync(
 		'pnpm',

@@ -15,6 +15,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { BASE, CARDS, signIn, signUpPermanent } from './helpers';
 
@@ -33,7 +34,7 @@ test.beforeAll(() => {
 		`delete from cube_launches where cube_id in (select id from public_cubes where name like 'E2E Browser%')`,
 		`delete from public_cubes where name like 'E2E Browser%'`
 	].join(';\n');
-	const file = '/tmp/opencode/ygo-cubes-browser-cleanup.sql';
+	const file = path.join(tmpdir(), `ygo-cubes-browser-cleanup-${process.pid}.sql`);
 	writeFileSync(file, sql);
 	const r = spawnSync(
 		'pnpm',

@@ -694,6 +694,25 @@ export class DraftRoom extends DurableObject {
 		return this.users();
 	}
 
+	/**
+	 * RPC: migrate one live seat from an anonymous id to its permanent account.
+	 * Returns false when the destination already holds a seat in this draft, so the
+	 * linker can abort instead of creating two seats for one person.
+	 */
+	async relinkParticipant(from: string, to: string): Promise<boolean> {
+		if (!from || !to || from === to) return true;
+		const state = await this.currentState();
+		if (!state) return true; // waiting room roster lives in D1
+		const index = state.participants.indexOf(from);
+		if (index === -1) return true;
+		if (state.participants.includes(to)) return false;
+		state.participants[index] = to;
+		await this.ctx.storage.put(STATE_KEY, toWireState(state));
+		this.sendToAll({ type: 'state', state: toWireState(state) });
+		await this.broadcastNames();
+		return true;
+	}
+
 	/** Current authoritative wire state, or null if the draft has not started. */
 	async getState(draftId: string): Promise<WireState | null> {
 		void draftId; // the DO is per-draft; the id is documentation only
@@ -1021,8 +1040,9 @@ export class DraftRoom extends DurableObject {
 	/**
 	 * Fired when the earliest persisted deadline passes. Idempotent and ordered:
 	 * reclaim the Discord room, then the persisted state, then schedule whatever
-	 * deadline is left. A draft that idled out before finishing is force-closed in
-	 * D1; a draft with no binding just consumes the alarm (web semantics preserved).
+	 * deadline is left. Channel expiry is channel cleanup only: it must never
+	 * declare an unfinished draft finished. Draft completion is owned by the
+	 * engine/finish paths; retention owns abandoned rows.
 	 */
 	async alarm(): Promise<void> {
 		const now = Date.now();
@@ -1039,17 +1059,6 @@ export class DraftRoom extends DurableObject {
 		if (stateAt !== undefined && now >= stateAt) {
 			await this.ctx.storage.deleteAll();
 			this.state = undefined;
-		}
-		// The room died while the draft was still live: close it in D1 and arm the
-		// storage reclamation the finish path would otherwise own.
-		if (bindingCleared && stateAt === undefined) {
-			await this.env.DB.prepare(
-				`UPDATE drafts SET status = 'finished', finished_at = unixepoch()
-				  WHERE id = ? AND status <> 'finished'`
-			)
-				.bind(draftId)
-				.run();
-			await this.ctx.storage.put(STATE_DELETE_AT_KEY, Date.now() + STATE_TTL_MS);
 		}
 		// A push failed earlier: retry it now that its deadline has elapsed. A
 		// second failure re-arms (until `PUSH_MAX_ATTEMPTS`); the binding is reloaded

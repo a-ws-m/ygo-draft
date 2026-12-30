@@ -46,7 +46,12 @@ import {
 	setBindingAnnouncement,
 	type Binding
 } from './data.ts';
-import { addChannelMember, createPrivateChannel, deleteChannel } from './channels.ts';
+import {
+	addChannelMember,
+	createPrivateChannel,
+	deleteChannel,
+	removeChannelMember
+} from './channels.ts';
 import { announceLfg, LFG_CHANNEL_ID } from './announce.ts';
 import {
 	cardIdsWithBundles,
@@ -517,11 +522,13 @@ async function join(
 	const live = draft.draftMethod !== 'asynchronous';
 	const waiting = draft.status === 'waiting';
 
+	// A joined seat must not overflow a draft that is already full on the web,
+	// whether this is the first Discord join or the room already exists.
+	if (waiting && live && (await waitingRoomFull(draft, userId)))
+		return report(interaction, applicationId, viaButton, note('This draft is full.'));
+
 	let binding = await getBindingByDraft(db, draftId);
 	if (!binding) {
-		// A joined seat must not overflow a draft that is already full on the web.
-		if (waiting && live && (await waitingRoomFull(draft, userId)))
-			return report(interaction, applicationId, viaButton, note('This draft is full.'));
 		binding = await ensureRoom(db, interaction, draft, snowflake);
 		if (!binding)
 			return report(
@@ -540,8 +547,17 @@ async function join(
 	}
 
 	// Live drafts track seats (atomic append, so a concurrent join is never lost);
-	// async drafts are web-only.
-	if (waiting && live) await appendParticipant(db, draftId, userId, draft.numberOfPlayers ?? 0);
+	// async drafts are web-only. If a race filled the last seat after the read,
+	// undo the channel membership instead of admitting a non-participant.
+	if (waiting && live && !(draft.participants ?? []).includes(userId)) {
+		const seated = await appendParticipant(db, draftId, userId, draft.numberOfPlayers ?? 0);
+		if (!seated) {
+			await removeChannelMember(env, binding.channelId, snowflake).catch((e) =>
+				console.error('Discord removeChannelMember after full failed', e)
+			);
+			return report(interaction, applicationId, viaButton, note('This draft is full.'));
+		}
+	}
 
 	await touchRoom(draftId, draft.draftMethod);
 	// The DO is the single writer for the announcement: poke it to re-render the
@@ -691,8 +707,8 @@ async function appendParticipant(
 	draftId: string,
 	userId: string,
 	cap: number
-): Promise<void> {
-	await db
+): Promise<boolean> {
+	const updated = await db
 		.update(drafts)
 		.set({ participants: sql`json_insert(${drafts.participants}, '$[#]', ${userId})` })
 		.where(
@@ -702,7 +718,9 @@ async function appendParticipant(
 				sql`json_array_length(${drafts.participants}) < ${cap}`,
 				sql`not exists (select 1 from json_each(${drafts.participants}) where value = ${userId})`
 			)
-		);
+		)
+		.returning({ id: drafts.id });
+	return updated.length > 0;
 }
 
 /** Private reply for a deferred interaction: followup when a message was updated. */

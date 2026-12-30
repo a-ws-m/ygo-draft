@@ -173,6 +173,19 @@ export async function addChannelMember(
 	}
 }
 
+/** Remove one member from the room's private thread (best effort). */
+export async function removeChannelMember(
+	env: Env,
+	threadId: string,
+	userSnowflake: string
+): Promise<void> {
+	const res = await discordApi(env, `/channels/${threadId}/thread-members/${userSnowflake}`, {
+		method: 'DELETE'
+	});
+	if (!res.ok && res.status !== 404)
+		throw new Error(`Discord removeChannelMember ${threadId}/${userSnowflake} → ${res.status}`);
+}
+
 /** Delete the room (a thread). `true` on success or if it was already gone (404). */
 export async function deleteChannel(env: Env, channelId: string): Promise<boolean> {
 	const res = await discordApi(env, `/channels/${channelId}`, { method: 'DELETE' });
