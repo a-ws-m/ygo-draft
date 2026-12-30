@@ -24,6 +24,7 @@
 		"test:async": "node scripts/async-draft-e2e.mjs",
 		"test:lighthouse": "node scripts/lighthouse-profiles.mjs",
 		"test:cubes": "node scripts/cubes-e2e.mjs",
+		"test:discord": "node scripts/discord-selfcheck.mjs",
 		"test:account-link": "node scripts/account-link-e2e.mjs",
 		"test:integration": "node scripts/integration-gate.mjs",
 		"test:unit": "vitest run",

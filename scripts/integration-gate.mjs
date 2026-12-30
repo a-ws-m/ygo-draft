@@ -13,13 +13,17 @@
  * Run: pnpm test:integration
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { closeSync, existsSync, openSync, readFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const PORT = 4173;
 const BASE = `http://localhost:${PORT}`;
 const LOG = join(tmpdir(), 'ygo-integration-gate.log');
+// One throwaway D1 per gate run: a stale local database can no longer make the
+// gate pass or fail based on another lane's state.
+const PERSIST_TO = mkdtempSync(join(tmpdir(), 'ygo-gate-'));
+const GATE_ENV = { ...process.env, WRANGLER_PERSIST_TO: PERSIST_TO };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let server;
@@ -45,7 +49,7 @@ function run(label, args, env = {}) {
 	const started = Date.now();
 	const result = spawnSync('pnpm', args, {
 		stdio: 'inherit',
-		env: { ...process.env, ...env }
+		env: { ...GATE_ENV, ...env }
 	});
 	if (result.status !== 0) throw new Error(`${label} failed (exit ${result.status})`);
 	console.log(`=== ${label} passed in ${((Date.now() - started) / 1000).toFixed(1)}s ===`);
@@ -62,13 +66,15 @@ async function startServer() {
 			'wrangler',
 			'dev',
 			'worker/index.ts',
+			'--persist-to',
+			PERSIST_TO,
 			'--port',
 			String(PORT),
 			'--infer-origin-from-routes=false',
 			'--var',
 			`BETTER_AUTH_URL:${BASE}`
 		],
-		{ stdio: ['ignore', logFd, logFd], detached: true }
+		{ stdio: ['ignore', logFd, logFd], detached: true, env: GATE_ENV }
 	);
 
 	for (let i = 0; i < 240; i++) {
@@ -123,6 +129,7 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
 
 try {
 	run('build', ['build'], { VITE_E2E: '1' });
+	run('typecheck', ['exec', 'svelte-check', '--tsconfig', './tsconfig.json']);
 	run('local D1 migrations', [
 		'exec',
 		'wrangler',
@@ -130,7 +137,10 @@ try {
 		'migrations',
 		'apply',
 		'ygo-draft',
-		'--local'
+		'--local',
+		'--force',
+		'--persist-to',
+		PERSIST_TO
 	]);
 	await startServer();
 
@@ -144,6 +154,8 @@ try {
 		E2E_EXTERNAL_SERVER: '1'
 	});
 	run('cube library', ['test:cubes'], env);
+	run('Discord interactions', ['test:discord'], { PORT: '4191', MOCK_PORT: '4192' });
+	run('account link', ['test:account-link'], { PORT: '4178' });
 
 	console.log('\nALL INTEGRATION PASS');
 } catch (err) {
@@ -152,4 +164,5 @@ try {
 	process.exitCode = 1;
 } finally {
 	stopServer();
+	rmSync(PERSIST_TO, { recursive: true, force: true });
 }

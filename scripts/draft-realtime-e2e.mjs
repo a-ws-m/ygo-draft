@@ -27,6 +27,8 @@ import { rochesterPlan } from '../src/lib/utils/rochester.ts';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const card = (index) => ({ index });
+const PERSIST_TO = process.env.WRANGLER_PERSIST_TO;
+const persistArgs = PERSIST_TO ? ['--persist-to', PERSIST_TO] : [];
 const pretty = (s) => JSON.stringify(s);
 
 // ───────────────────────────── 1. Engine rules ─────────────────────────────
@@ -477,7 +479,18 @@ async function signIn() {
 function d1Json(sql) {
 	const r = spawnSync(
 		'pnpm',
-		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--json', '--command', sql],
+		[
+			'exec',
+			'wrangler',
+			'd1',
+			'execute',
+			'ygo-draft',
+			'--local',
+			'--json',
+			'--command',
+			sql,
+			...persistArgs
+		],
 		{ encoding: 'utf8' }
 	);
 	if (r.status !== 0) throw new Error(`d1 query failed: ${r.stderr || r.stdout}`);
@@ -487,7 +500,7 @@ function d1Json(sql) {
 function d1Exec(sql) {
 	const r = spawnSync(
 		'pnpm',
-		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--command', sql],
+		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--command', sql, ...persistArgs],
 		{ stdio: 'inherit' }
 	);
 	if (r.status !== 0) throw new Error(`d1 exec failed: ${sql}`);
@@ -583,6 +596,7 @@ async function getTicket(id, cookie) {
 class Room {
 	constructor(name) {
 		this.name = name;
+		this.userId = '';
 		this.states = 0;
 		this.state = null;
 		this.events = [];
@@ -659,32 +673,49 @@ class Room {
 	}
 }
 
-/** Decide the next action from the authoritative state (drives the whole draft). */
-function nextAction(s) {
+/**
+ * Decide the next action from the acting seat's own projection. Each client can
+ * only see its own deck/pack, so the driver must ask the seat that owns the turn.
+ */
+function nextAction(A, B) {
+	const s = A.state;
 	if (!s || s.finished) return null;
+	const roomFor = (uid) => (uid === A.userId ? A : B);
 	if (s.draftMethod === 'winston') {
 		const uid = s.participants[s.currentPlayer];
-		const canDecline = s.deck.length > 0 && s.currentPileIndex < s.piles.length - 1;
-		return { userId: uid, action: { action: canDecline ? 'decline' : 'pick' } };
+		const room = roomFor(uid);
+		return {
+			userId: uid,
+			room,
+			action: { action: room.state.canDecline ? 'decline' : 'pick' }
+		};
 	}
 	if (s.draftMethod === 'rochester') {
 		for (let i = 0; i < s.participants.length; i++) {
 			if (s.selectedPlayers.includes(i)) continue;
-			const pack = s.rounds[s.currentRound]?.[s.currentPackIndex[i]];
+			const uid = s.participants[i];
+			const room = roomFor(uid);
+			const pack = room.state.rounds[room.state.currentRound]?.[room.state.currentPackIndex[i]];
 			if (pack?.length)
-				return { userId: s.participants[i], action: { action: 'pick', cardIndex: pack[0].index } };
+				return { userId: uid, room, action: { action: 'pick', cardIndex: pack[0].index } };
 		}
 		return null;
 	}
 	if (s.draftMethod === 'grid') {
 		const uid = s.participants[s.currentPlayer];
+		const room = roomFor(uid);
 		for (let r = 0; r < s.grid.length; r++)
 			if (s.grid[r].some(Boolean))
-				return { userId: uid, action: { action: 'grid-select', selectionType: 'row', index: r } };
+				return {
+					userId: uid,
+					room,
+					action: { action: 'grid-select', selectionType: 'row', index: r }
+				};
 		for (let c = 0; c < s.grid.length; c++)
 			if (s.grid.some((row) => row[c]))
 				return {
 					userId: uid,
+					room,
 					action: { action: 'grid-select', selectionType: 'column', index: c }
 				};
 		return null;
@@ -692,9 +723,24 @@ function nextAction(s) {
 	return null;
 }
 
+/** Public fields only: private decks, piles, packs and decline availability are per viewer. */
+function publicState(s) {
+	const copy = { ...s, roundCount: s.rounds?.length ?? 0 };
+	for (const key of ['deck', 'piles', 'rounds', 'draftedDecks', 'canDecline']) delete copy[key];
+	return copy;
+}
+
 function assertConverged(A, B, where) {
 	assert(A.state && B.state, `${where}: both clients have state`);
-	assert.equal(pretty(A.state), pretty(B.state), `${where}: A and B states identical`);
+	assert.deepEqual(publicState(A.state), publicState(B.state), `${where}: public states identical`);
+	for (const room of [A, B]) {
+		const visible =
+			room.state.finished && room.state.showAllDecks ? room.state.participants.length : 1;
+		assert(
+			room.state.draftedDecks.filter((deck) => deck.length > 0).length <= visible,
+			`${where}: ${room.name} sees only public or own decks`
+		);
+	}
 }
 
 /** A roster/presence frame must carry `{ id, name }` for the lobby, sourced from the D1 user table. */
@@ -734,6 +780,8 @@ async function runDraft(method) {
 
 	const A = new Room(`A:${method}`);
 	const B = new Room(`B:${method}`);
+	A.userId = u1.id;
+	B.userId = u2.id;
 	await A.open(id, t1);
 	await B.open(id, t2);
 	await Promise.all([
@@ -759,9 +807,9 @@ async function runDraft(method) {
 	let illegalChecked = false;
 	while (!A.state.finished && actions < 300) {
 		assertConverged(A, B, `${method} before action ${actions}`);
-		const step = nextAction(A.state);
+		const step = nextAction(A, B);
 		assert(step, `${method}: an action is always available mid-draft`);
-		const actor = step.userId === u1.id ? A : B;
+		const actor = step.room;
 
 		const vA = A.states;
 		const vB = B.states;
@@ -818,11 +866,28 @@ async function runDraft(method) {
 	// Winston consumes the whole 24-card pool (12 each), Rochester stops at its
 	// 10-card target, and 3×3 Grid overshoots the 8-card target to 9.
 	const deckLength = method === 'rochester' ? 10 : method === 'winston' ? 12 : 9;
-	assert.deepEqual(
-		A.state.draftedDecks.map((deck) => deck.length),
-		[deckLength, deckLength],
-		`${method}: final decks are ${deckLength} cards each`
-	);
+	const seenDecks = A.state.draftedDecks.filter((deck) => deck.length > 0);
+	if (A.state.showAllDecks) {
+		assert.deepEqual(
+			A.state.draftedDecks.map((deck) => deck.length),
+			[deckLength, deckLength],
+			`${method}: final decks are ${deckLength} cards each`
+		);
+	} else {
+		assert.equal(seenDecks.length, 1, `${method}: A sees exactly its own final deck`);
+		assert.equal(
+			B.state.draftedDecks.filter((deck) => deck.length > 0).length,
+			1,
+			`${method}: B sees exactly its own final deck`
+		);
+		const ownB = B.state.draftedDecks.find((deck) => deck.length > 0)?.length ?? 0;
+		if (method === 'winston') {
+			assert.equal(seenDecks[0].length + ownB, 24, 'winston: decks partition the pool');
+		} else {
+			assert.equal(seenDecks[0].length, deckLength, `${method}: own deck has ${deckLength} cards`);
+			assert.equal(ownB, deckLength, `${method}: other own deck has ${deckLength} cards`);
+		}
+	}
 
 	const errorsBefore = A.errors.length;
 	const statesBeforeA = A.states;
@@ -884,6 +949,8 @@ async function runReconnect() {
 
 	const A = new Room('A:reconnect');
 	let B = new Room('B:reconnect');
+	A.userId = u1.id;
+	B.userId = u2.id;
 	await A.open(id, await getTicket(id, c1));
 	await B.open(id, await getTicket(id, c2));
 	await Promise.all([
@@ -904,8 +971,8 @@ async function runReconnect() {
 
 	// Advance a couple of actions with both connected.
 	for (let i = 0; i < 2 && !A.state.finished; i++) {
-		const step = nextAction(A.state);
-		const actor = step.userId === u1.id ? A : B;
+		const step = nextAction(A, B);
+		const actor = step.room;
 		const vA = A.states;
 		const vB = B.states;
 		actor.action(step.action);
@@ -917,13 +984,14 @@ async function runReconnect() {
 	}
 
 	// Drop B, reconnect as a brand-new socket.
-	const snapshotBefore = pretty(A.state);
+	const snapshotBefore = pretty(B.state);
 	B.close();
 	await A.waitFor((r) => r.presence.length === 1, 'presence down to 1');
 	// The dropped seat is still a stored participant: the names frame (not presence)
 	// must keep naming it — the whole point of the fix.
 	assertNamesCoverParticipants(A, A.state.participants, 'reconnect names while B disconnected');
 	B = new Room('B2:reconnect');
+	B.userId = u2.id;
 	await B.open(id, await getTicket(id, c2));
 	await B.waitFor((r) => r.state?.started, 'reconnect resynced state');
 	assert.equal(
@@ -940,8 +1008,8 @@ async function runReconnect() {
 	// Finish the draft with the reconnected client.
 	let actions = 0;
 	while (!A.state.finished && actions < 300) {
-		const step = nextAction(A.state);
-		const actor = step.userId === u1.id ? A : B;
+		const step = nextAction(A, B);
+		const actor = step.room;
 		const vA = A.states;
 		const vB = B.states;
 		actor.action(step.action);
@@ -988,6 +1056,8 @@ async function runGridIndivisible() {
 
 	const A = new Room('A:grid-indivisible');
 	const B = new Room('B:grid-indivisible');
+	A.userId = u1.id;
+	B.userId = u2.id;
 	await A.open(id, await getTicket(id, u1.cookie));
 	await B.open(id, await getTicket(id, u2.cookie));
 	await Promise.all([
@@ -1002,9 +1072,9 @@ async function runGridIndivisible() {
 
 	let actions = 0;
 	while (!A.state.finished && actions < 50) {
-		const step = nextAction(A.state);
+		const step = nextAction(A, B);
 		assert(step, 'indivisible grid: an action is always available');
-		const actor = step.userId === u1.id ? A : B;
+		const actor = step.room;
 		const vA = A.states;
 		const vB = B.states;
 		actor.action(step.action);
@@ -1016,11 +1086,13 @@ async function runGridIndivisible() {
 		actions += 1;
 	}
 	assert(A.state.finished, 'indivisible grid: draft finished');
-	assert.deepEqual(
-		A.state.draftedDecks.map((d) => d.length),
-		[14, 10],
-		'indivisible grid: uneven decks 14 + 10'
-	);
+	const ownDecks = [
+		...A.state.draftedDecks.filter((deck) => deck.length > 0),
+		...B.state.draftedDecks.filter((deck) => deck.length > 0)
+	]
+		.map((deck) => deck.length)
+		.sort((a, b) => a - b);
+	assert.deepEqual(ownDecks, [10, 14], 'indivisible grid: uneven decks 14 + 10');
 	A.close();
 	B.close();
 	console.log(`PASS  grid indivisible pool (24 cards, target 13): finished, decks 14 + 10`);
@@ -1143,12 +1215,14 @@ async function runAdmission() {
 
 /** Drive a two-client draft to `finished`; returns the action count. */
 async function playOut(A, B, leftId, label, maxActions = 100) {
+	A.userId ||= leftId;
+	B.userId ||= A.state.participants.find((id) => id !== leftId) ?? '';
 	let actions = 0;
 	while (!A.state.finished && actions < maxActions) {
 		assertConverged(A, B, `${label} before action ${actions}`);
-		const step = nextAction(A.state);
+		const step = nextAction(A, B);
 		assert(step, `${label}: an action is always available`);
-		const actor = step.userId === leftId ? A : B;
+		const actor = step.room;
 		const vA = A.states;
 		const vB = B.states;
 		actor.action(step.action);
@@ -1363,7 +1437,17 @@ async function runLargeCubeSmoke() {
 function seedLocalDb() {
 	const migrations = spawnSync(
 		'pnpm',
-		['exec', 'wrangler', 'd1', 'migrations', 'apply', 'ygo-draft', '--local'],
+		[
+			'exec',
+			'wrangler',
+			'd1',
+			'migrations',
+			'apply',
+			'ygo-draft',
+			'--local',
+			'--force',
+			...persistArgs
+		],
 		{ stdio: 'inherit' }
 	);
 	if (migrations.status !== 0) throw new Error('Failed to apply local D1 migrations');
@@ -1383,7 +1467,7 @@ function seedLocalDb() {
 	writeFileSync(file, sql);
 	const seed = spawnSync(
 		'pnpm',
-		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file],
+		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file, ...persistArgs],
 		{ stdio: 'inherit' }
 	);
 	if (seed.status !== 0) throw new Error('Failed to seed local D1');
@@ -1428,6 +1512,7 @@ async function startServer() {
 			'wrangler',
 			'dev',
 			'worker/index.ts',
+			...persistArgs,
 			'--port',
 			String(PORT),
 			'--infer-origin-from-routes=false',

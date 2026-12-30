@@ -13,7 +13,9 @@ import {
 	canDeclineWinston,
 	currentPackFor,
 	init,
-	lastAcceptedPileLabel
+	lastAcceptedPileLabel,
+	projectStateForViewer,
+	relinkStateParticipant
 } from './draft-engine.ts';
 
 function cards(count: number, from = 0): EngineCard[] {
@@ -57,6 +59,81 @@ describe('winston', () => {
 		expect(res.ok).toBe(true);
 		expect(s.finished).toBe(true);
 		expect(res.ok && res.events.some((e) => e.event === 'draft-finished')).toBe(true);
+	});
+});
+
+describe('viewer projection', () => {
+	it('hides the pool, opponents’ decks and non-active Winston piles', () => {
+		const s = init({ ...base, draftMethod: 'winston' }, cards(3));
+		const a = projectStateForViewer(s, 'a');
+		const b = projectStateForViewer(s, 'b');
+		const spectator = projectStateForViewer(s, 'watcher');
+
+		expect(a.deck).toEqual([]);
+		expect(a.deckSize).toBe(0);
+		expect(a.piles.flat()).toHaveLength(1);
+		expect(a.pileSizes).toEqual([1, 1, 1]);
+		expect(a.canDecline).toBe(true);
+		expect(b.piles.flat()).toHaveLength(0);
+		expect(b.canDecline).toBe(false);
+		expect(spectator.piles.flat()).toHaveLength(0);
+
+		applyAction(s, { action: 'pick' }, 'a');
+		expect(projectStateForViewer(s, 'a').draftedDecks.map((d) => d.length)).toEqual([1, 0]);
+		expect(projectStateForViewer(s, 'b').draftedDecks.map((d) => d.length)).toEqual([0, 0]);
+	});
+
+	it('sends a Rochester viewer only their current pack', () => {
+		const s = init(
+			{ ...base, draftMethod: 'rochester', packSize: 3, draftedDeckSize: 4 },
+			cards(12)
+		);
+		const a = projectStateForViewer(s, 'a');
+		expect(a.rounds[0][a.currentPackIndex[0]]).toHaveLength(3);
+		expect(a.rounds[0][a.currentPackIndex[1]]).toHaveLength(0);
+		expect(projectStateForViewer(s, 'watcher').rounds.flat(2)).toHaveLength(0);
+	});
+
+	it('keeps finished decks private unless showAllDecks opted in', () => {
+		const s = init({ ...base, draftMethod: 'winston' }, cards(3));
+		applyAction(s, { action: 'pick' }, 'a');
+		applyAction(s, { action: 'pick' }, 'b');
+		applyAction(s, { action: 'pick' }, 'a');
+		expect(s.finished).toBe(true);
+
+		expect(projectStateForViewer(s, 'a').draftedDecks.map((d) => d.length)).toEqual([2, 0]);
+		expect(projectStateForViewer(s, 'watcher').draftedDecks.map((d) => d.length)).toEqual([0, 0]);
+
+		s.showAllDecks = true;
+		expect(projectStateForViewer(s, 'watcher').draftedDecks.map((d) => d.length)).toEqual([2, 1]);
+	});
+
+	it('does not put the picked card index in the public event', () => {
+		const s = init(
+			{ ...base, draftMethod: 'rochester', packSize: 3, draftedDeckSize: 4 },
+			cards(12)
+		);
+		const pick = s.rounds[0][s.currentPackIndex[0]][0];
+		const res = applyAction(s, { action: 'pick', cardIndex: pick.index }, 'a');
+		const event = res.ok && res.events.find((e) => e.event === 'player-selected');
+		expect(event && 'cardIndex' in event.payload).toBe(false);
+	});
+});
+
+describe('live seat relink', () => {
+	it('renames a seat without moving its deck or order', () => {
+		const s = init({ ...base, draftMethod: 'winston' }, cards(3));
+		applyAction(s, { action: 'pick' }, 'a');
+		expect(relinkStateParticipant(s, 'a', 'permanent')).toBe(true);
+		expect(s.participants).toEqual(['permanent', 'b']);
+		expect(s.draftedDecks[0]).toHaveLength(1);
+	});
+
+	it('refuses a collision with the destination seat', () => {
+		const s = init({ ...base, draftMethod: 'winston' }, cards(3));
+		const before = snapshot(s);
+		expect(relinkStateParticipant(s, 'a', 'b')).toBe(false);
+		expect(snapshot(s)).toBe(before);
 	});
 });
 

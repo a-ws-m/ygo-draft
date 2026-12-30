@@ -19,14 +19,14 @@
 						? 'text-on-primary shadow-ink-sm bg-[var(--primary)]'
 						: 'bg-surface-high text-on-surface'
 				]}
-				title={`Pile ${index + 1}: ${pile.length} cards${draftStore.store.lastAcceptedPile === index ? ' (Last Accepted)' : ''}`}
+				title={`Pile ${index + 1}: ${draftStore.store.pileSizes[index] ?? pile.length} cards${draftStore.store.lastAcceptedPile === index ? ' (Last Accepted)' : ''}`}
 			>
-				{pile.length}
+				{draftStore.store.pileSizes[index] ?? pile.length}
 			</div>
 		{/each}
 		<Badge variant="neutral" size="lg">
 			<span class="mr-gutter-xs">Deck:</span>
-			{draftStore.store.deck?.length || 0}
+			{draftStore.store.deckSize}
 		</Badge>
 		{#if draftStore.store.lastAcceptedPile !== null}
 			<Badge variant="neutral" size="lg">

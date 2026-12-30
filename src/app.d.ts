@@ -22,6 +22,20 @@ declare global {
 		// interface PageData {}
 		// interface PageState {}
 	}
+
+	// Secrets set with `wrangler secret put` are not in `wrangler.jsonc`, so the
+	// generated Env type cannot see them. Declare the two the Discord REST client
+	// reads directly; `$app/env/private` covers the SvelteKit-side names.
+	interface Env {
+		DISCORD_BOT_TOKEN: string;
+		DISCORD_CLIENT_ID: string;
+	}
+	namespace Cloudflare {
+		interface Env {
+			DISCORD_BOT_TOKEN: string;
+			DISCORD_CLIENT_ID: string;
+		}
+	}
 }
 
 export {};

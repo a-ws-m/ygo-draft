@@ -84,6 +84,8 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PERSIST_TO = process.env.WRANGLER_PERSIST_TO;
+const persistArgs = PERSIST_TO ? ['--persist-to', PERSIST_TO] : [];
 
 const PORT = Number(process.env.PORT || 4191);
 const MOCK_PORT = Number(process.env.MOCK_PORT || 4192);
@@ -136,6 +138,8 @@ const LAZY_DRAFT = `selfcheck-lazy-${RUN}`;
 const RACE_DRAFT = `selfcheck-race-${RUN}`;
 const DONE_DRAFT = `selfcheck-done-${RUN}`;
 const FULL_DRAFT = `selfcheck-full-${RUN}`;
+const BOUND_FULL_DRAFT = `selfcheck-bound-full-${RUN}`;
+const BOUND_FULL_CHANNEL = '900000000000000044';
 const BIG_CUBE_ID = `selfcheck-bigcube-${RUN}`;
 const BIG_DRAFT = `selfcheck-big-${RUN}`;
 
@@ -292,7 +296,18 @@ function payloadText(record) {
 function d1Json(sql) {
 	const r = spawnSync(
 		'pnpm',
-		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--json', '--command', sql],
+		[
+			'exec',
+			'wrangler',
+			'd1',
+			'execute',
+			'ygo-draft',
+			'--local',
+			'--json',
+			'--command',
+			sql,
+			...persistArgs
+		],
 		{ encoding: 'utf8' }
 	);
 	if (r.status !== 0) throw new Error(`d1 query failed: ${r.stderr || r.stdout}`);
@@ -317,7 +332,7 @@ DELETE FROM public_cubes WHERE id LIKE 'selfcheck-%';
 DELETE FROM cards WHERE id LIKE 'selfcheck-%';`;
 	const r = spawnSync(
 		'pnpm',
-		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--command', sql],
+		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--command', sql, ...persistArgs],
 		{ encoding: 'utf8' }
 	);
 	if (r.status !== 0) throw new Error(`d1 sweep failed: ${r.stderr || r.stdout}`);
@@ -328,7 +343,17 @@ function seedLocalDb() {
 		const r = spawnSync('pnpm', args, { stdio: 'inherit' });
 		if (r.status !== 0) throw new Error(`pnpm ${args.join(' ')} failed (${r.status})`);
 	};
-	run(['exec', 'wrangler', 'd1', 'migrations', 'apply', 'ygo-draft', '--local']);
+	run([
+		'exec',
+		'wrangler',
+		'd1',
+		'migrations',
+		'apply',
+		'ygo-draft',
+		'--local',
+		'--force',
+		...persistArgs
+	]);
 	sweepLocalDb();
 
 	const apiData = JSON.stringify({ type: 'Normal Monster', desc: 'Discord self-check card' });
@@ -393,7 +418,10 @@ INSERT OR REPLACE INTO drafts
     ('${LAZY_DRAFT}', unixepoch(), '${USER1}', '[]', 'waiting', 'winston', 4, 'lazy-${RUN}', '${CUBE_ID}'),
     ('${RACE_DRAFT}', unixepoch(), '${USER1}', '[]', 'waiting', 'winston', 4, 'race-${RUN}', '${CUBE_ID}'),
     ('${DONE_DRAFT}', unixepoch(), '${USER1}', '[]', 'finished', 'winston', 2, 'done-${RUN}', NULL),
-    ('${FULL_DRAFT}', unixepoch(), '${USER1}', '["${USER1}","${USER2}"]', 'waiting', 'winston', 2, 'full-${RUN}', NULL);
+    ('${FULL_DRAFT}', unixepoch(), '${USER1}', '["${USER1}","${USER2}"]', 'waiting', 'winston', 2, 'full-${RUN}', NULL),
+    ('${BOUND_FULL_DRAFT}', unixepoch(), '${USER1}', '["${USER1}","${USER2}"]', 'waiting', 'winston', 2, 'bound-full-${RUN}', NULL);
+INSERT OR REPLACE INTO discord_bindings (channel_id, guild_id, draft_id, message_id, created_by)
+  VALUES ('${BOUND_FULL_CHANNEL}', '${GUILD_ID}', '${BOUND_FULL_DRAFT}', NULL, '${USER1}');
 
 -- A bound draft with >100 distinct cards, started to exercise the room-message
 -- push through getCardMeta's chunking (100 ids + the join's draft_id = 101).
@@ -486,9 +514,19 @@ INSERT OR REPLACE INTO discord_bindings (channel_id, guild_id, draft_id, message
          ('${PACKDM_ROOM_CHANNEL}', '${GUILD_ID}', '${PACKDM_DRAFT}', NULL, '${PACKDM_USER_A}'),
          ('${MIX_ROOM_CHANNEL}', '${GUILD_ID}', '${MIX_DRAFT}', NULL, '${MIX_USER_A}'),
          ('${FALLBACK_ROOM_CHANNEL}', '${GUILD_ID}', '${FALLBACK_GRID_DRAFT}', NULL, '${USER1}');`;
-	const file = '/tmp/opencode/ygo-discord-selfcheck-seed.sql';
+	const file = join(tmpdir(), `ygo-discord-selfcheck-seed-${process.pid}.sql`);
 	writeFileSync(file, sql);
-	run(['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file]);
+	run([
+		'exec',
+		'wrangler',
+		'd1',
+		'execute',
+		'ygo-draft',
+		'--local',
+		'--file',
+		file,
+		...persistArgs
+	]);
 }
 
 // ── server lifecycle ────────────────────────────────────────────────────────
@@ -509,7 +547,8 @@ function seedLocalR2() {
 			`ygo-draft-images/cards/${CARD_ID}_small`,
 			'--file',
 			FIXTURE,
-			'--local'
+			'--local',
+			...persistArgs
 		],
 		{ encoding: 'utf8' }
 	);
@@ -545,6 +584,7 @@ async function startServers() {
 			'wrangler',
 			'dev',
 			'worker/index.ts',
+			...persistArgs,
 			'--port',
 			String(PORT),
 			'--infer-origin-from-routes=false',
@@ -1078,6 +1118,34 @@ async function checkFinishedGuard() {
 	console.log('PASS  Join on a finished draft -> refusal, no room');
 }
 
+/** An already-bound full draft must enforce the same web/roster cap before adding a member. */
+async function checkBoundFullGuard() {
+	const ack = await pressJoin(
+		BOUND_FULL_DRAFT,
+		GUARD_SNOWFLAKE,
+		'tok-bound-full',
+		'btn-bound-full'
+	);
+	assert.equal(ack.status, 200, 'bound full Join -> 200');
+	assert.equal(ack.body?.type, 6, 'bound full Join defers as a message update (type 6)');
+
+	const reply = await waitForRecord(
+		(r) => r.method === 'POST' && r.path === `/webhooks/${APP_ID}/tok-bound-full`
+	);
+	assert.ok(reply, 'bound full Join replied (followup recorded)');
+	assert.match(JSON.stringify(reply.body), /full/i, 'bound full Join reply says the draft is full');
+	assert.equal(
+		records().filter(
+			(r) =>
+				r.method === 'PUT' &&
+				r.path === `/channels/${BOUND_FULL_CHANNEL}/thread-members/${GUARD_SNOWFLAKE}`
+		).length,
+		0,
+		'bound full Join did not add a thread member'
+	);
+	console.log('PASS  Join on a bound full waiting draft -> refusal, no thread add');
+}
+
 /** A full waiting live draft refuses a non-participant Join, again with no Discord write. */
 async function checkFullGuard() {
 	const ack = await pressJoin(FULL_DRAFT, GUARD_SNOWFLAKE, 'tok-full', 'btn-full');
@@ -1581,8 +1649,11 @@ async function checkRochesterMixed() {
 	assert.equal(start.body?.type, 5, 'mixed rochester start defers (type 5)');
 	await sleep(2000); // let the DO initialize before the socket connects
 
-	// The socket is A's only view: track the latest `state` plus the event stream.
+	// Each participant socket sees only its own deck and current pack. A plays
+	// over the socket; B plays through Discord, but needs a socket to read its own
+	// private pack without exposing it to A.
 	let state = null;
+	let stateB = null;
 	const events = [];
 	const errors = [];
 	const ws = await openDraftSocket(MIX_DRAFT, MIX_USER_A);
@@ -1597,6 +1668,16 @@ async function checkRochesterMixed() {
 		else if (msg.type === 'event') events.push(msg);
 		else if (msg.type === 'error') errors.push(msg);
 	});
+	const wsB = await openDraftSocket(MIX_DRAFT, MIX_USER_B);
+	wsB.addEventListener('message', (ev) => {
+		let msg;
+		try {
+			msg = JSON.parse(ev.data);
+		} catch {
+			return;
+		}
+		if (msg.type === 'state') stateB = msg.state;
+	});
 
 	/** Wait for the latest socket `state` to satisfy `pred`. */
 	const waitState = async (pred, label, ms = 20000) => {
@@ -1606,6 +1687,14 @@ async function checkRochesterMixed() {
 			await sleep(100);
 		}
 		assert.fail(`socket never showed ${label}`);
+	};
+	const waitStateB = async (pred, label, ms = 20000) => {
+		const end = Date.now() + ms;
+		while (Date.now() < end) {
+			if (stateB && pred(stateB)) return stateB;
+			await sleep(100);
+		}
+		assert.fail(`B’s socket never showed ${label}`);
 	};
 	/** A's pick over the socket (the web path). */
 	const socketPick = (cardIndex) =>
@@ -1622,11 +1711,12 @@ async function checkRochesterMixed() {
 
 	try {
 		const initial = await waitState((s) => s.started, 'the initial state');
+		const initialB = await waitStateB((s) => s.started, 'the initial state');
 		const seatA = initial.participants.indexOf(MIX_USER_A);
 		const seatB = initial.participants.indexOf(MIX_USER_B);
 		assert.ok(seatA >= 0 && seatB >= 0, 'both seats are participants');
 		const packA = initial.currentPackIndex[seatA];
-		const packB = initial.currentPackIndex[seatB];
+		const packB = initialB.currentPackIndex[seatB];
 		assert.notEqual(packA, packB, 'the seats start on different packs');
 
 		// A picks over the socket: only A's seat and A's selection change.
@@ -1635,33 +1725,39 @@ async function checkRochesterMixed() {
 		const afterA = await waitState((s) => s.draftedDecks[seatA].length === 1, 'A’s socket pick');
 		assert.deepEqual(afterA.draftedDecks[seatA][0], cardA, 'the socket pick is in A’s deck');
 		assert.deepEqual(afterA.selectedPlayers, [seatA], 'only A has selected so far');
-		assert.equal(afterA.draftedDecks[seatB].length, 0, 'the socket pick did not touch B’s seat');
+		assert.equal(afterA.draftedDecks[seatB].length, 0, 'A cannot see B’s deck');
+		assert.equal(stateB.draftedDecks[seatB].length, 0, 'the socket pick did not touch B’s seat');
 
 		// B picks over Discord; the room must rotate both packs in the same state the
 		// socket sees — the Discord action landed on the socket's room, not a copy.
-		const cardB = initial.rounds[initial.currentRound][packB][1];
+		const cardB = initialB.rounds[initial.currentRound][packB][1];
 		const pickB = await discordPick(cardB.index, 'tok-mix-b');
 		assert.equal(pickB.status, 200, 'B dr:pick -> 200');
 		assert.equal(pickB.body?.type, 4, 'B dr:pick -> ephemeral confirmation (type 4)');
 		assert.match(JSON.stringify(pickB.body), /Picked/, 'B’s Discord pick was accepted');
 
 		const afterBoth = await waitState(
+			(s) => s.selectedPlayers.length === 0 && s.draftedDecks[seatA].length === 1,
+			'the rotation after both picks'
+		);
+		const afterBothB = await waitStateB(
 			(s) => s.selectedPlayers.length === 0 && s.draftedDecks[seatB].length === 1,
 			'the rotation after both picks'
 		);
 		assert.equal(afterBoth.draftedDecks[seatA].length, 1, 'A’s socket pick survived B’s pick');
-		assert.deepEqual(afterBoth.draftedDecks[seatB][0], cardB, 'B’s Discord pick is in B’s deck');
+		assert.deepEqual(afterBothB.draftedDecks[seatB][0], cardB, 'B’s Discord pick is in B’s deck');
+		assert.equal(afterBoth.draftedDecks[seatB].length, 0, 'A cannot see B’s deck after the pick');
 		assert.equal(afterBoth.currentPackIndex[seatA], packB, 'A rotated onto B’s former pack');
 		assert.equal(afterBoth.currentPackIndex[seatB], packA, 'B rotated onto A’s former pack');
 		assert.deepEqual(
 			afterBoth.rounds[afterBoth.currentRound][packB],
-			[initial.rounds[initial.currentRound][packB][0]],
-			'the rotated pack keeps its unpicked card'
+			[initialB.rounds[initialB.currentRound][packB][0]],
+			'A’s new pack keeps B’s unpicked card'
 		);
 		assert.deepEqual(
-			afterBoth.rounds[afterBoth.currentRound][packA],
+			afterBothB.rounds[afterBothB.currentRound][packA],
 			[initial.rounds[initial.currentRound][packA][1]],
-			'A’s former pack keeps its unpicked card'
+			'B’s new pack keeps A’s unpicked card'
 		);
 
 		// The socket saw both seats' picks as events: one from its own action, one
@@ -1688,24 +1784,27 @@ async function checkRochesterMixed() {
 			await waitState((s) => s.draftedDecks[seatA].length === aPicks + 1, 'A’s next socket pick');
 			if (state.finished) break;
 
-			const bPicks = state.draftedDecks[seatB].length;
-			const bCardIndex = state.rounds[state.currentRound][state.currentPackIndex[seatB]][0].index;
+			const bPicks = stateB.draftedDecks[seatB].length;
+			const bCardIndex =
+				stateB.rounds[stateB.currentRound][stateB.currentPackIndex[seatB]][0].index;
 			const reply = await discordPick(bCardIndex, `tok-mix-${guard}`);
 			assert.equal(reply.body?.type, 4, `B’s Discord pick ${guard + 2} -> ephemeral confirmation`);
 			await waitState((s) => s.draftedDecks[seatB].length === bPicks + 1, 'B’s next Discord pick');
 		}
 
 		const done = await waitState((s) => s.finished, 'the finished state');
+		const doneB = await waitStateB((s) => s.finished, 'the finished state');
 		assert.equal(
 			done.draftedDecks[seatA].length,
 			done.draftedDeckSize,
 			'A picked its whole deck over the socket'
 		);
 		assert.equal(
-			done.draftedDecks[seatB].length,
-			done.draftedDeckSize,
+			doneB.draftedDecks[seatB].length,
+			doneB.draftedDeckSize,
 			'B picked its whole deck over Discord'
 		);
+		assert.equal(done.draftedDecks[seatB].length, 0, 'A never saw B’s deck');
 		assert.equal(errors.length, 0, 'no socket action was rejected');
 		assert.equal(
 			d1Json(`select status from drafts where id = '${MIX_DRAFT}'`)[0]?.status,
@@ -1714,6 +1813,7 @@ async function checkRochesterMixed() {
 		);
 	} finally {
 		ws.close();
+		wsB.close();
 	}
 	console.log(
 		'PASS  mixed web + Discord rochester: socket pick + dr:pick share one state, rotation, finish'
@@ -1850,13 +1950,16 @@ async function checkGrid() {
 	);
 	assert.equal(row.body?.type, 6, 'dg:row -> deferred update (type 6)');
 
-	const afterRow = await waitForRecord(() => (patches().length > before ? true : null), 20000);
-	assert.ok(afterRow, 'grid turn message pushed after dg:row');
-	assert.match(
-		payloadText(patches().at(-1)),
-		new RegExp(`dg:col:0:${GRID_DRAFT}`),
-		'grid message offers a column button'
+	const afterRow = await waitForRecord(
+		() =>
+			patches()
+				.slice(before)
+				.some((r) => payloadText(r).includes(`dg:col:0:${GRID_DRAFT}`))
+				? true
+				: null,
+		20000
 	);
+	assert.ok(afterRow, 'grid message offers a column button after dg:row');
 
 	// B takes column 0 → the turn returns to A, so A is nudged a SECOND time. A
 	// per-player (currentPlayer-only) dedupe would have suppressed this.
@@ -2226,6 +2329,7 @@ async function main() {
 	await checkRacedRoom();
 	await checkFinishedGuard();
 	await checkFullGuard();
+	await checkBoundFullGuard();
 	await checkStartUnbound();
 	await checkBigCreate();
 	await checkBigRoomSync();

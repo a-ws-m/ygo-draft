@@ -42,6 +42,51 @@ export const toCube = (c: CubeSelect): CubeRow => ({
 });
 
 /**
+ * Redact pick ownership and — for asynchronous drafts — picks outside the
+ * viewer's own slice. The cube card list stays public so every viewer can
+ * hydrate card bodies; who took what does not.
+ */
+export function projectCubesForViewer(
+	draft: Pick<
+		DraftRow,
+		| 'draft_method'
+		| 'participants'
+		| 'pack_size'
+		| 'picks_per_pack'
+		| 'drafted_deck_size'
+		| 'pool_size'
+		| 'number_of_players'
+	>,
+	cubes: CubeRow[],
+	userId: string | undefined
+): CubeRow[] {
+	const participants = draft.participants ?? [];
+	const participantIndex = userId ? participants.indexOf(userId) : -1;
+	if (participantIndex === -1)
+		return cubes.map((cube) => ({ ...cube, owner: null, picked: false }));
+
+	const async = draft.draft_method === 'asynchronous';
+	const packSize = draft.pack_size ?? 0;
+	const picksPerPack = draft.picks_per_pack ?? 1;
+	const targetDeckSize =
+		draft.drafted_deck_size ||
+		Math.floor((draft.pool_size ?? 0) / Math.max(1, draft.number_of_players ?? 1));
+	const totalPacks = picksPerPack > 0 ? Math.ceil(targetDeckSize / picksPerPack) : 0;
+	const sliceStart = participantIndex * packSize * totalPacks;
+	const sliceEnd = sliceStart + packSize * totalPacks - 1;
+	const inSlice = (index: number | null) =>
+		index !== null && index >= sliceStart && index <= sliceEnd;
+	const visible = (cube: CubeRow) =>
+		inSlice(cube.index) || (cube.bundle_parent_index != null && inSlice(cube.bundle_parent_index));
+
+	return cubes.map((cube) => ({
+		...cube,
+		owner: cube.owner === userId ? cube.owner : null,
+		picked: async ? !!(cube.picked && visible(cube)) : cube.picked
+	}));
+}
+
+/**
  * Project a full stored `api_data` blob to the fields the client actually reads.
  *
  * D1 keeps the whole record — `refreshCardData` and the public-cube seeder read

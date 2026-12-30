@@ -14,6 +14,8 @@ import { join } from 'node:path';
 import { rochesterPlan } from '../src/lib/utils/rochester.ts';
 
 export const BASE = process.env.BASE_URL ?? 'http://localhost:4173';
+const PERSIST_TO = process.env.WRANGLER_PERSIST_TO;
+const persistArgs = PERSIST_TO ? ['--persist-to', PERSIST_TO] : [];
 
 /** Turnstile's always-pass test token (matches the server's test secret). */
 const CAPTCHA = 'XXXX.DUMMY.TOKEN.XXXX';
@@ -30,7 +32,17 @@ export function seedLocalD1() {
 		const r = spawnSync('pnpm', args, { stdio: 'inherit' });
 		if (r.status !== 0) throw new Error(`pnpm ${args.join(' ')} failed (${r.status})`);
 	};
-	run(['exec', 'wrangler', 'd1', 'migrations', 'apply', 'ygo-draft', '--local']);
+	run([
+		'exec',
+		'wrangler',
+		'd1',
+		'migrations',
+		'apply',
+		'ygo-draft',
+		'--local',
+		'--force',
+		...persistArgs
+	]);
 
 	const apiData = JSON.stringify({
 		type: 'Normal Monster',
@@ -49,7 +61,17 @@ export function seedLocalD1() {
 	).join('\n');
 	const file = join(tmpdir(), `ygo-e2e-seed-${process.pid}.sql`);
 	writeFileSync(file, sql);
-	run(['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file]);
+	run([
+		'exec',
+		'wrangler',
+		'd1',
+		'execute',
+		'ygo-draft',
+		'--local',
+		'--file',
+		file,
+		...persistArgs
+	]);
 }
 
 /** Sign a fresh anonymous user into this context (captcha test token always passes). */
@@ -99,7 +121,8 @@ export async function signUpPermanent(
 		'ygo-draft',
 		'--local',
 		'--command',
-		`update user set email_verified = 1 where email = '${email}'`
+		`update user set email_verified = 1 where email = '${email}'`,
+		...persistArgs
 	]);
 	if (r.status !== 0) throw new Error(`marking ${email} verified failed (${r.status})`);
 	return id!;

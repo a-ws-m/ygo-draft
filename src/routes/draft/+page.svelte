@@ -65,9 +65,7 @@
 	const visibleResultDecks = $derived(
 		draftStore.store.participants
 			.map((playerId, index) => ({ playerId, index }))
-			.filter(
-				({ playerId }) => showAllDecks || myIndex === -1 || playerId === draftStore.store.userId
-			)
+			.filter(({ playerId }) => showAllDecks || playerId === draftStore.store.userId)
 	);
 	const activeResultDeck = $derived(
 		visibleResultDecks.find((deck) => deck.index === activeResultIndex) ??
@@ -143,14 +141,19 @@
 		if (chimeEnabled(draftStore.store.userId)) playChime();
 	});
 
-	// Canonical, context-independent projection of the store for e2e convergence
-	// checks: drop the viewer's id and their own (per-player) drafted deck + the
-	// flags derived from them, plus display-only presence metadata, so two clients
+	// Canonical, public projection of the store for e2e convergence checks: drop
+	// the viewer's id and every per-viewer private field (decks, piles, packs,
+	// decline availability), plus display-only presence metadata, so two clients
 	// compare byte-for-byte.
 	const wireState = $derived(
 		JSON.stringify(draftStore.store, (k, v) =>
 			k === 'userId' ||
 			k === 'draftedDeck' ||
+			k === 'draftedDecks' ||
+			k === 'piles' ||
+			k === 'rounds' ||
+			k === 'deck' ||
+			k === 'canDecline' ||
 			k === 'playerFinished' ||
 			k === 'hasSelected' ||
 			// Presence/roster are display-only and depend on when a tab connected:
@@ -164,6 +167,13 @@
 				? undefined
 				: v
 		)
+	);
+	// The per-viewer current Rochester pack, for the e2e action driver. The public
+	// wire-state intentionally omits every pack, including the viewer's own.
+	const ownPack = $derived(
+		myIndex >= 0
+			? JSON.stringify((draftStore.getCurrentPack(myIndex) ?? []).map((card) => card.index))
+			: '[]'
 	);
 
 	function toggleRulesModal() {
@@ -434,6 +444,7 @@
 
 {#if authStore.session && !isLoading && import.meta.env.VITE_E2E}
 	<span hidden data-testid="wire-state">{wireState}</span>
+	<span hidden data-testid="own-pack">{ownPack}</span>
 {/if}
 
 {#if socketDown && !draftStore.store.draftStarted}

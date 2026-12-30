@@ -106,6 +106,16 @@ export interface WireState extends Omit<
 	freeCards: WireCard[];
 }
 
+/** Per-viewer wire state: hidden information is removed, not merely filtered in the UI. */
+export interface ViewerState extends WireState {
+	/** The undealt pool size; the pool contents themselves are not sent. */
+	deckSize: number;
+	/** Pile sizes for the Winston pile picker; pile contents are sent only for the active pile. */
+	pileSizes: number[];
+	/** Server-computed Winston decline availability (the client cannot derive it from masked piles). */
+	canDecline: boolean;
+}
+
 /** The slim per-broadcast projection: keep the cube index (engine key), drop card bodies. */
 export function toWireState(state: DraftState): WireState {
 	const slim = (c: EngineCard): WireCard =>
@@ -124,6 +134,53 @@ export function toWireState(state: DraftState): WireState {
 		) as Record<number, WireCard[]>,
 		freeCards: state.freeCards.map(slim)
 	};
+}
+
+/**
+ * Project one viewer's state. A participant keeps their own deck and, while it is
+ * their turn, the current Winston pile or their current Rochester pack. Everyone
+ * else's decks, future packs and the undealt pool are withheld until the draft
+ * finishes; `showAllDecks` is the results-screen opt-in. Spectators see only open
+ * information (the grid, card counts, roster and current turn).
+ */
+export function projectStateForViewer(state: DraftState, viewerId: string): ViewerState {
+	const wire = toWireState(state);
+	const viewerIndex = state.participants.indexOf(viewerId);
+	const participant = viewerIndex !== -1;
+	const showAll = state.finished && state.showAllDecks;
+	const showDeck = (index: number) => showAll || (participant && index === viewerIndex);
+	const activeWinston =
+		state.draftMethod === 'winston' && participant && viewerIndex === state.currentPlayer;
+	const currentPack = participant ? (state.currentPackIndex[viewerIndex] ?? -1) : -1;
+	return {
+		...wire,
+		deck: [],
+		deckSize: wire.deck.length,
+		pileSizes: wire.piles.map((pile) => pile.length),
+		canDecline: activeWinston && canDeclineWinston(state),
+		draftedDecks: wire.draftedDecks.map((deck, index) => (showDeck(index) ? deck : [])),
+		piles: wire.piles.map((pile, index) =>
+			activeWinston && index === state.currentPileIndex ? pile : []
+		),
+		rounds: wire.rounds.map((round, roundIndex) =>
+			round.map((pack, packIndex) =>
+				participant && roundIndex === state.currentRound && packIndex === currentPack ? pack : []
+			)
+		)
+	};
+}
+
+/**
+ * Move one live seat to a new account id without changing seat order or decks.
+ * Returns false when the destination already holds a seat in this draft.
+ */
+export function relinkStateParticipant(state: DraftState, from: string, to: string): boolean {
+	if (!from || !to || from === to) return true;
+	const index = state.participants.indexOf(from);
+	if (index === -1) return true;
+	if (state.participants.includes(to)) return false;
+	state.participants[index] = to;
+	return true;
 }
 
 export interface DraftInit {
@@ -412,9 +469,7 @@ function applyRochester(s: DraftState, action: DraftAction, playerIndex: number)
 	if (tookBundle && s.bundleSkipTurn) s.skipNext[playerIndex] = true;
 	if (!s.selectedPlayers.includes(playerIndex)) s.selectedPlayers.push(playerIndex);
 
-	const events: DraftEvent[] = [
-		{ event: 'player-selected', payload: { playerIndex, packIndex, cardIndex: action.cardIndex } }
-	];
+	const events: DraftEvent[] = [{ event: 'player-selected', payload: { playerIndex, packIndex } }];
 
 	if (s.selectedPlayers.length === s.numberOfPlayers) {
 		events.push(...rotatePacksAndAdvanceRound(s));
@@ -602,6 +657,8 @@ export interface WinstonTurn {
 	deck: readonly unknown[];
 	piles: readonly { length: number }[];
 	currentPileIndex: number;
+	/** Server-computed availability; the client sees masked piles. */
+	canDecline?: boolean;
 }
 
 /**
@@ -612,6 +669,7 @@ export interface WinstonTurn {
  */
 export function canDeclineWinston(s: WinstonTurn): boolean {
 	if (s.draftMethod !== 'winston') return false;
+	if (typeof s.canDecline === 'boolean') return s.canDecline;
 	return s.deck.length > 0 || s.piles.some((pile, i) => i > s.currentPileIndex && pile.length > 0);
 }
 

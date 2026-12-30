@@ -19,6 +19,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { BASE, CARDS, signIn, signUpPermanent } from './helpers';
 
+const PERSIST_TO = process.env.WRANGLER_PERSIST_TO;
+const persistArgs = PERSIST_TO ? ['--persist-to', PERSIST_TO] : [];
+
 const RUN = Date.now().toString(36);
 const FIXTURE = path.resolve('e2e/fixtures/e2e-cube.csv');
 /** The fixture's card list as the publish API expects it (order is not hashed). */
@@ -38,7 +41,7 @@ test.beforeAll(() => {
 	writeFileSync(file, sql);
 	const r = spawnSync(
 		'pnpm',
-		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file],
+		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file, ...persistArgs],
 		{ stdio: 'inherit' }
 	);
 	if (r.status !== 0) throw new Error(`cube cleanup failed (${r.status})`);

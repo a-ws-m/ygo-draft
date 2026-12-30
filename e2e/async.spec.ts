@@ -199,25 +199,30 @@ test('async draft: multi-pick packs cap the final pack at the deck target', asyn
 	await pickCards(pageB, [15, 16]);
 	await expect(pageB.getByText('Draft Completed!')).toBeVisible();
 
-	const { draft, cubes } = await readDraft(ctxA, id);
+	const { draft, cubes: creatorCubes } = await readDraft(ctxA, id);
+	const { cubes: joinerCubes } = await readDraft(ctxB, id);
 	expect(draft.status).toBe('finished');
 	expect([...draft.participants].sort()).toEqual([creator, joiner].sort());
-	const picked = cubes.filter(
-		(cube) => cube.picked === true && cube.bundle_parent_index == null && !cube.is_free
-	);
-	expect(picked).toHaveLength(16);
-	const byOwner = (owner: string | null) =>
-		picked
-			.filter((cube) => cube.owner === owner)
-			.map((cube) => cube.index)
-			.sort((a, b) => a - b);
-	expect(byOwner(creator)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-	expect(byOwner(joiner)).toEqual([9, 10, 11, 12, 13, 14, 15, 16]);
-	expect(
+	const ownPicks = (cubes: typeof creatorCubes, owner: string) =>
 		cubes.filter(
-			(cube) => cube.picked === false && cube.bundle_parent_index == null && !cube.is_free
-		)
-	).toHaveLength(8);
+			(cube) =>
+				cube.picked === true &&
+				cube.owner === owner &&
+				cube.bundle_parent_index == null &&
+				!cube.is_free
+		);
+	expect(
+		ownPicks(creatorCubes, creator)
+			.map((cube) => cube.index)
+			.sort((a, b) => a - b)
+	).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+	expect(
+		ownPicks(joinerCubes, joiner)
+			.map((cube) => cube.index)
+			.sort((a, b) => a - b)
+	).toEqual([9, 10, 11, 12, 13, 14, 15, 16]);
+	expect(ownPicks(creatorCubes, joiner)).toHaveLength(0);
+	expect(ownPicks(joinerCubes, creator)).toHaveLength(0);
 	await ctxA.close();
 	await ctxB.close();
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { projectApiData, toCard } from './api.ts';
+import { projectApiData, projectCubesForViewer, toCard } from './api.ts';
 
 /**
  * A realistic stored YGOProDeck record. The client reads only a handful of the
@@ -81,5 +81,50 @@ describe('toCard', () => {
 				misc_info: [{ md_rarity: 'Ultra Rare' }]
 			}
 		});
+	});
+});
+
+describe('projectCubesForViewer', () => {
+	const draft = {
+		draft_method: 'asynchronous',
+		participants: ['a', 'b'],
+		pack_size: 2,
+		picks_per_pack: 2,
+		drafted_deck_size: 4,
+		pool_size: 8,
+		number_of_players: 2
+	};
+	const cubes = Array.from({ length: 8 }, (_, index) => ({
+		id: index + 1,
+		draft_id: 'd',
+		card_id: 100 + index,
+		index,
+		owner: index === 1 ? 'a' : index === 5 ? 'b' : null,
+		picked: index === 1 || index === 5,
+		custom_rarity: null,
+		bundle_parent_index: null,
+		is_free: false
+	}));
+
+	it('redacts every pick and owner from a non-participant', () => {
+		const view = projectCubesForViewer(draft, cubes, undefined);
+		expect(view.every((c) => c.picked === false && c.owner === null)).toBe(true);
+	});
+
+	it('keeps a participant’s own slice and owner only', () => {
+		const view = projectCubesForViewer(draft, cubes, 'a');
+		expect(view[1]).toMatchObject({ owner: 'a', picked: true });
+		expect(view[5]).toMatchObject({ owner: null, picked: false });
+		expect(view[6]).toMatchObject({ owner: null, picked: false });
+	});
+
+	it('keeps live picks untouched while redacting other owners', () => {
+		const view = projectCubesForViewer(
+			{ ...draft, draft_method: 'winston', participants: ['a', 'b'] },
+			cubes,
+			'a'
+		);
+		expect(view[5]).toMatchObject({ owner: null, picked: true });
+		expect(view[1]).toMatchObject({ owner: 'a', picked: true });
 	});
 });

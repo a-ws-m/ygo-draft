@@ -20,6 +20,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { BASE, CARDS, createDraft, openDraft, signIn, signUpPermanent } from './helpers';
 
+const PERSIST_TO = process.env.WRANGLER_PERSIST_TO;
+const persistArgs = PERSIST_TO ? ['--persist-to', PERSIST_TO] : [];
+
 const DIR = path.resolve('e2e/__screens__');
 mkdirSync(DIR, { recursive: true });
 
@@ -51,7 +54,7 @@ function deleteScreensCube(name: string, email: string) {
 	writeFileSync(file, sql);
 	const r = spawnSync(
 		'pnpm',
-		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file],
+		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file, ...persistArgs],
 		{ stdio: 'inherit' }
 	);
 	if (r.status !== 0) throw new Error(`screens cube cleanup failed (${r.status})`);

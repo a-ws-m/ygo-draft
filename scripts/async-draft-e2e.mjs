@@ -28,6 +28,8 @@ import { join } from 'node:path';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pretty = (s) => JSON.stringify(s);
+const PERSIST_TO = process.env.WRANGLER_PERSIST_TO;
+const persistArgs = PERSIST_TO ? ['--persist-to', PERSIST_TO] : [];
 
 const PORT = Number(process.env.PORT || 4175);
 const BASE = process.env.BASE_URL || `http://localhost:${PORT}`;
@@ -148,6 +150,7 @@ async function main() {
 				'wrangler',
 				'dev',
 				'worker/index.ts',
+				...persistArgs,
 				'--port',
 				String(PORT),
 				'--infer-origin-from-routes=false',
@@ -255,17 +258,30 @@ async function main() {
 			`pick ${index} -> 200/409 (got ${res.status})`
 		);
 	}
-	const { res: getRes, body: got } = await http(`/api/drafts/${id}`);
+	const { res: getRes, body: got } = await http(`/api/drafts/${id}`, { cookie: u1.cookie });
 	assert.equal(getRes.status, 200, 'GET draft -> 200');
-	const picked = got.cubes.filter((c) => c.picked === true);
-	assert.equal(picked.length, POOL, `all ${POOL} cubes picked`);
+	const ownPicked = got.cubes.filter((c) => c.picked === true);
+	assert.equal(ownPicked.length, SLICE, 'u1 sees only its own picked slice');
+	assert(
+		ownPicked.every((c) => c.owner === u1.id),
+		'u1 sees only its own ownership'
+	);
+	assert(
+		got.cubes.filter((c) => c.index >= SLICE).every((c) => c.picked === false && c.owner === null),
+		'u2 slice is redacted from u1'
+	);
+	const authoritative = d1Json(
+		`select "index", owner, picked from cubes where draft_id = '${id}' order by "index"`
+	);
+	const picked = authoritative.filter((c) => c.picked);
+	assert.equal(picked.length, POOL, `all ${POOL} cubes picked in D1`);
 	const owners = Object.fromEntries(picked.map((c) => [c.index, c.owner]));
 	const expected = Object.fromEntries(
 		Array.from({ length: POOL }, (_, i) => [i, i < SLICE ? u1.id : u2.id])
 	);
-	assert.deepEqual(owners, expected, 'each slice owned by its user');
+	assert.deepEqual(owners, expected, 'each slice owned by its user in D1');
 	console.log(
-		`PASS  completion: ${POOL}/${POOL} cubes picked, split 0-${SLICE - 1} → u1, ${SLICE}-${POOL - 1} → u2`
+		`PASS  completion: ${POOL}/${POOL} cubes picked, split 0-${SLICE - 1} → u1, ${SLICE}-${POOL - 1} → u2; HTTP read redacts u2`
 	);
 
 	// 6. Solo async: the roster is full at creation, so it must start active and
@@ -386,8 +402,22 @@ async function main() {
 	assert.equal(bundleByIndex.get(POOL + 1).picked, false, 'free row survives completion unpicked');
 	assert.equal(
 		bundleGot.body.cubes.filter((c) => c.picked === true).length,
+		SLICE + 1,
+		'u1 sees its 12 pool rows plus the attached child'
+	);
+	assert(
+		bundleGot.body.cubes
+			.filter((c) => c.index >= SLICE && c.index < POOL)
+			.every((c) => c.picked === false && c.owner === null),
+		'u2 bundle slice is redacted from u1'
+	);
+	const bundleAuthoritative = d1Json(
+		`select "index", owner, picked from cubes where draft_id = '${bundleId}' order by "index"`
+	);
+	assert.equal(
+		bundleAuthoritative.filter((c) => c.picked).length,
 		POOL + 1,
-		'completion picked 24 pool rows plus the attached child'
+		'completion picked 24 pool rows plus the attached child in D1'
 	);
 	console.log('PASS  bundled/free claims: child follows parent, free stays out, duplicate atomic');
 
@@ -496,10 +526,21 @@ async function main() {
 	}
 	let multiGot = await getDraft(multiId, u1.cookie);
 	assert.equal(multiGot.body.draft.status, 'finished', 'multi-pick draft finishes');
-	const multiPoolPicked = multiGot.body.cubes.filter(
+	const ownMultiPicked = multiGot.body.cubes.filter(
 		(c) => c.picked === true && c.bundle_parent_index == null && !c.is_free
 	);
-	assert.equal(multiPoolPicked.length, 16, 'two picks per pack across both players');
+	assert.equal(ownMultiPicked.length, 8, 'u1 sees only its eight picks');
+	assert(
+		ownMultiPicked.every((c) => c.owner === u1.id),
+		'u1 sees only its own ownership'
+	);
+	const multiAuthoritative = d1Json(
+		`select "index", owner, picked, bundle_parent_index, is_free from cubes where draft_id = '${multiId}' order by "index"`
+	);
+	const multiPoolPicked = multiAuthoritative.filter(
+		(c) => c.picked && c.bundle_parent_index == null && !c.is_free
+	);
+	assert.equal(multiPoolPicked.length, 16, 'two picks per pack across both players in D1');
 	const multiByOwner = (owner) =>
 		multiPoolPicked
 			.filter((c) => c.owner === owner)
@@ -508,13 +549,14 @@ async function main() {
 	assert.deepEqual(multiByOwner(u1.id), [0, 1, 3, 4, 6, 7, 9, 10], 'u1 two picks per pack');
 	assert.deepEqual(multiByOwner(u2.id), [12, 13, 15, 16, 18, 19, 21, 22], 'u2 two picks per pack');
 	assert.equal(
-		multiGot.body.cubes.filter(
-			(c) => c.picked === false && c.bundle_parent_index == null && !c.is_free
-		).length,
+		multiAuthoritative.filter((c) => !c.picked && c.bundle_parent_index == null && !c.is_free)
+			.length,
 		8,
 		'eight pool rows remain unpicked'
 	);
-	console.log('PASS  multi-pick packs: 2 per pack, 4 packs, 8 picks each, finished');
+	console.log(
+		'PASS  multi-pick packs: 2 per pack, 4 packs, 8 picks each, finished; HTTP read redacts u2'
+	);
 
 	// 10. allowOverlap: build the real payload, then drive it through create/join/pick.
 	const { buildDraftPayload } = await loadDraftCreator();
@@ -602,10 +644,17 @@ async function main() {
 	}
 	const overlapGot = await getDraft(overlapId, u1.cookie);
 	assert.equal(overlapGot.body.draft.status, 'finished', 'overlap draft finishes');
-	const overlapPicked = overlapGot.body.cubes.filter(
+	const ownOverlapPicked = overlapGot.body.cubes.filter(
 		(c) => c.picked === true && c.bundle_parent_index == null && !c.is_free
 	);
-	assert.equal(overlapPicked.length, 16, 'each overlap player picked 8 pool cards');
+	assert.equal(ownOverlapPicked.length, 8, 'u1 sees only its eight overlap picks');
+	const overlapAuthoritative = d1Json(
+		`select card_id, owner, picked, bundle_parent_index, is_free from cubes where draft_id = '${overlapId}'`
+	);
+	const overlapPicked = overlapAuthoritative.filter(
+		(c) => c.picked && c.bundle_parent_index == null && !c.is_free
+	);
+	assert.equal(overlapPicked.length, 16, 'each overlap player picked 8 pool cards in D1');
 	const ownersByCard = new Map();
 	for (const card of overlapPicked) {
 		const owners = ownersByCard.get(card.card_id) ?? new Set();
@@ -680,10 +729,27 @@ async function main() {
 	staggeredGot = await getDraft(staggeredId, u1.cookie);
 	assert.equal(staggeredGot.body.draft.status, 'finished', 'all three finishers finish the draft');
 	assert.equal(staggeredGot.body.draft.participants.length, 3, 'staggered roster has three seats');
-	const staggeredPicked = staggeredGot.body.cubes.filter(
+	const ownStaggeredPicked = staggeredGot.body.cubes.filter(
 		(c) => c.picked === true && c.bundle_parent_index == null && !c.is_free
 	);
-	assert.equal(staggeredPicked.length, 24, 'all three slices were picked');
+	assert.equal(ownStaggeredPicked.length, 8, 'u1 sees only its own finished slice');
+	assert(
+		ownStaggeredPicked.every((c) => c.owner === u1.id),
+		'u1 owns every visible pick'
+	);
+	assert(
+		staggeredGot.body.cubes
+			.filter((c) => c.index >= 8)
+			.every((c) => c.picked === false && c.owner === null),
+		'u2/u3 slices are redacted from u1'
+	);
+	const staggeredAuthoritative = d1Json(
+		`select "index", owner, picked, bundle_parent_index, is_free from cubes where draft_id = '${staggeredId}' order by "index"`
+	);
+	const staggeredPicked = staggeredAuthoritative.filter(
+		(c) => c.picked && c.bundle_parent_index == null && !c.is_free
+	);
+	assert.equal(staggeredPicked.length, 24, 'all three slices were picked in D1');
 	for (const [owner, start] of [
 		[u1.id, 0],
 		[u2.id, 8],
@@ -698,7 +764,9 @@ async function main() {
 			'each staggered seat owns its exact slice'
 		);
 	}
-	console.log('PASS  capacity-3 stagger: early finishers leave seats open; later slices untouched');
+	console.log(
+		'PASS  capacity-3 stagger: early finishers leave seats open; later slices untouched; HTTP read redacts them'
+	);
 
 	// 12. Server-enforced pack order and target cap. Three picks per pack with a
 	// two-card final pack must be capped, and a future pack is never claimable.
@@ -751,7 +819,18 @@ async function main() {
 function d1Json(sql) {
 	const r = spawnSync(
 		'pnpm',
-		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--json', '--command', sql],
+		[
+			'exec',
+			'wrangler',
+			'd1',
+			'execute',
+			'ygo-draft',
+			'--local',
+			'--json',
+			'--command',
+			sql,
+			...persistArgs
+		],
 		{ encoding: 'utf8' }
 	);
 	if (r.status !== 0) throw new Error(`d1 query failed: ${r.stderr || r.stdout}`);
@@ -763,7 +842,17 @@ function seedLocalDb() {
 		const r = spawnSync('pnpm', args, { stdio: 'inherit' });
 		if (r.status !== 0) throw new Error(`pnpm ${args.join(' ')} failed (${r.status})`);
 	};
-	run(['exec', 'wrangler', 'd1', 'migrations', 'apply', 'ygo-draft', '--local']);
+	run([
+		'exec',
+		'wrangler',
+		'd1',
+		'migrations',
+		'apply',
+		'ygo-draft',
+		'--local',
+		'--force',
+		...persistArgs
+	]);
 	const apiData = pretty({
 		type: 'Normal Monster',
 		desc: 'Test card',
@@ -781,7 +870,17 @@ function seedLocalDb() {
 	).join('\n');
 	const file = join(tmpdir(), `ygo-seed-${process.pid}.sql`);
 	writeFileSync(file, sql);
-	run(['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file]);
+	run([
+		'exec',
+		'wrangler',
+		'd1',
+		'execute',
+		'ygo-draft',
+		'--local',
+		'--file',
+		file,
+		...persistArgs
+	]);
 }
 
 function stopServer() {

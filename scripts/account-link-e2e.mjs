@@ -28,9 +28,13 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pretty = (s) => JSON.stringify(s);
+const PERSIST_TO = process.env.WRANGLER_PERSIST_TO;
+const persistArgs = PERSIST_TO ? ['--persist-to', PERSIST_TO] : [];
 
 const PORT = Number(process.env.PORT || 4178);
 const BASE = process.env.BASE_URL || `http://localhost:${PORT}`;
@@ -115,7 +119,18 @@ async function signUpPermanent(email) {
 function d1Json(sql) {
 	const r = spawnSync(
 		'pnpm',
-		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--json', '--command', sql],
+		[
+			'exec',
+			'wrangler',
+			'd1',
+			'execute',
+			'ygo-draft',
+			'--local',
+			'--json',
+			'--command',
+			sql,
+			...persistArgs
+		],
 		{ encoding: 'utf8' }
 	);
 	if (r.status !== 0) throw new Error(`d1 query failed: ${r.stderr || r.stdout}`);
@@ -125,7 +140,7 @@ function d1Json(sql) {
 function d1Exec(sql) {
 	const r = spawnSync(
 		'pnpm',
-		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--command', sql],
+		['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--command', sql, ...persistArgs],
 		{ stdio: 'inherit' }
 	);
 	if (r.status !== 0) throw new Error(`d1 exec failed: ${sql}`);
@@ -148,6 +163,7 @@ async function main() {
 				'wrangler',
 				'dev',
 				'worker/index.ts',
+				...persistArgs,
 				'--port',
 				String(PORT),
 				'--infer-origin-from-routes=false',
@@ -291,7 +307,17 @@ function seedLocalDb() {
 		const r = spawnSync('pnpm', args, { stdio: 'inherit' });
 		if (r.status !== 0) throw new Error(`pnpm ${args.join(' ')} failed (${r.status})`);
 	};
-	run(['exec', 'wrangler', 'd1', 'migrations', 'apply', 'ygo-draft', '--local']);
+	run([
+		'exec',
+		'wrangler',
+		'd1',
+		'migrations',
+		'apply',
+		'ygo-draft',
+		'--local',
+		'--force',
+		...persistArgs
+	]);
 	const apiData = pretty({
 		type: 'Normal Monster',
 		desc: 'Account-link E2E card',
@@ -304,9 +330,19 @@ function seedLocalDb() {
 		misc_info: [{ md_rarity: 'Common' }]
 	});
 	const sql = `INSERT OR IGNORE INTO cards (id, name, type, api_data) VALUES (${CARD_ID}, 'Blue-Eyes White Dragon', 'Normal Monster', '${apiData}');`;
-	const file = '/tmp/opencode/ygo-account-link-seed.sql';
+	const file = join(tmpdir(), `ygo-account-link-seed-${process.pid}.sql`);
 	writeFileSync(file, sql);
-	run(['exec', 'wrangler', 'd1', 'execute', 'ygo-draft', '--local', '--file', file]);
+	run([
+		'exec',
+		'wrangler',
+		'd1',
+		'execute',
+		'ygo-draft',
+		'--local',
+		'--file',
+		file,
+		...persistArgs
+	]);
 }
 
 function stopServer() {

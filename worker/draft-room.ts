@@ -26,6 +26,8 @@ import {
 	applyAction,
 	currentPackFor,
 	init,
+	projectStateForViewer,
+	relinkStateParticipant,
 	toWireState,
 	type ApplyResult,
 	type DraftAction,
@@ -570,6 +572,28 @@ export class DraftRoom extends DurableObject {
 		}
 	}
 
+	/** Send one state frame projected for each socket's own viewer. */
+	private sendStateToAll(state: DraftState, except?: WebSocket): void {
+		for (const ws of this.ctx.getWebSockets()) {
+			if (ws === except) continue;
+			this.sendState(ws, state);
+		}
+	}
+
+	private sendState(socket: WebSocket, state: DraftState | null): void {
+		const viewer = this.ctx.getTags(socket)[0] ?? '';
+		try {
+			socket.send(
+				JSON.stringify({
+					type: 'state',
+					state: state ? projectStateForViewer(state, viewer) : null
+				})
+			);
+		} catch {
+			// Socket died between listing and send; the close handler fixes presence.
+		}
+	}
+
 	/**
 	 * Presence frame: the connected sockets only, in **both** phases. Display-only —
 	 * never a membership signal (a Discord-only member legitimately has none).
@@ -703,12 +727,9 @@ export class DraftRoom extends DurableObject {
 		if (!from || !to || from === to) return true;
 		const state = await this.currentState();
 		if (!state) return true; // waiting room roster lives in D1
-		const index = state.participants.indexOf(from);
-		if (index === -1) return true;
-		if (state.participants.includes(to)) return false;
-		state.participants[index] = to;
+		if (!relinkStateParticipant(state, from, to)) return false;
 		await this.ctx.storage.put(STATE_KEY, toWireState(state));
-		this.sendToAll({ type: 'state', state: toWireState(state) });
+		this.sendStateToAll(state);
 		await this.broadcastNames();
 		return true;
 	}
@@ -853,7 +874,7 @@ export class DraftRoom extends DurableObject {
 			Date.now() + this.idleMs(draft.draft_method ?? undefined)
 		);
 		await this.scheduleAlarm();
-		this.sendToAll({ type: 'state', state: toWireState(state) });
+		this.sendStateToAll(state);
 		this.sendToAll({ type: 'event', event: 'draft-started', payload: { draftId } });
 		await this.broadcastNames();
 		// Refresh the room's Discord message (creates it on the first turn).
@@ -920,8 +941,8 @@ export class DraftRoom extends DurableObject {
 		}
 		// Every successful action is activity: push the room's idle deadline out.
 		await this.touch(state.draftId, this.idleMs(state.draftMethod));
-		// Full authoritative state to everyone — this is what makes desync impossible.
-		this.sendToAll({ type: 'state', state: toWireState(state) });
+		// The authoritative state is persisted once; each socket gets its own projection.
+		this.sendStateToAll(state);
 		for (const event of result.events) {
 			this.sendToAll({ type: 'event', event: event.event, payload: event.payload });
 		}
@@ -990,7 +1011,7 @@ export class DraftRoom extends DurableObject {
 			this.ctx.waitUntil(this.syncWaitingRoom());
 			await this.broadcastNames();
 			const state = await this.currentState();
-			server.send(JSON.stringify({ type: 'state', state: state ? toWireState(state) : null }));
+			this.sendState(server, state);
 			// A reload repairs a room left without its message: re-run the push on
 			// connect. Non-blocking; never throws into the upgrade.
 			if (state) this.ctx.waitUntil(this.ensureRoomMessage(state));
@@ -1016,8 +1037,7 @@ export class DraftRoom extends DurableObject {
 				socket.send(JSON.stringify({ type: 'error', message: result.error }));
 			}
 		} else if (parsed.type === 'snapshot-request') {
-			const state = await this.currentState();
-			socket.send(JSON.stringify({ type: 'state', state: state ? toWireState(state) : null }));
+			this.sendState(socket, await this.currentState());
 		}
 	}
 

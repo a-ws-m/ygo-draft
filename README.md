@@ -153,7 +153,7 @@ pnpm test:async         # Async-draft HTTP flow: solo, bundles/free, join races 
 pnpm test:cubes         # Node e2e for the public cube library (needs `pnpm build`; port 4177)
 ```
 
-`pnpm test:e2e` runs `playwright test`; its config builds with `VITE_E2E=1` and starts `pnpm preview` on port 4173. The standalone realtime and async-draft scripts spawn their own `wrangler dev` on port 4175 and the cube-library script on port 4177; each clears its own port at startup, so they never collide with the Playwright server. `pnpm test:integration` builds once, starts one Worker on 4173, and runs all four suites against it (`LOCAL_D1=1`, `E2E_EXTERNAL_SERVER=1`).
+`pnpm test:e2e` runs `playwright test`; its config builds with `VITE_E2E=1` and starts `pnpm preview` on port 4173. The standalone realtime and async-draft scripts spawn their own `wrangler dev` on port 4175 and the cube-library script on port 4177; each clears its own port at startup, so they never collide with the Playwright server. `pnpm test:integration` builds once, type-checks, and runs every functional suite against a throwaway local D1 + R2 directory (`WRANGLER_PERSIST_TO`, `LOCAL_D1=1`, `E2E_EXTERNAL_SERVER=1`): async HTTP, live WebSocket/HTTP, Playwright, cube library, Discord interactions, and account linking. Migrations run with `--force`, so the gate never prompts.
 
 **Tests never scrape YGOProDeck.** Every regularly-run test seeds its own `cards` rows locally (see `seedLocalDb` in `scripts/draft-realtime-e2e.mjs`) and uses only those ids — `/api/cards` reaches upstream only for ids that are _not_ already in the table, so an unseeded id in a test is a bug. Image fetches (`CARD_IMAGES`) are enqueued only by the daily cron, never by a test path.
 

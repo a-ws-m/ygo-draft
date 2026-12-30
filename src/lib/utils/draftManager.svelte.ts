@@ -6,8 +6,8 @@ import type { DraftCard, PresenceUser } from '#lib/types.ts';
 import {
 	canDeclineWinston,
 	type DraftAction,
-	type WireCard,
-	type WireState
+	type ViewerState,
+	type WireCard
 } from '../../../worker/draft-engine.ts';
 
 /**
@@ -32,7 +32,7 @@ function send(action: DraftAction) {
 const cardsById = new Map<number, DraftCard>();
 const attempted = new Set<number>();
 const pendingHydration = new Set<number>();
-let lastState: WireState | null = null;
+let lastState: ViewerState | null = null;
 
 /** Load card rows (from `api.getCards`) and rebuild the current state from them. */
 export function hydrateCards(rows: CardRow[]) {
@@ -75,7 +75,7 @@ async function fetchMissingCards() {
 }
 
 /** Project the authoritative (id-only) DO state into the fields the views already read. */
-export function applyState(state: WireState | null) {
+export function applyState(state: ViewerState | null) {
 	if (!state) return;
 	lastState = state;
 	const me = draftStore.store.userId;
@@ -112,7 +112,10 @@ export function applyState(state: WireState | null) {
 	draftStore.store.piles = state.piles.map((pile) =>
 		pile.map((card) => withBundle(toDraftCard(card)))
 	);
+	draftStore.store.pileSizes = state.pileSizes;
 	draftStore.store.deck = state.deck.map((card) => withBundle(toDraftCard(card)));
+	draftStore.store.deckSize = state.deckSize;
+	draftStore.store.canDecline = state.canDecline;
 	draftStore.store.rounds = state.rounds.map((round) =>
 		round.map((pack) => pack.map((card) => withBundle(toDraftCard(card))))
 	);

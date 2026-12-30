@@ -28,6 +28,8 @@ interface Session {
 const readWire = async (page: Page): Promise<string> =>
 	(await page.getByTestId('wire-state').textContent()) ?? '';
 const wire = async (page: Page): Promise<any> => JSON.parse(await readWire(page));
+const ownPack = async (page: Page): Promise<number[]> =>
+	JSON.parse((await page.getByTestId('own-pack').textContent()) ?? '[]');
 
 /** Poll until every context holds a non-trivial, byte-identical wire-state. */
 async function expectConverged(pages: Page[], message: string) {
@@ -93,17 +95,18 @@ async function doAction(s: Session, method: Method, w: any) {
 		await actor.getByTestId('grid-confirm').click();
 		return;
 	}
-	// rochester: any player with a non-empty pack who has not selected yet.
-	const idx = w.participants.findIndex(
-		(_: string, i: number) =>
-			!w.selectedPlayers.includes(i) &&
-			(w.rounds[w.currentRound]?.[w.currentPackIndex[i]]?.length ?? 0) > 0
-	);
-	if (idx === -1) throw new Error('rochester: no pick available');
-	const actor = pageFor(s, w.participants[idx]);
-	const cardIndex = w.rounds[w.currentRound][w.currentPackIndex[idx]][0].index;
-	await actor.getByTestId(`card-${cardIndex}`).click();
-	await actor.getByTestId('card-confirm').click();
+	// rochester: ask each seat's own page for its current pack; the public wire
+	// state deliberately contains no packs.
+	for (let i = 0; i < w.participants.length; i++) {
+		if (w.selectedPlayers.includes(i)) continue;
+		const actor = pageFor(s, w.participants[i]);
+		const pack = await ownPack(actor);
+		if (pack.length === 0) continue;
+		await actor.getByTestId(`card-${pack[0]}`).click();
+		await actor.getByTestId('card-confirm').click();
+		return;
+	}
+	throw new Error('rochester: no pick available');
 }
 
 /** Drive the draft to completion, asserting convergence after every action. */
@@ -211,7 +214,6 @@ for (const method of METHODS) {
 		const actingId = w.participants[w.currentPlayer];
 		const actingCtx = actingId === s.aId ? s.ctxA : s.ctxB;
 		const actingPage = actingId === s.aId ? s.A : s.B;
-		const actingIdx = w.participants.indexOf(actingId);
 
 		// A second context for the SAME acting user: two tabs both able to act.
 		const ctxA2 = await browser.newContext();
@@ -225,6 +227,7 @@ for (const method of METHODS) {
 				if (m.type() === 'error') rejections.push(m.text());
 			});
 
+		const ownCards = method === 'rochester' ? await ownPack(actingPage) : [];
 		const action =
 			method === 'winston'
 				? { action: 'pick' }
@@ -234,10 +237,7 @@ for (const method of METHODS) {
 							selectionType: 'row',
 							index: w.grid.findIndex((r: unknown[]) => r.some(Boolean))
 						}
-					: {
-							action: 'pick',
-							cardIndex: w.rounds[w.currentRound][w.currentPackIndex[actingIdx]][0].index
-						};
+					: { action: 'pick', cardIndex: ownCards[0] };
 
 		const before = await readWire(s.A);
 		await Promise.all([

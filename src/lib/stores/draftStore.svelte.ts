@@ -15,7 +15,10 @@ export const store = $state({
 	participants: [] as string[],
 	draftStarted: false,
 	piles: [] as DraftCard[][],
+	pileSizes: [] as number[],
 	deck: [] as DraftCard[],
+	deckSize: 0,
+	canDecline: false,
 	draftedDeck: [] as DraftCard[],
 	draftedDecks: [] as DraftCard[][], // Every player's picks (index-aligned to participants)
 	currentPlayer: 0,
@@ -85,7 +88,10 @@ export function resetDraftStore() {
 	store.participants = [];
 	store.draftStarted = false;
 	store.piles = [];
+	store.pileSizes = [];
 	store.deck = [];
+	store.deckSize = 0;
+	store.canDecline = false;
 	store.draftedDeck = [];
 	store.draftedDecks = [];
 	store.currentPlayer = 0;
