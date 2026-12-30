@@ -1789,7 +1789,7 @@ async function checkRochesterMixed() {
 				stateB.rounds[stateB.currentRound][stateB.currentPackIndex[seatB]][0].index;
 			const reply = await discordPick(bCardIndex, `tok-mix-${guard}`);
 			assert.equal(reply.body?.type, 4, `B’s Discord pick ${guard + 2} -> ephemeral confirmation`);
-			await waitState((s) => s.draftedDecks[seatB].length === bPicks + 1, 'B’s next Discord pick');
+			await waitStateB((s) => s.draftedDecks[seatB].length === bPicks + 1, 'B’s next Discord pick');
 		}
 
 		const done = await waitState((s) => s.finished, 'the finished state');
