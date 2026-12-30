@@ -1989,6 +1989,9 @@ async function checkGrid() {
 	);
 	assert.equal(row2.body?.type, 6, 'second dg:row -> deferred update (type 6)');
 	await waitForRecord(() => (patches().length > beforeRow2 ? true : null), 20000);
+	// The row hands the turn back to B; wait for that nudge to land before
+	// sampling, or a delayed one is misread as a connect re-push.
+	await waitForRecord(() => (nudges().length >= 4 ? true : null), 20000, base);
 
 	const beforeReconnect = nudges().length;
 	const ws = await openDraftSocket(GRID_DRAFT, GRID_USER_A);
