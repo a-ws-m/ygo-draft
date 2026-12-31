@@ -178,7 +178,8 @@ pnpm exec wrangler secret put DISCORD_CLIENT_SECRET
 pnpm exec wrangler secret put GOOGLE_CLIENT_ID      # unused until provided
 pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET  # unused until provided
 
-# 3. Deploy the Worker. `pnpm deploy` runs unit + the one-build integration gate first.
+# 3. Deploy the Worker. `pnpm deploy` runs unit + the integration gate, then a
+# production build (without VITE_E2E test hooks) before uploading.
 pnpm deploy
 ```
 
