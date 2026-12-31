@@ -279,8 +279,10 @@ test('results: only your own deck unless the draft opted in', async ({ browser }
 
 	// Off by default, so each viewer sees only their own deck.
 	await expect(s.A.getByTestId('results')).toBeVisible();
-	await expect(s.A.locator('[data-testid^="result-deck-"]')).toHaveCount(1);
-	await expect(s.B.locator('[data-testid^="result-deck-"]')).toHaveCount(1);
+	await expect(s.A.getByTestId('result-deck-0')).toBeVisible();
+	await expect(s.B.getByTestId('result-deck-1')).toBeVisible();
+	await expect(s.A.locator('[data-testid^="result-player-"]')).toHaveCount(0);
+	await expect(s.B.locator('[data-testid^="result-player-"]')).toHaveCount(0);
 	await dispose(s);
 });
 

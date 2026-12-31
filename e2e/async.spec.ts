@@ -101,6 +101,10 @@ test('async draft: a solo player picks through completion and reloads', async ({
 	await expect(page.getByText('Draft Completed!')).toBeVisible();
 	await page.reload();
 	await expect(page.getByText('Draft Completed!')).toBeVisible();
+	await expect(page.getByTestId('result-sidebar')).toBeVisible();
+	await expect(page.getByTestId('result-pile-side')).toContainText('1');
+	await page.getByTestId('result-pile-side').click();
+	await expect(page.getByRole('heading', { name: /Side deck \(1\)/ })).toBeVisible();
 
 	const { draft, cubes } = await readDraft(ctx, id);
 	expect(draft.status).toBe('finished');

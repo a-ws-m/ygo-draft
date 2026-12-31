@@ -11,7 +11,7 @@
 		setActionSender
 	} from '#lib/utils/draftManager.svelte.ts';
 	import CardList from '#lib/components/CardList.svelte';
-	import DeckPileBoard, { type DeckPile } from '#lib/components/DeckPileBoard.svelte';
+	import DeckResults from '#lib/components/DeckResults.svelte';
 	import RochesterDraftView from '#lib/components/RochesterDraftView.svelte';
 	import WinstonDraftView from '#lib/components/WinstonDraftView.svelte';
 	import GridDraftView from '#lib/components/GridDraftView.svelte';
@@ -59,37 +59,13 @@
 	// also how every view already decides whether this user may act.
 	const myIndex = $derived(draftStore.store.participants.indexOf(draftStore.store.userId));
 
-	// Results screen: one deck at a time, chosen from a sticky sidebar. The
-	// selection resets to the viewer's own deck whenever a different draft mounts.
-	let activeResultIndex = $state<number | null>(null);
+	// Results screen: one deck at a time, chosen from a sticky sidebar.
 	const visibleResultDecks = $derived(
 		draftStore.store.participants
 			.map((playerId, index) => ({ playerId, index }))
 			.filter(({ playerId }) => showAllDecks || playerId === draftStore.store.userId)
 	);
-	const activeResultDeck = $derived(
-		visibleResultDecks.find((deck) => deck.index === activeResultIndex) ??
-			visibleResultDecks.find((deck) => deck.index === myIndex) ??
-			visibleResultDecks[0] ??
-			null
-	);
 
-	// The sidebar has two groups: players, then the deck's piles for your own deck.
-	const PILE_OPTIONS: { id: DeckPile; label: string }[] = [
-		{ id: 'main', label: 'Main' },
-		{ id: 'extra', label: 'Extra' },
-		{ id: 'side', label: 'Side' },
-		{ id: 'excluded', label: 'Excluded' }
-	];
-	let activePile = $state<DeckPile>('main');
-	let pileCounts = $state<Record<DeckPile, number>>({
-		main: 0,
-		extra: 0,
-		side: 0,
-		excluded: 0
-	});
-	// Every visible deck is curatable locally, so the sidebar always has a Deck group.
-	const showResultSidebar = $derived(visibleResultDecks.length > 0);
 	const isDraftFinished = $derived(
 		draftStore.store.allFinished ||
 			(draftStore.store.draftMethod === 'rochester' && draftStore.store.playerFinished)
@@ -686,94 +662,15 @@
 				class="gap-gutter-lg p-gutter-lg flex w-full flex-col items-center"
 				data-testid="results"
 			>
-				<div class="gap-gutter-lg flex w-full flex-col md:flex-row md:items-start">
-					{#if showResultSidebar}
-						<Card
-							class="md:top-gutter-lg w-full shrink-0 self-start md:sticky md:w-60"
-							data-testid="result-sidebar"
-						>
-							{#if visibleResultDecks.length > 1}
-								<h3 class="font-display text-title-md text-on-surface">Players</h3>
-								<div class="gap-gutter-xs mt-gutter-sm flex flex-col">
-									{#each visibleResultDecks as deck (deck.playerId)}
-										{@const selected = activeResultDeck?.index === deck.index}
-										<Button
-											variant={selected ? 'primary' : 'secondary'}
-											class="w-full"
-											aria-pressed={selected}
-											onclick={() => (activeResultIndex = deck.index)}
-											data-testid={`result-player-${deck.index}`}
-										>
-											<span class="gap-gutter-sm flex w-full items-center justify-between">
-												<span class="truncate text-left">
-													{draftStore.playerName(deck.playerId)}
-													{#if deck.playerId === draftStore.store.userId}
-														<span class="font-normal opacity-75">(you)</span>
-													{/if}
-												</span>
-												<span class="text-label-sm shrink-0 font-normal tabular-nums">
-													{draftStore.store.draftedDecks[deck.index]?.length ?? 0}
-												</span>
-											</span>
-										</Button>
-									{/each}
-								</div>
-							{/if}
-
-							{#if activeResultDeck}
-								<h3
-									class="font-display text-title-md text-on-surface {visibleResultDecks.length > 1
-										? 'mt-gutter-md'
-										: ''}"
-								>
-									Deck
-								</h3>
-								<div class="gap-gutter-xs mt-gutter-sm flex flex-col">
-									{#each PILE_OPTIONS as option (option.id)}
-										<Button
-											variant={activePile === option.id ? 'primary' : 'secondary'}
-											class="w-full"
-											aria-pressed={activePile === option.id}
-											onclick={() => (activePile = option.id)}
-											data-testid={`result-pile-${option.id}`}
-										>
-											<span class="gap-gutter-sm flex w-full items-center justify-between">
-												<span class="truncate text-left">{option.label}</span>
-												<span class="text-label-sm shrink-0 font-normal tabular-nums">
-													{pileCounts[option.id]}
-												</span>
-											</span>
-										</Button>
-									{/each}
-								</div>
-							{/if}
-						</Card>
-					{/if}
-
-					{#if activeResultDeck}
-						{@const index = activeResultDeck.index}
-						{@const playerId = activeResultDeck.playerId}
-						<!-- No outer card/header: the sidebar already names the deck and counts
-						     its cards, and the pile/export panels bring their own surfaces. -->
-						<div
-							class="gap-gutter-md flex min-w-0 flex-1 flex-col"
-							data-testid="result-deck-{index}"
-						>
-							<!-- Piles are browser-local, so curating someone else's deck cannot
-							     conflict with their own choices; the key keeps one map per deck.
-							     Remount per player: the pile map is loaded on mount only, and card
-							     keys (cube indexes) collide across decks. -->
-							{#key playerId}
-								<DeckPileBoard
-									bind:activePile
-									deck={draftStore.store.draftedDecks[index] ?? []}
-									storageKey={`draft-piles:${draftStore.store.draftId}:${playerId}`}
-									onCounts={(counts) => (pileCounts = counts)}
-								/>
-							{/key}
-						</div>
-					{/if}
-				</div>
+				<DeckResults
+					decks={visibleResultDecks.map((deck) => ({
+						...deck,
+						name: draftStore.playerName(deck.playerId),
+						cards: draftStore.store.draftedDecks[deck.index] ?? [],
+						isYou: deck.playerId === draftStore.store.userId
+					}))}
+					storageKeyPrefix={`draft-piles:${draftStore.store.draftId}`}
+				/>
 			</div>
 		{:else if draftStore.store.draftMethod === 'winston'}
 			<WinstonDraftView />

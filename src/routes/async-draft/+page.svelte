@@ -2,7 +2,7 @@
 	import { onDestroy } from 'svelte';
 	import ResizableDraftPanels from '#lib/components/ResizableDraftPanels.svelte';
 	import CardList from '#lib/components/CardList.svelte';
-	import DeckPileBoard from '#lib/components/DeckPileBoard.svelte';
+	import DeckResults from '#lib/components/DeckResults.svelte';
 	import RulesModal from '#lib/components/RulesModal.svelte';
 	import LoginPrompt from '#lib/components/LoginPrompt.svelte';
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
@@ -344,15 +344,23 @@
 
 		<div class="p-gutter-lg">
 			{#if draftCompleted}
-				<div class="gap-gutter-md p-gutter-lg flex w-full flex-col items-center">
+				<div class="gap-gutter-lg flex w-full flex-col items-center" data-testid="results">
 					<div class="w-full">
 						<Alert variant="success" title="Draft Completed!">
 							You have successfully completed your asynchronous draft.
 						</Alert>
 					</div>
-					<DeckPileBoard
-						deck={draftStore.store.draftedDeck}
-						storageKey={`draft-piles:${draftId}:${draftStore.store.userId}`}
+					<DeckResults
+						decks={[
+							{
+								index: 0,
+								playerId: draftStore.store.userId,
+								name: 'You',
+								cards: draftStore.store.draftedDeck,
+								isYou: true
+							}
+						]}
+						storageKeyPrefix={`draft-piles:${draftId}`}
 					/>
 				</div>
 			{:else}
