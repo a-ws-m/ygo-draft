@@ -423,6 +423,7 @@
 				<ResizableDraftPanels
 					autoSaveId="async-draft-split-v2"
 					leftLabel="Current pack"
+					minRight={25}
 					left={packPanel}
 					right={deckPanel}
 				/>

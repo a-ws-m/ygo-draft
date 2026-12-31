@@ -87,7 +87,7 @@
 	});
 </script>
 
-<ResizableDraftPanels autoSaveId="winston-draft-split-v1" leftLabel="Current pile">
+<ResizableDraftPanels autoSaveId="winston-draft-split-v1" leftLabel="Current pile" minRight={25}>
 	{#snippet left()}
 		<Card>
 			<div class="gap-gutter-lg flex flex-col">

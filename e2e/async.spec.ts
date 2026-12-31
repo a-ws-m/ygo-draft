@@ -324,12 +324,13 @@ test('async draft: selector/deck split is draggable, persistent and stacks on mo
 	const h = (await handle.boundingBox())!;
 	await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
 	await page.mouse.down();
-	await page.mouse.move(h.x + h.width / 2 + 120, h.y + h.height / 2, { steps: 6 });
+	// The deck pane's 25% minimum caps the selector at 75%, so shrink it instead.
+	await page.mouse.move(h.x + h.width / 2 - 120, h.y + h.height / 2, { steps: 6 });
 	await page.mouse.up();
 	// PaneForge debounces localStorage by 100ms; poll instead of sleeping.
-	await expect.poll(savedLeft).toBeGreaterThan(75);
+	await expect.poll(savedLeft).toBeLessThan(70);
 	const dragged = await box(0);
-	expect(dragged.width).toBeGreaterThan(initial.width + 50);
+	expect(dragged.width).toBeLessThan(initial.width - 50);
 	await page.reload();
 	await handle.waitFor({ state: 'visible' });
 	expect(Math.abs((await box(0)).width - dragged.width)).toBeLessThan(12);
@@ -341,9 +342,10 @@ test('async draft: selector/deck split is draggable, persistent and stacks on mo
 	await page.keyboard.press('Home');
 	await expect.poll(ratio).toBeLessThan(0.53);
 	await page.keyboard.press('End');
-	await expect.poll(ratio).toBeGreaterThan(0.78);
+	await expect.poll(ratio).toBeGreaterThan(0.72);
+	expect(await ratio()).toBeLessThan(0.78);
 
-	// At 1024px and the 20% deck limit, the deck toolbar must not clip.
+	// At 1024px and the 25% deck limit, the deck toolbar must not clip.
 	await page.setViewportSize({ width: 1024, height: 900 });
 	await page.reload();
 	await handle.waitFor({ state: 'visible' });

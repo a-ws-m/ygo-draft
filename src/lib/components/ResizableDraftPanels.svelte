@@ -41,7 +41,7 @@
 </PaneGroup>
 
 <style>
-	@media (max-width: 767.98px) {
+	@media (max-width: 1023.98px) {
 		:global(.draft-split-group) {
 			flex-direction: column !important;
 			height: auto !important;

@@ -169,12 +169,17 @@ for (const method of METHODS) {
 		expect(ratio).toBeLessThan(0.78);
 		expect(Math.abs(left.y - right.y)).toBeLessThan(2);
 
-		// At 1024px the deck toolbar must not clip; below 768px the panes stack.
+		// At 1024px the deck toolbar must not clip, even at the minimum deck width;
+		// below the stacking breakpoint the panes stack.
 		await s.A.setViewportSize({ width: 1024, height: 900 });
 		await expect(resizer).toBeVisible();
+		await resizer.focus();
+		await s.A.keyboard.press('Home');
+		await s.A.keyboard.press('End');
 		await expect
 			.poll(() => panes.nth(1).evaluate((el) => el.scrollWidth - el.clientWidth))
 			.toBeLessThanOrEqual(1);
+		await s.A.keyboard.press('Home');
 
 		await s.A.setViewportSize({ width: 390, height: 900 });
 		await expect(resizer).toBeHidden();

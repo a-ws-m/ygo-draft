@@ -167,7 +167,7 @@
 	}
 </script>
 
-<ResizableDraftPanels autoSaveId="grid-draft-split-v1" leftLabel="Grid" minLeft={60}>
+<ResizableDraftPanels autoSaveId="grid-draft-split-v1" leftLabel="Grid" minLeft={60} minRight={25}>
 	<!-- Grid and Selection Area -->
 	{#snippet left()}
 		<Card>

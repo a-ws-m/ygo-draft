@@ -167,7 +167,11 @@
 		</Card>
 	</div>
 {:else}
-	<ResizableDraftPanels autoSaveId="rochester-draft-split-v2" leftLabel="Current pack">
+	<ResizableDraftPanels
+		autoSaveId="rochester-draft-split-v2"
+		leftLabel="Current pack"
+		minRight={25}
+	>
 		{#snippet left()}
 			<Card>
 				<div class="gap-gutter-lg flex flex-col">
