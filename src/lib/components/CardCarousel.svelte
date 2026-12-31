@@ -167,7 +167,7 @@
 										clickable
 											? 'cursor-pointer motion-safe:hover:-translate-y-1 hover:shadow-ink-lg'
 											: ''
-									} ${isSelected ? 'border-[var(--primary)] shadow-ink-lg' : 'border-ink'}"
+									} ${isSelected ? 'border-[var(--primary)] shadow-ink-lg ring-2 ring-[var(--primary)] ring-offset-2 ring-offset-[var(--surface-lowest)] motion-safe:-translate-y-2' : 'border-ink'}"
 									data-card-index="${index}"
 									style="max-width: 813px; height: auto; aspect-ratio: 421/614;"
 								>

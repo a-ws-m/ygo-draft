@@ -66,7 +66,9 @@
 				? 'has-[input:checked]:grid-rows-[auto_auto_1fr]'
 				: 'has-[input:checked]:grid-rows-[auto_1fr]'
 		}`,
-		isSelected ? 'border-[var(--primary)]' : 'border-ink',
+		isSelected
+			? 'shadow-ink-lg border-[var(--primary)] ring-2 ring-[var(--primary)] ring-offset-2 ring-offset-[var(--surface-lowest)] motion-safe:-translate-y-0.5'
+			: 'border-ink',
 		isSelected ? 'border-l-[var(--primary)]' : cardTypeAccent,
 		disableSelect && clickable ? 'opacity-50' : ''
 	]}

@@ -175,6 +175,8 @@ test('async draft: multi-pick packs cap the final pack at the deck target', asyn
 
 	// One card is not enough for a three-pick pack; the confirm stays disabled.
 	await pageA.getByTestId('card-3').click();
+	await expect(pageA.getByTestId('card-3')).toHaveClass(/border-\[var\(--primary\)\]/);
+	await expect(pageA.getByTestId('card-3')).toHaveClass(/--ty:-6px/);
 	const confirm = pageA.getByRole('button', { name: /Confirm Selection/ });
 	await expect(confirm).toBeDisabled();
 	await pageA.getByTestId('card-4').click();

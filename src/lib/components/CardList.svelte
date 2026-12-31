@@ -274,7 +274,7 @@
 
 	// Handle card selection for multiselect mode
 	function toggleCardSelection(card: any) {
-		const cardIndex = card.card_index || card.index || cube.indexOf(card);
+		const cardIndex = card.card_index ?? card.index ?? cube.indexOf(card);
 
 		// Check if card is already selected
 		const isSelected = selectedCardIndices.includes(cardIndex);
@@ -292,8 +292,8 @@
 
 	// Check if a card is selected
 	function isCardSelected(card: any) {
-		if (!clickable) return false; // If not clickable, no selection
-		const cardIndex = card.card_index || card.index || cube.indexOf(card);
+		if (!clickable && selectMultiple <= 0) return false; // no selection UI
+		const cardIndex = card.card_index ?? card.index ?? cube.indexOf(card);
 		return selectedCardIndices.includes(cardIndex);
 	}
 
@@ -648,7 +648,7 @@
 								class={[
 									'rounded-card shadow-ink-sm bg-surface-lowest ease-surface-enter hover:shadow-ink-lg relative w-full overflow-hidden border-2 transition-[transform,box-shadow] duration-100 motion-safe:[transform:translateY(var(--ty,0px))_rotateX(var(--rx,0deg))_rotateY(var(--ry,0deg))] motion-safe:hover:[--ty:-4px] motion-safe:focus-visible:[--ty:-4px]',
 									isCardSelected(card)
-										? 'bg-surface-variant border-[var(--primary)]'
+										? 'bg-surface-variant shadow-ink-lg border-[var(--primary)] ring-2 ring-[var(--primary)] ring-offset-2 ring-offset-[var(--surface-lowest)] motion-safe:[--ty:-6px]'
 										: 'border-ink',
 									clickable || selectMultiple > 0 ? 'cursor-pointer' : '',
 									selectedCardIndices.length >= selectMultiple &&
