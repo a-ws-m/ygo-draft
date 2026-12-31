@@ -8,6 +8,7 @@
 	import Badge from '#lib/ui/Badge.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
+	import ResizableDraftPanels from './ResizableDraftPanels.svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Modal from '#lib/ui/Modal.svelte';
 	import type { DraftCard } from '#lib/types.ts';
@@ -166,134 +167,138 @@
 	}
 </script>
 
-<div class="gap-gutter-lg flex flex-col md:flex-row">
+<ResizableDraftPanels autoSaveId="grid-draft-split-v1" leftLabel="Grid" minLeft={60}>
 	<!-- Grid and Selection Area -->
-	<Card class="flex-1">
-		<div class="gap-gutter-md flex flex-col">
-			<div class="flex items-center justify-between">
-				<h2 class="font-display text-title-lg text-on-surface">Grid Draft</h2>
-				<Badge variant={isMyTurn ? 'success' : 'neutral'} size="lg">
-					{isMyTurn ? 'Your Turn' : 'Waiting for other player'}
-				</Badge>
-			</div>
+	{#snippet left()}
+		<Card>
+			<div class="gap-gutter-md flex flex-col">
+				<div class="flex items-center justify-between">
+					<h2 class="font-display text-title-lg text-on-surface">Grid Draft</h2>
+					<Badge variant={isMyTurn ? 'success' : 'neutral'} size="lg">
+						{isMyTurn ? 'Your Turn' : 'Waiting for other player'}
+					</Badge>
+				</div>
 
-			{#if grid && grid.length > 0}
-				<div class="w-full overflow-hidden">
-					<div class="grid-container w-full">
-						<!-- Column selection buttons at top -->
-						<div class="mb-gutter-sm flex w-full">
-							<div class="w-12"></div>
-							<!-- Spacer for alignment with grid -->
-							{#each Array(gridSize).fill(0) as _, colIndex (colIndex)}
-								<Button
-									size="sm"
-									variant={selectedCol === colIndex ? 'primary' : 'secondary'}
-									icon="arrow-down"
-									disabled={!isMyTurn}
-									onclick={() => selectColumn(colIndex)}
-									data-testid="grid-column-{colIndex}"
-									class="flex-1"
-								>
-									<span class="sr-only">Select Column {colIndex + 1}</span>
-								</Button>
-							{/each}
-						</div>
-
-						<!-- Grid with row selection buttons -->
-						<div class="w-full">
-							{#each grid as row, rowIndex (rowIndex)}
-								<div class="grid-row flex w-full items-center">
-									<!-- Row selection button -->
+				{#if grid && grid.length > 0}
+					<div class="w-full overflow-hidden">
+						<div class="grid-container w-full">
+							<!-- Column selection buttons at top -->
+							<div class="mb-gutter-sm flex w-full">
+								<div class="w-12"></div>
+								<!-- Spacer for alignment with grid -->
+								{#each Array(gridSize).fill(0) as _, colIndex (colIndex)}
 									<Button
 										size="sm"
-										variant={selectedRow === rowIndex ? 'primary' : 'secondary'}
-										icon="arrow-right"
+										variant={selectedCol === colIndex ? 'primary' : 'secondary'}
+										icon="arrow-down"
 										disabled={!isMyTurn}
-										onclick={() => selectRow(rowIndex)}
-										data-testid="grid-row-{rowIndex}"
-										class="mr-gutter-sm"
+										onclick={() => selectColumn(colIndex)}
+										data-testid="grid-column-{colIndex}"
+										class="flex-1"
 									>
-										<span class="sr-only">Select Row {rowIndex + 1}</span>
+										<span class="sr-only">Select Column {colIndex + 1}</span>
 									</Button>
+								{/each}
+							</div>
 
-									<!-- Row cards -->
-									<div class="flex w-full justify-between">
-										{#each row as card, colIndex (colIndex)}
-											<div
-												class={[
-													'card-cell m-gutter-xs relative',
-													isCellHighlighted(rowIndex, colIndex)
-														? 'rounded-base ring-2 ring-[var(--primary)]'
-														: ''
-												]}
-											>
-												{#if card}
-													<!-- A button so the cell can be inspected from the keyboard
-													     and by touch; the hover bubble stays as a shortcut. -->
-													<button
-														type="button"
-														class="rounded-base border-ink shadow-ink-sm relative block aspect-[813/1185] w-full cursor-pointer overflow-hidden border-2 text-left motion-safe:transition-transform motion-safe:duration-100 motion-safe:hover:scale-105"
-														{@attach tooltip(card)}
-														aria-haspopup="dialog"
-														aria-label={`View details for ${card.name}`}
-														onclick={(event) => openPreview(card, event.currentTarget)}
-													>
-														<img
-															src={card.smallImageUrl}
-															srcset="{card.smallImageUrl} 268w, {card.imageUrl} 813w"
-															sizes="(min-width: 768px) calc(66vw / {gridSize}), calc(100vw / {gridSize})"
-															alt=""
-															class="h-full w-full object-cover"
-															loading="lazy"
-															onerror={(e) => {
-																(e.target as HTMLImageElement).src =
-																	'https://via.placeholder.com/400x586?text=Image+Not+Found';
-															}}
-														/>
-														{#if card.bundle?.length}
-															<Badge
-																variant="primary"
-																size="sm"
-																class="bottom-gutter-xs left-gutter-xs absolute"
-															>
-																Bundle ×{bundleSize(card.bundle)}
-															</Badge>
-														{/if}
-														<div class="card-details-content hidden">
-															<CardDetails {card} showBundle={false} />
+							<!-- Grid with row selection buttons -->
+							<div class="w-full">
+								{#each grid as row, rowIndex (rowIndex)}
+									<div class="grid-row flex w-full items-center">
+										<!-- Row selection button -->
+										<Button
+											size="sm"
+											variant={selectedRow === rowIndex ? 'primary' : 'secondary'}
+											icon="arrow-right"
+											disabled={!isMyTurn}
+											onclick={() => selectRow(rowIndex)}
+											data-testid="grid-row-{rowIndex}"
+											class="mr-gutter-sm"
+										>
+											<span class="sr-only">Select Row {rowIndex + 1}</span>
+										</Button>
+
+										<!-- Row cards -->
+										<div class="flex w-full justify-between">
+											{#each row as card, colIndex (colIndex)}
+												<div
+													class={[
+														'card-cell m-gutter-xs relative',
+														isCellHighlighted(rowIndex, colIndex)
+															? 'rounded-base ring-2 ring-[var(--primary)]'
+															: ''
+													]}
+												>
+													{#if card}
+														<!-- A button so the cell can be inspected from the keyboard
+														     and by touch; the hover bubble stays as a shortcut. -->
+														<button
+															type="button"
+															class="rounded-base border-ink shadow-ink-sm relative block aspect-[813/1185] w-full cursor-pointer overflow-hidden border-2 text-left motion-safe:transition-transform motion-safe:duration-100 motion-safe:hover:scale-105"
+															{@attach tooltip(card)}
+															aria-haspopup="dialog"
+															aria-label={`View details for ${card.name}`}
+															onclick={(event) => openPreview(card, event.currentTarget)}
+														>
+															<img
+																src={card.smallImageUrl}
+																srcset="{card.smallImageUrl} 268w, {card.imageUrl} 813w"
+																sizes="(min-width: 768px) calc(75vw / {gridSize}), calc(100vw / {gridSize})"
+																alt=""
+																class="h-full w-full object-cover"
+																loading="lazy"
+																onerror={(e) => {
+																	(e.target as HTMLImageElement).src =
+																		'https://via.placeholder.com/400x586?text=Image+Not+Found';
+																}}
+															/>
+															{#if card.bundle?.length}
+																<Badge
+																	variant="primary"
+																	size="sm"
+																	class="bottom-gutter-xs left-gutter-xs absolute"
+																>
+																	Bundle ×{bundleSize(card.bundle)}
+																</Badge>
+															{/if}
+															<div class="card-details-content hidden">
+																<CardDetails {card} showBundle={false} />
+															</div>
+														</button>
+													{:else}
+														<div
+															class="border-outline-variant bg-surface-low rounded-base flex aspect-[813/1185] items-center justify-center border border-dashed"
+														>
+															<span class="opacity-30"><Icon name="x" /></span>
 														</div>
-													</button>
-												{:else}
-													<div
-														class="border-outline-variant bg-surface-low rounded-base flex aspect-[813/1185] items-center justify-center border border-dashed"
-													>
-														<span class="opacity-30"><Icon name="x" /></span>
-													</div>
-												{/if}
-											</div>
-										{/each}
+													{/if}
+												</div>
+											{/each}
+										</div>
 									</div>
-								</div>
-							{/each}
+								{/each}
+							</div>
 						</div>
 					</div>
-				</div>
-			{:else}
-				<div class="flex h-64 items-center justify-center">
-					<Loading size="lg" label="Loading grid…" />
-				</div>
-			{/if}
-		</div>
-	</Card>
+				{:else}
+					<div class="flex h-64 items-center justify-center">
+						<Loading size="lg" label="Loading grid…" />
+					</div>
+				{/if}
+			</div>
+		</Card>
+	{/snippet}
 
 	<!-- Drafted Cards Area -->
-	<Card class="w-full md:w-1/3">
-		<div class="gap-gutter-md flex flex-col">
-			<h2 class="font-display text-title-lg text-on-surface">Your Drafted Cards</h2>
-			<CardList cube={draftStore.store.draftedDeck} preferredViewMode="list" showChart={true} />
-		</div>
-	</Card>
-</div>
+	{#snippet right()}
+		<Card>
+			<div class="gap-gutter-md flex flex-col">
+				<h2 class="font-display text-title-lg text-on-surface">Your Drafted Cards</h2>
+				<CardList cube={draftStore.store.draftedDeck} preferredViewMode="list" showChart={true} />
+			</div>
+		</Card>
+	{/snippet}
+</ResizableDraftPanels>
 
 <!-- Selection Confirmation Modal -->
 {#if showConfirmationModal && selectedCards.length > 0}

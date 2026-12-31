@@ -158,14 +158,31 @@ for (const method of METHODS) {
 	test(`full ${method} draft: 2 clients converge after every action`, async ({ browser }) => {
 		const s = await setupDraft(browser, method);
 		await startDraft(s);
-		if (method === 'rochester') {
-			await expect(s.A.locator('[data-pane-resizer]')).toBeVisible();
-			const panes = s.A.locator('[data-pane]');
-			const left = (await panes.nth(0).boundingBox())!;
-			const right = (await panes.nth(1).boundingBox())!;
-			expect(left.width / (left.width + right.width)).toBeGreaterThan(0.7);
-			expect(Math.abs(left.y - right.y)).toBeLessThan(2);
-		}
+		const resizer = s.A.locator('[data-pane-resizer]');
+		const panes = s.A.locator('[data-pane]');
+		const viewport = s.A.viewportSize()!;
+		await expect(resizer).toBeVisible();
+		const left = (await panes.nth(0).boundingBox())!;
+		const right = (await panes.nth(1).boundingBox())!;
+		const ratio = left.width / (left.width + right.width);
+		expect(ratio).toBeGreaterThan(0.72);
+		expect(ratio).toBeLessThan(0.78);
+		expect(Math.abs(left.y - right.y)).toBeLessThan(2);
+
+		// At 1024px the deck toolbar must not clip; below 768px the panes stack.
+		await s.A.setViewportSize({ width: 1024, height: 900 });
+		await expect(resizer).toBeVisible();
+		await expect
+			.poll(() => panes.nth(1).evaluate((el) => el.scrollWidth - el.clientWidth))
+			.toBeLessThanOrEqual(1);
+
+		await s.A.setViewportSize({ width: 390, height: 900 });
+		await expect(resizer).toBeHidden();
+		const mobileLeft = (await panes.nth(0).boundingBox())!;
+		const mobileRight = (await panes.nth(1).boundingBox())!;
+		expect(Math.abs(mobileLeft.x - mobileRight.x)).toBeLessThan(2);
+		expect(mobileRight.y).toBeGreaterThan(mobileLeft.y + mobileLeft.height);
+		await s.A.setViewportSize(viewport);
 		await playToCompletion(s, method);
 		await dispose(s);
 	});

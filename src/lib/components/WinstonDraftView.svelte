@@ -4,7 +4,9 @@
 	import CardList from './CardList.svelte';
 	import WinstonPileSelector from './WinstonPileSelector.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import Badge from '#lib/ui/Badge.svelte';
 	import Card from '#lib/ui/Card.svelte';
+	import ResizableDraftPanels from './ResizableDraftPanels.svelte';
 	import {
 		handleAcceptPile,
 		handleDeclineCurrentPile,
@@ -85,52 +87,67 @@
 	});
 </script>
 
-<div class="gap-gutter-lg p-gutter-lg flex flex-col lg:flex-row">
-	<div class="border-outline-variant lg:pr-gutter-lg flex-1 overflow-y-auto lg:border-r">
-		<div tabindex="-1" bind:this={pileRegion} data-testid="winston-pile-region">
-			{#if isActivePlayer}
+<ResizableDraftPanels autoSaveId="winston-draft-split-v1" leftLabel="Current pile">
+	{#snippet left()}
+		<Card>
+			<div class="gap-gutter-lg flex flex-col">
+				<div class="gap-gutter-md flex flex-wrap items-center justify-between">
+					<h2 class="font-display text-title-lg text-on-surface">Winston Draft</h2>
+					<Badge variant={isActivePlayer ? 'success' : 'neutral'} size="lg">
+						{isActivePlayer ? 'Your Turn' : 'Waiting for other player'}
+					</Badge>
+				</div>
+
 				<WinstonPileSelector />
 
-				{#if draftStore.store.piles.length > draftStore.store.currentPileIndex}
-					<div>
-						<h2 class="sr-only" tabindex="-1" bind:this={pileHeading}>
-							Pile {draftStore.store.currentPileIndex + 1}
-						</h2>
-						<CardList
-							cube={draftStore.store.piles[draftStore.store.currentPileIndex]}
-							border={false}
-							showDescription={true}
-							preferredViewMode="tile"
-						/>
-					</div>
-					<div class="mt-gutter-md flex justify-between">
-						<Button
-							variant="success"
-							icon="check"
-							onclick={handleAcceptPile}
-							data-testid="winston-accept"
-						>
-							Accept
-						</Button>
-						{#if canDecline}
-							<Button
-								variant="danger"
-								icon="x"
-								onclick={handleDeclineCurrentPile}
-								data-testid="winston-decline"
-							>
-								Decline
-							</Button>
+				<div tabindex="-1" bind:this={pileRegion} data-testid="winston-pile-region">
+					{#if isActivePlayer}
+						{#if draftStore.store.piles.length > draftStore.store.currentPileIndex}
+							<div>
+								<h2 class="sr-only" tabindex="-1" bind:this={pileHeading}>
+									Pile {draftStore.store.currentPileIndex + 1}
+								</h2>
+								<CardList
+									cube={draftStore.store.piles[draftStore.store.currentPileIndex]}
+									border={false}
+									showDescription={true}
+									preferredViewMode="tile"
+								/>
+							</div>
+							<div class="mt-gutter-md flex justify-between">
+								<Button
+									variant="success"
+									icon="check"
+									onclick={handleAcceptPile}
+									data-testid="winston-accept"
+								>
+									Accept
+								</Button>
+								{#if canDecline}
+									<Button
+										variant="danger"
+										icon="x"
+										onclick={handleDeclineCurrentPile}
+										data-testid="winston-decline"
+									>
+										Decline
+									</Button>
+								{/if}
+							</div>
+						{:else}
+							<p class="font-body text-body-md text-on-surface-variant">Loading pile data…</p>
 						{/if}
-					</div>
-				{:else}
-					<p class="font-body text-body-md text-on-surface-variant">Loading pile data…</p>
-				{/if}
-			{/if}
-		</div>
-	</div>
+					{:else}
+						<p class="font-body text-body-md text-on-surface-variant">
+							Waiting for the current player to choose a pile.
+						</p>
+					{/if}
+				</div>
+			</div>
+		</Card>
+	{/snippet}
 
-	<div class="mt-gutter-lg lg:pl-gutter-lg w-full lg:mt-0 lg:w-1/4">
+	{#snippet right()}
 		<Card>
 			<div class="gap-gutter-md flex flex-col">
 				<h2 class="font-display text-title-lg text-on-surface">Your Drafted Deck</h2>
@@ -139,8 +156,9 @@
 					border={true}
 					showYdkDownload={true}
 					showChart={true}
+					preferredViewMode="list"
 				/>
 			</div>
 		</Card>
-	</div>
-</div>
+	{/snippet}
+</ResizableDraftPanels>

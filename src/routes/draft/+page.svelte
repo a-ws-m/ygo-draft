@@ -673,7 +673,9 @@
 				/>
 			</div>
 		{:else if draftStore.store.draftMethod === 'winston'}
-			<WinstonDraftView />
+			<div class="p-gutter-lg">
+				<WinstonDraftView />
+			</div>
 		{:else if draftStore.store.draftMethod === 'rochester'}
 			<div class="p-gutter-lg">
 				<RochesterDraftView />
