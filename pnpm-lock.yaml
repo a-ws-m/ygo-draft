@@ -39,6 +39,9 @@ importers:
       obscenity:
         specifier: ^0.4.6
         version: 0.4.6
+      paneforge:
+        specifier: ^1.0.2
+        version: 1.0.2(svelte@5.61.0(@typescript-eslint/types@8.75.0))
       papaparse:
         specifier: ^5.7.1
         version: 5.7.1
@@ -2654,6 +2657,9 @@ packages:
     resolution: {integrity: sha512-JmXMZ6wuvDmLiHEml9ykzqO6lwFbof0GG4IkcGaENdCRDDmMVnny7s5HsIgHCbaq0w2MyPhDqkhTUgS2LU2PHA==}
     engines: {node: '>=0.8.19'}
 
+  inline-style-parser@0.2.7:
+    resolution: {integrity: sha512-Nb2ctOyNR8DqQoR0OwRG95uNWIC0C1lCgf5Naz5H6Ji72KZ8OcFZLz2P5sNgwlyoJ8Yif11oMuYs5pBQa86csA==}
+
   intl-messageformat@10.7.18:
     resolution: {integrity: sha512-m3Ofv/X/tV8Y3tHXLohcuVuhWKo7BBq62cqY15etqmLxg2DZ34AGGgQDeR+SCta2+zICb1NX83af0GJmbQ1++g==}
 
@@ -3038,6 +3044,11 @@ packages:
     resolution: {integrity: sha512-5NPgf87AT2STgwa2ntRMr45jTKrYBGkVU36yT0ig/n/GMAa3oPqhZfIQ2kMEimReg0+t9kZViDVZ83qfVUlckg==}
     engines: {node: '>= 14'}
 
+  paneforge@1.0.2:
+    resolution: {integrity: sha512-KzmIXQH1wCfwZ4RsMohD/IUtEjVhteR+c+ulb/CHYJHX8SuDXoJmChtsc/Xs5Wl8NHS4L5Q7cxL8MG40gSU1bA==}
+    peerDependencies:
+      svelte: ^5.29.0
+
   papaparse@5.7.1:
     resolution: {integrity: sha512-qOR+UDWv6D3hMxnWWOk0ZpBdCkd+kw5Yh7aXOaNSQU8A+73EA2bhW7EiUix/hY0yulUi5FRvt7PpYSI2VDvY0g==}
 
@@ -3281,6 +3292,16 @@ packages:
     resolution: {integrity: sha512-DPe5pVFaAsinSaV6QjQ6gdiedWDcRCbUuiQfQa2wmWV7+xC9bGulGI8+TdRmoFkAPaBXk8CrAbnlY2ISniJ47Q==}
     engines: {node: '>=18'}
 
+  runed@0.23.4:
+    resolution: {integrity: sha512-9q8oUiBYeXIDLWNK5DfCWlkL0EW3oGbk845VdKlPeia28l751VpfesaB/+7pI6rnbx1I6rqoZ2fZxptOJLxILA==}
+    peerDependencies:
+      svelte: ^5.7.0
+
+  runed@0.29.2:
+    resolution: {integrity: sha512-0cq6cA6sYGZwl/FvVqjx9YN+1xEBu9sDDyuWdDW1yWX7JF2wmvmVKfH+hVCZs+csW+P3ARH92MjI3H9QTagOQA==}
+    peerDependencies:
+      svelte: ^5.7.0
+
   sade@1.8.1:
     resolution: {integrity: sha512-xal3CZX1Xlo/k4ApwCFrHVACi9fBqJ7V+mwhBsuf/1IOKbBy098Fex+Wa/5QMubw09pSZ/u8EY8PWgevJsXp1A==}
     engines: {node: '>=6'}
@@ -3380,6 +3401,9 @@ packages:
     resolution: {integrity: sha512-Y38VPSHcqkFrCpFnQ9vuSXmquuv5oXOKpGeT6aGrr3o3Gc9AlVa6JBfUSOCnbxGGZF+/0ooI7KrPuUSztUdU5A==}
     engines: {node: '>=8'}
 
+  style-to-object@1.0.14:
+    resolution: {integrity: sha512-LIN7rULI0jBscWQYaSswptyderlarFkjQ+t79nzty8tcIAceVomEVlLzH5VP4Cmsv6MtKhs7qaAiwlcp+Mgaxw==}
+
   supports-color@10.2.2:
     resolution: {integrity: sha512-SS+jx45GF1QjgEXQx4NJZV9ImqmO2NPz5FNsIHrsDjh2YsHnawpan7SNQ1o8NuhrbHZy9AZhIoCUiCeaW/C80g==}
     engines: {node: '>=18'}
@@ -3409,6 +3433,12 @@ packages:
     peerDependenciesMeta:
       svelte:
         optional: true
+
+  svelte-toolbelt@0.9.3:
+    resolution: {integrity: sha512-HCSWxCtVmv+c6g1ACb8LTwHVbDqLKJvHpo6J8TaqwUme2hj9ATJCpjCPNISR1OCq2Q4U1KT41if9ON0isINQZw==}
+    engines: {node: '>=18', pnpm: '>=8.7.0'}
+    peerDependencies:
+      svelte: ^5.30.2
 
   svelte@5.61.0:
     resolution: {integrity: sha512-XRrFBqxmxrG3E/XYjxjq0fplc+fjIS//mR6+3jJqybxWoClOMQ+zmByv/j1nY5oLwLfTvZCzBjbMCDLq5wdNUA==}
@@ -6065,6 +6095,8 @@ snapshots:
 
   imurmurhash@0.1.4: {}
 
+  inline-style-parser@0.2.7: {}
+
   intl-messageformat@10.7.18:
     dependencies:
       '@formatjs/ecma402-abstract': 2.3.6
@@ -6447,6 +6479,12 @@ snapshots:
       degenerator: 5.0.1
       netmask: 2.1.2
 
+  paneforge@1.0.2(svelte@5.61.0(@typescript-eslint/types@8.75.0)):
+    dependencies:
+      runed: 0.23.4(svelte@5.61.0(@typescript-eslint/types@8.75.0))
+      svelte: 5.61.0(@typescript-eslint/types@8.75.0)
+      svelte-toolbelt: 0.9.3(svelte@5.61.0(@typescript-eslint/types@8.75.0))
+
   papaparse@5.7.1: {}
 
   parse-cache-control@1.0.1: {}
@@ -6640,6 +6678,16 @@ snapshots:
 
   run-applescript@7.1.0: {}
 
+  runed@0.23.4(svelte@5.61.0(@typescript-eslint/types@8.75.0)):
+    dependencies:
+      esm-env: 1.2.2
+      svelte: 5.61.0(@typescript-eslint/types@8.75.0)
+
+  runed@0.29.2(svelte@5.61.0(@typescript-eslint/types@8.75.0)):
+    dependencies:
+      esm-env: 1.2.2
+      svelte: 5.61.0(@typescript-eslint/types@8.75.0)
+
   sade@1.8.1:
     dependencies:
       mri: 1.2.0
@@ -6761,6 +6809,10 @@ snapshots:
     dependencies:
       ansi-regex: 5.0.1
 
+  style-to-object@1.0.14:
+    dependencies:
+      inline-style-parser: 0.2.7
+
   supports-color@10.2.2: {}
 
   supports-color@7.2.0:
@@ -6794,6 +6846,13 @@ snapshots:
       postcss-selector-parser: 7.2.1
       semver: 7.8.6
     optionalDependencies:
+      svelte: 5.61.0(@typescript-eslint/types@8.75.0)
+
+  svelte-toolbelt@0.9.3(svelte@5.61.0(@typescript-eslint/types@8.75.0)):
+    dependencies:
+      clsx: 2.1.1
+      runed: 0.29.2(svelte@5.61.0(@typescript-eslint/types@8.75.0))
+      style-to-object: 1.0.14
       svelte: 5.61.0(@typescript-eslint/types@8.75.0)
 
   svelte@5.61.0(@typescript-eslint/types@8.75.0):

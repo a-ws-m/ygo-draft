@@ -412,8 +412,10 @@
 
 <div class="gap-gutter-md relative flex flex-col">
 	<!-- Header with all controls aligned on same centerline -->
-	<div class="gap-gutter-sm flex flex-col sm:flex-row sm:items-center sm:justify-between">
-		<div class="gap-gutter-md flex items-center">
+	<div
+		class="gap-gutter-sm flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+	>
+		<div class="gap-gutter-md flex flex-wrap items-center">
 			{#if selectMultiple > 0}
 				<div class="gap-gutter-sm flex items-center">
 					<p class="font-body text-title-md text-on-surface">
@@ -503,8 +505,8 @@
 	<div class="gap-gutter-sm flex flex-col">
 		<div class="gap-gutter-md flex flex-wrap items-center">
 			<!-- Search input with integrated match description toggle -->
-			<div class="gap-gutter-md flex flex-1 items-center">
-				<div class="relative flex-1">
+			<div class="gap-gutter-md flex min-w-0 flex-1 flex-wrap items-center">
+				<div class="relative min-w-[min(12rem,100%)] flex-1">
 					<span
 						class="left-gutter-sm text-on-surface-variant pointer-events-none absolute top-1/2 -translate-y-1/2"
 					>
@@ -528,7 +530,7 @@
 
 		<div class="gap-gutter-sm mt-gutter-xs flex flex-wrap items-center">
 			<!-- Filter dropdown -->
-			<div class="max-w-xs min-w-[200px] flex-1">
+			<div class="max-w-xs min-w-0 flex-1">
 				<Select
 					bind:value={selectedFilterProperty}
 					aria-label="Filter by property"

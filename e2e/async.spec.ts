@@ -265,3 +265,78 @@ test('async draft: a new context with the same session resumes mid-draft', async
 	expect(picked.every((cube) => cube.owner === userId)).toBe(true);
 	await resumed.close();
 });
+
+test('async draft: selector/deck split is draggable, persistent and stacks on mobile', async ({
+	browser
+}) => {
+	const ctx = await browser.newContext({ viewport: { width: 1440, height: 1100 } });
+	await signIn(ctx);
+	const id = await createAsyncDraft(ctx, {
+		players: 1,
+		packSize: 3,
+		picksPerPack: 1,
+		deckSize: 8,
+		poolSize: 24
+	});
+	const page = await openAsyncDraft(ctx, id);
+	const handle = page.locator('[data-pane-resizer]');
+	const panes = page.locator('[data-pane]');
+	await expect(handle).toBeVisible();
+
+	const box = async (n: number) => (await panes.nth(n).boundingBox())!;
+	const ratio = async () => {
+		const left = await box(0);
+		const right = await box(1);
+		return left.width / (left.width + right.width);
+	};
+	const savedLeft = () =>
+		page.evaluate(() => {
+			const raw = localStorage.getItem('paneforge:async-draft-split-v2');
+			if (!raw) return null;
+			const state = JSON.parse(raw) as Record<string, { layout?: number[] }>;
+			return Object.values(state)[0]?.layout?.[0] ?? null;
+		});
+
+	expect(await ratio()).toBeGreaterThan(0.72);
+	expect(await ratio()).toBeLessThan(0.78);
+
+	const initial = await box(0);
+	const h = (await handle.boundingBox())!;
+	await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(h.x + h.width / 2 + 120, h.y + h.height / 2, { steps: 6 });
+	await page.mouse.up();
+	// PaneForge debounces localStorage by 100ms; poll instead of sleeping.
+	await expect.poll(savedLeft).toBeGreaterThan(75);
+	const dragged = await box(0);
+	expect(dragged.width).toBeGreaterThan(initial.width + 50);
+	await page.reload();
+	await handle.waitFor({ state: 'visible' });
+	expect(Math.abs((await box(0)).width - dragged.width)).toBeLessThan(12);
+
+	await handle.focus();
+	const beforeKey = (await savedLeft())!;
+	await page.keyboard.press('ArrowLeft');
+	await expect.poll(savedLeft).toBeLessThan(beforeKey - 1);
+	await page.keyboard.press('Home');
+	await expect.poll(ratio).toBeLessThan(0.53);
+	await page.keyboard.press('End');
+	await expect.poll(ratio).toBeGreaterThan(0.78);
+
+	// At 1024px and the 20% deck limit, the deck toolbar must not clip.
+	await page.setViewportSize({ width: 1024, height: 900 });
+	await page.reload();
+	await handle.waitFor({ state: 'visible' });
+	const deckOverflow = await panes.nth(1).evaluate((el) => el.scrollWidth - el.clientWidth);
+	expect(deckOverflow).toBeLessThanOrEqual(1);
+
+	await page.setViewportSize({ width: 390, height: 900 });
+	await page.reload();
+	await expect(page.getByText('Current Pack')).toBeVisible();
+	await expect(handle).toBeHidden();
+	const mobileLeft = await box(0);
+	const mobileRight = await box(1);
+	expect(Math.abs(mobileLeft.x - mobileRight.x)).toBeLessThan(2);
+	expect(mobileRight.y).toBeGreaterThan(mobileLeft.y + mobileLeft.height);
+	await ctx.close();
+});

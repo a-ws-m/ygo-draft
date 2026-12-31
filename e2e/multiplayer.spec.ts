@@ -158,6 +158,14 @@ for (const method of METHODS) {
 	test(`full ${method} draft: 2 clients converge after every action`, async ({ browser }) => {
 		const s = await setupDraft(browser, method);
 		await startDraft(s);
+		if (method === 'rochester') {
+			await expect(s.A.locator('[data-pane-resizer]')).toBeVisible();
+			const panes = s.A.locator('[data-pane]');
+			const left = (await panes.nth(0).boundingBox())!;
+			const right = (await panes.nth(1).boundingBox())!;
+			expect(left.width / (left.width + right.width)).toBeGreaterThan(0.7);
+			expect(Math.abs(left.y - right.y)).toBeLessThan(2);
+		}
 		await playToCompletion(s, method);
 		await dispose(s);
 	});

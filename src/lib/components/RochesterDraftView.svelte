@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as draftStore from '#lib/stores/draftStore.svelte.ts';
 	import CardList from './CardList.svelte';
+	import ResizableDraftPanels from './ResizableDraftPanels.svelte';
 	import RulesModal from './RulesModal.svelte';
 	import Badge from '#lib/ui/Badge.svelte';
 	import Card from '#lib/ui/Card.svelte';
@@ -166,70 +167,75 @@
 		</Card>
 	</div>
 {:else}
-	<div class="gap-gutter-lg flex flex-col">
-		<Card>
-			<div class="gap-gutter-lg flex flex-col">
-				<div class="gap-gutter-md flex flex-wrap items-center justify-between">
-					<div class="gap-gutter-sm flex items-center">
-						<h2 class="font-display text-title-lg text-on-surface">
-							Rochester Draft – Round {roundDisplay}/{totalRounds}
-						</h2>
-						<IconButton
-							icon="help-circle"
-							label="View Draft Rules"
-							size="sm"
-							variant="ghost"
-							onclick={toggleRulesModal}
-						/>
+	<ResizableDraftPanels autoSaveId="rochester-draft-split-v2" leftLabel="Current pack">
+		{#snippet left()}
+			<Card>
+				<div class="gap-gutter-lg flex flex-col">
+					<div class="gap-gutter-md flex flex-wrap items-center justify-between">
+						<div class="gap-gutter-sm flex items-center">
+							<h2 class="font-display text-title-lg text-on-surface">
+								Rochester Draft – Round {roundDisplay}/{totalRounds}
+							</h2>
+							<IconButton
+								icon="help-circle"
+								label="View Draft Rules"
+								size="sm"
+								variant="ghost"
+								onclick={toggleRulesModal}
+							/>
+						</div>
+						<div class="gap-gutter-sm flex flex-wrap items-center">
+							<Badge variant="outline">Pack rotation: {direction}</Badge>
+							{#if remainingPlayers > 0}
+								<Badge variant="outline">
+									Waiting for {remainingPlayers}
+									{remainingPlayers === 1 ? 'player' : 'players'}
+								</Badge>
+							{/if}
+						</div>
 					</div>
-					<div class="gap-gutter-sm flex flex-wrap items-center">
-						<Badge variant="outline">Pack rotation: {direction}</Badge>
-						{#if remainingPlayers > 0}
-							<Badge variant="outline">
-								Waiting for {remainingPlayers}
-								{remainingPlayers === 1 ? 'player' : 'players'}
-							</Badge>
+
+					<div tabindex="-1" bind:this={packRegion} data-testid="rochester-pack-region">
+						{#if !isSkipping && !draftStore.store.hasSelected && currentPack && currentPack.length > 0}
+							<div class="gap-gutter-md flex flex-col">
+								<h3
+									class="font-display text-title-md text-on-surface"
+									tabindex="-1"
+									bind:this={packHeading}
+								>
+									Your Pack ({currentPack.length} cards)
+								</h3>
+								<CardList
+									cube={currentPack}
+									border={false}
+									showDescription={true}
+									clickable={!draftStore.store.hasSelected}
+									onCardClick={selectCard}
+									preferredViewMode="tile"
+								/>
+							</div>
 						{/if}
 					</div>
 				</div>
+			</Card>
+		{/snippet}
 
-				<div tabindex="-1" bind:this={packRegion} data-testid="rochester-pack-region">
-					{#if !isSkipping && !draftStore.store.hasSelected && currentPack && currentPack.length > 0}
-						<div class="gap-gutter-md flex flex-col">
-							<h3
-								class="font-display text-title-md text-on-surface"
-								tabindex="-1"
-								bind:this={packHeading}
-							>
-								Your Pack ({currentPack.length} cards)
-							</h3>
-							<CardList
-								cube={currentPack}
-								border={false}
-								showDescription={true}
-								clickable={!draftStore.store.hasSelected}
-								onCardClick={selectCard}
-								preferredViewMode="tile"
-							/>
-						</div>
-					{/if}
+		{#snippet right()}
+			<!-- Drafted Deck -->
+			<Card>
+				<div class="gap-gutter-md flex flex-col">
+					<h3 class="font-display text-title-lg text-on-surface">
+						Your Drafted Deck ({draftStore.store.draftedDeck.length} cards)
+					</h3>
+					<CardList
+						cube={draftStore.store.draftedDeck}
+						border={true}
+						showYdkDownload={true}
+						showChart={true}
+						preferredViewMode="list"
+					/>
 				</div>
-			</div>
-		</Card>
-
-		<!-- Drafted Deck -->
-		<Card>
-			<div class="gap-gutter-md flex flex-col">
-				<h3 class="font-display text-title-lg text-on-surface">
-					Your Drafted Deck ({draftStore.store.draftedDeck.length} cards)
-				</h3>
-				<CardList
-					cube={draftStore.store.draftedDeck}
-					border={true}
-					showYdkDownload={true}
-					showChart={true}
-				/>
-			</div>
-		</Card>
-	</div>
+			</Card>
+		{/snippet}
+	</ResizableDraftPanels>
 {/if}

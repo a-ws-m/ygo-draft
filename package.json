@@ -72,6 +72,7 @@
 		"drizzle-orm": "^0.45.4",
 		"fuzzy-search": "^3.3.0",
 		"obscenity": "^0.4.6",
+		"paneforge": "^1.0.2",
 		"papaparse": "^5.7.1",
 		"svelte-easy-crop": "^5.0.1",
 		"swiper": "^14.5.0",

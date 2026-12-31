@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import ResizableDraftPanels from '#lib/components/ResizableDraftPanels.svelte';
 	import CardList from '#lib/components/CardList.svelte';
 	import DeckPileBoard from '#lib/components/DeckPileBoard.svelte';
 	import RulesModal from '#lib/components/RulesModal.svelte';
@@ -292,7 +293,7 @@
 	{:else}
 		<div class="border-ink bg-surface-low border-b-2">
 			<div
-				class="gap-gutter-md px-page-margin py-gutter-sm max-w-site mx-auto flex flex-wrap items-center justify-between"
+				class="gap-gutter-md px-gutter-lg py-gutter-sm flex flex-wrap items-center justify-between"
 			>
 				<span class="font-brand-mono text-mono-sm text-on-surface tabular-nums">
 					Draft ID: {draftId}
@@ -341,7 +342,7 @@
 			</div>
 		</div>
 
-		<div class="px-page-margin py-gutter-lg max-w-site mx-auto w-full">
+		<div class="p-gutter-lg">
 			{#if draftCompleted}
 				<div class="gap-gutter-md p-gutter-lg flex w-full flex-col items-center">
 					<div class="w-full">
@@ -355,8 +356,7 @@
 					/>
 				</div>
 			{:else}
-				<div class="gap-gutter-lg grid grid-cols-1 md:grid-cols-2">
-					<!-- Current Pack -->
+				{#snippet packPanel()}
 					<Card>
 						<div class="gap-gutter-md flex flex-col">
 							<div class="gap-gutter-sm flex items-center justify-between">
@@ -390,8 +390,9 @@
 							{/if}
 						</div>
 					</Card>
+				{/snippet}
 
-					<!-- Drafted Deck -->
+				{#snippet deckPanel()}
 					<Card>
 						<div class="gap-gutter-md flex flex-col">
 							<div class="gap-gutter-sm flex items-center justify-between">
@@ -405,10 +406,18 @@
 								cube={draftStore.store.draftedDeck}
 								showYdkDownload={true}
 								showChart={true}
+								preferredViewMode="list"
 							/>
 						</div>
 					</Card>
-				</div>
+				{/snippet}
+
+				<ResizableDraftPanels
+					autoSaveId="async-draft-split-v2"
+					leftLabel="Current pack"
+					left={packPanel}
+					right={deckPanel}
+				/>
 			{/if}
 		</div>
 	{/if}
