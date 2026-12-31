@@ -99,6 +99,22 @@ test('async draft: a solo player picks through completion and reloads', async ({
 	}
 
 	await expect(page.getByText('Draft Completed!')).toBeVisible();
+	await expect(page.getByTestId('result-sidebar')).toBeVisible();
+	await expect(page.getByTestId('result-deck-0')).toBeVisible();
+	await expect(page.getByTestId('result-pile-main')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByRole('heading', { name: /Side deck/ })).toHaveCount(0);
+	await page.getByTestId('result-pile-side').click();
+	await expect(page.getByRole('heading', { name: /Side deck/ })).toBeVisible();
+	await expect(page.getByRole('heading', { name: /Main deck/ })).toHaveCount(0);
+	await page.getByTestId('result-pile-main').click();
+
+	// Move the first main-deck card to the Side deck, then verify the count and
+	// browser-local assignment survive a reload.
+	const deckPanel = page.getByTestId('result-deck-0');
+	await deckPanel.getByRole('button', { name: 'Side', exact: true }).first().click();
+	await expect(page.getByTestId('result-pile-side')).toContainText('1');
+	await page.getByTestId('result-pile-side').click();
+	await expect(page.getByRole('heading', { name: /Side deck \(1\)/ })).toBeVisible();
 	await page.reload();
 	await expect(page.getByText('Draft Completed!')).toBeVisible();
 	await expect(page.getByTestId('result-sidebar')).toBeVisible();
